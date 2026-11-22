@@ -223,6 +223,7 @@ public:
     til::point GetSelectionEnd() const noexcept override;
     std::wstring_view GetConsoleTitle() const noexcept override;
     bool IsUiaDataInitialized() const noexcept override;
+    std::wstring_view GetWordDelimiters() const noexcept override;
 #pragma endregion
 
     void SetWriteInputCallback(std::function<void(std::wstring_view)> pfn) noexcept;

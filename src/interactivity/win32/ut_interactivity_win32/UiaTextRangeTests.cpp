@@ -1396,6 +1396,42 @@ class UiaTextRangeTests
         VERIFY_ARE_EQUAL(L"M", std::wstring_view{ text });
     }
 
+    TEST_METHOD(ExpandToEnclosingWordUsesConfiguredDelimiters)
+    {
+        // See GH#11313. UIA word navigation used to default to a single space as its only
+        // delimiter, which TextBuffer already classifies as whitespace, so no character was
+        // ever treated as a delimiter and a file path expanded to one contiguous word. The
+        // providers now read the delimiters from IRenderData for every range they create.
+        auto& globalDelimiters{ Microsoft::Console::Interactivity::ServiceLocator::LocateGlobals().WordDelimiters };
+        const auto restoreDelimiters = wil::scope_exit([&, saved = globalDelimiters]() { globalDelimiters = saved; });
+        globalDelimiters = { L':', L'\\', L'.' };
+
+        // What RenderData::GetWordDelimiters() reports is what the providers hand to ranges.
+        const auto delimiters{ _pUiaData->GetWordDelimiters() };
+        VERIFY_ARE_EQUAL(std::wstring_view{ L":\\." }, delimiters);
+
+        _pTextBuffer->Write({ L"Loading file c:\\test.json" }, origin);
+
+        // "test" sits between the path separator and the extension dot, so expanding by
+        // word must yield just that component rather than the whole path.
+        const til::point insidePath{ 16, 0 };
+        Microsoft::WRL::ComPtr<UiaTextRange> pathUtr;
+        THROW_IF_FAILED(Microsoft::WRL::MakeAndInitialize<UiaTextRange>(&pathUtr, _pUiaData, &_dummyProvider, insidePath, insidePath, false, delimiters));
+
+        BSTR text;
+        THROW_IF_FAILED(pathUtr->ExpandToEnclosingUnit(TextUnit::TextUnit_Word));
+        THROW_IF_FAILED(pathUtr->GetText(-1, &text));
+        VERIFY_ARE_EQUAL(L"test", std::wstring_view{ text });
+
+        // The drive letter is likewise a word of its own.
+        const til::point driveLetter{ 13, 0 };
+        Microsoft::WRL::ComPtr<UiaTextRange> driveUtr;
+        THROW_IF_FAILED(Microsoft::WRL::MakeAndInitialize<UiaTextRange>(&driveUtr, _pUiaData, &_dummyProvider, driveLetter, driveLetter, false, delimiters));
+        THROW_IF_FAILED(driveUtr->ExpandToEnclosingUnit(TextUnit::TextUnit_Word));
+        THROW_IF_FAILED(driveUtr->GetText(-1, &text));
+        VERIFY_ARE_EQUAL(L"c", std::wstring_view{ text });
+    }
+
     TEST_METHOD(ScrollIntoView)
     {
         const auto viewportSize{ _pUiaData->GetViewport() };
