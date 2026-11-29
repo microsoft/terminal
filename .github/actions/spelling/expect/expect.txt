@@ -1349,6 +1349,7 @@ PSPCB
 psr
 psz
 ptch
+Ptmux
 ptsz
 PTYIn
 PUCHAR
@@ -1359,6 +1360,7 @@ pws
 PWSTR
 pwsz
 pythonw
+qdata
 QUERYOPEN
 quickedit
 QUZ
@@ -1974,6 +1976,7 @@ XBUTTONDOWN
 XBUTTONUP
 XCENTER
 xcopy
+Xdata
 xdy
 xes
 XFG
