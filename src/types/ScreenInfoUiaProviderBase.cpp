@@ -294,6 +294,11 @@ IFACEMETHODIMP ScreenInfoUiaProviderBase::RangeFromChild(_In_ IRawElementProvide
     RETURN_HR_IF_NULL(E_INVALIDARG, ppRetVal);
     *ppRetVal = nullptr;
 
+    _LockConsole();
+    auto Unlock = wil::scope_exit([&]() noexcept {
+        _UnlockConsole();
+    });
+
     WRL::ComPtr<UiaTextRangeBase> utr;
     RETURN_IF_FAILED(CreateTextRange(this, _pData->GetWordDelimiters(), &utr));
     RETURN_IF_FAILED(utr.CopyTo(ppRetVal));
@@ -306,6 +311,11 @@ IFACEMETHODIMP ScreenInfoUiaProviderBase::RangeFromPoint(_In_ UiaPoint point,
 {
     RETURN_HR_IF_NULL(E_INVALIDARG, ppRetVal);
     *ppRetVal = nullptr;
+
+    _LockConsole();
+    auto Unlock = wil::scope_exit([&]() noexcept {
+        _UnlockConsole();
+    });
 
     WRL::ComPtr<UiaTextRangeBase> utr;
     RETURN_IF_FAILED(CreateTextRange(this,
@@ -321,6 +331,11 @@ IFACEMETHODIMP ScreenInfoUiaProviderBase::get_DocumentRange(_COM_Outptr_result_m
 {
     RETURN_HR_IF_NULL(E_INVALIDARG, ppRetVal);
     *ppRetVal = nullptr;
+
+    _LockConsole();
+    auto Unlock = wil::scope_exit([&]() noexcept {
+        _UnlockConsole();
+    });
 
     WRL::ComPtr<UiaTextRangeBase> utr;
     RETURN_IF_FAILED(CreateTextRange(this, _pData->GetWordDelimiters(), &utr));

@@ -151,9 +151,17 @@ public:
     }
 
     // degenerate range
-    HRESULT CreateTextRange(_In_ IRawElementProviderSimple* const /*pProvider*/, const std::wstring_view /*wordDelimiters*/, _COM_Outptr_result_maybenull_ Microsoft::Console::Types::UiaTextRangeBase** /*ppUtr*/) override
+    // Unlike the other overloads, this one is implemented: it lets the tests drive the
+    // ScreenInfoUiaProviderBase methods that build a degenerate range (RangeFromChild,
+    // get_DocumentRange) and inspect what the base class handed to the range.
+    HRESULT CreateTextRange(_In_ IRawElementProviderSimple* const pProvider, const std::wstring_view wordDelimiters, _COM_Outptr_result_maybenull_ Microsoft::Console::Types::UiaTextRangeBase** ppUtr) override
     {
-        return E_NOTIMPL;
+        RETURN_HR_IF_NULL(E_INVALIDARG, ppUtr);
+        *ppUtr = nullptr;
+        UiaTextRange* result = nullptr;
+        RETURN_IF_FAILED(Microsoft::WRL::MakeAndInitialize<UiaTextRange>(&result, _pData, pProvider, wordDelimiters));
+        *ppUtr = result;
+        return S_OK;
     }
 
     // degenerate range at cursor position
@@ -260,6 +268,7 @@ class UiaTextRangeTests
         _pScreenInfo = &gci.GetActiveOutputBuffer();
         _pTextBuffer = &_pScreenInfo->GetTextBuffer();
         _pUiaData = &gci.renderData;
+        VERIFY_SUCCEEDED(_dummyProvider.RuntimeClassInitialize(_pUiaData));
 
         // GH#6986: document end now limits the navigation to be
         // within the document end bounds _as opposed to_ the buffer bounds.
@@ -1409,6 +1418,16 @@ class UiaTextRangeTests
         // What RenderData::GetWordDelimiters() reports is what the providers hand to ranges.
         const auto delimiters{ _pUiaData->GetWordDelimiters() };
         VERIFY_ARE_EQUAL(std::wstring_view{ L":\\." }, delimiters);
+
+        // Drive the provider itself: the range it builds must carry the configured
+        // delimiters, not the single-space default it used to hardcode.
+        Microsoft::WRL::ComPtr<ITextRangeProvider> providerRange;
+        THROW_IF_FAILED(_dummyProvider.get_DocumentRange(&providerRange));
+        VERIFY_ARE_EQUAL(delimiters, std::wstring_view{ static_cast<UiaTextRangeBase*>(providerRange.Get())->_wordDelimiters });
+
+        providerRange.Reset();
+        THROW_IF_FAILED(_dummyProvider.RangeFromChild(&_dummyProvider, &providerRange));
+        VERIFY_ARE_EQUAL(delimiters, std::wstring_view{ static_cast<UiaTextRangeBase*>(providerRange.Get())->_wordDelimiters });
 
         _pTextBuffer->Write({ L"Loading file c:\\test.json" }, origin);
 
