@@ -70,6 +70,7 @@ public:
         _expectedToCallWindowManipulation{ false },
         _expectSendCtrlC{ false },
         _expectCursorPosition{ false },
+        _isVtInputEnabled{ false },
         _expectedCursor{ -1, -1 },
         _expectedWindowManipulation{ DispatchTypes::WindowManipulationType::Invalid }
     {
@@ -195,6 +196,7 @@ public:
     bool _expectedToCallWindowManipulation;
     bool _expectSendCtrlC;
     bool _expectCursorPosition;
+    bool _isVtInputEnabled;
     til::point _expectedCursor;
     DispatchTypes::WindowManipulationType _expectedWindowManipulation;
     std::array<unsigned short, 16> _expectedParams{};
@@ -260,6 +262,7 @@ class Microsoft::Console::VirtualTerminal::InputEngineTest
     TEST_METHOD(AltIntermediateTest);
     TEST_METHOD(AltBackspaceEnterTest);
     TEST_METHOD(ChunkedSequence);
+    TEST_METHOD(InputStringPassthrough);
     TEST_METHOD(SGRMouseTest_ButtonClick);
     TEST_METHOD(SGRMouseTest_Modifiers);
     TEST_METHOD(SGRMouseTest_Movement);
@@ -402,7 +405,7 @@ void TestInteractDispatch::MoveCursor(const VTInt row, const VTInt col)
 
 bool TestInteractDispatch::IsVtInputEnabled() const
 {
-    return false;
+    return _testState->_isVtInputEnabled;
 }
 
 void TestInteractDispatch::FocusChanged(const bool /*focused*/)
@@ -1008,6 +1011,72 @@ void InputEngineTest::ChunkedSequence()
     StateMachine stateMachine{ std::move(inputEngine) };
     stateMachine.ProcessString(L"\x1b[1");
     VERIFY_ARE_EQUAL(StateMachine::VTStates::CsiParam, stateMachine._state);
+}
+
+void InputEngineTest::InputStringPassthrough()
+{
+    struct Case
+    {
+        std::wstring_view chunks[4];
+        std::wstring_view expected;
+    };
+    static constexpr Case cases[]{
+        { { L"\x1b_Ga=q;AAAA\x1b\\" }, L"\x1b_Ga=q;AAAA\x1b\\" },
+        { { L"\x1b_Ga", L"=q;AAAA", L"\x1b", L"\\" }, L"\x1b_Ga=q;AAAA\x1b\\" },
+        { { L"\x1bP0;1q", L"data", L"\x1b", L"\\" }, L"\x1bP0;1qdata\x1b\\" },
+        { { L"\x1bPtmux;", L"\x1b\x1b[31m", L"\x1b", L"\\" }, L"\x1bPtmux;\x1b\x1b[31m\x1b\\" },
+        { { L"\x1b_old\x1b", L"_new\x1b\\" }, L"\x1b_new\x1b\\" },
+        { { L"\x1b_old", L"\x1b_", L"new\x1b", L"\\" }, L"\x1b_new\x1b\\" },
+        { { L"\x1bP1:qdata\x1b\\" }, L"" },
+        { { L"\x1bP1", L":q\x1b", L"[?999h" }, L"\x1b[?999h" },
+        { { L"\x1bP1", L"\x1b", L"[?999h" }, L"\x1b[?999h" },
+        { { L"\x1bP1", L":q\x1b", L"\x7f", L"[?999h" }, L"\x1b\x7f[?999h" },
+    };
+
+    for (const auto vtInput : { false, true })
+    {
+        for (const auto& c : cases)
+        {
+            TestState state;
+            state._isVtInputEnabled = vtInput;
+            std::wstring received;
+            const auto callback = [&received](const std::span<const INPUT_RECORD>& records) {
+                for (const auto& record : records)
+                {
+                    if (record.EventType == KEY_EVENT && record.Event.KeyEvent.bKeyDown)
+                    {
+                        received.push_back(record.Event.KeyEvent.uChar.UnicodeChar);
+                    }
+                }
+            };
+
+            auto dispatch = std::make_unique<TestInteractDispatch>(callback, &state);
+            auto inputEngine = std::make_unique<InputStateMachineEngine>(std::move(dispatch));
+            StateMachine machine{ std::move(inputEngine) };
+            for (const auto chunk : c.chunks)
+            {
+                if (!chunk.empty())
+                {
+                    machine.ProcessString(chunk);
+                }
+            }
+
+            VERIFY_ARE_EQUAL(std::wstring{ c.expected }, received);
+        }
+    }
+
+    TestState droppedState;
+    auto droppedDispatch = std::make_unique<TestInteractDispatch>([](const std::span<const INPUT_RECORD>&) {}, &droppedState);
+    auto droppedEngine = std::make_unique<InputStateMachineEngine>(std::move(droppedDispatch));
+    StateMachine droppedMachine{ std::move(droppedEngine) };
+    droppedMachine.ProcessString(L"\x1bP1:q");
+    VERIFY_IS_FALSE(droppedMachine._cachedSequence.has_value());
+    droppedMachine.ProcessString(std::wstring(4096, L'x'));
+    VERIFY_IS_FALSE(droppedMachine._cachedSequence.has_value());
+    droppedMachine.ProcessString(L"\x1b");
+    VERIFY_ARE_EQUAL(std::wstring{ L"\x1b" }, *droppedMachine._cachedSequence);
+    droppedMachine.ProcessString(L"\\");
+    VERIFY_IS_FALSE(droppedMachine._cachedSequence.has_value());
 }
 
 // Method Description:

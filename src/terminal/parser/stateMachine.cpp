@@ -443,12 +443,6 @@ void StateMachine::_ActionEscDispatch(const wchar_t wch)
 {
     _trace.TraceOnAction(L"EscDispatch");
 
-    if (_flushOnStringTerminator && wch == L'\\')
-    {
-        FlushToTerminal();
-        return;
-    }
-
     _trace.DispatchSequenceTrace(_SafeExecute([=]() {
         return _engine->ActionEscDispatch(_identifier.Finalize(wch));
     }));
@@ -667,6 +661,83 @@ void StateMachine::_ActionInterrupt()
     }
 }
 
+bool StateMachine::_IsForwardingString() const noexcept
+{
+    return _stringDisposition == StringDisposition::ForwardDcs ||
+           _stringDisposition == StringDisposition::ForwardSosPmApc;
+}
+
+void StateMachine::_BeginStringTermination() noexcept
+{
+    if (!_processingString || _runSize == 0)
+    {
+        _stringDisposition = StringDisposition::Drop;
+        _pendingStringTerminator = 0;
+        return;
+    }
+
+    const auto cachedSize = _cachedSequence ? _cachedSequence->size() : 0;
+    _pendingStringTerminator = cachedSize + _runSize - 1;
+}
+
+void StateMachine::_TrimSequenceBefore(const size_t offset)
+{
+    const auto cachedSize = _cachedSequence ? _cachedSequence->size() : 0;
+    if (offset < cachedSize)
+    {
+        _cachedSequence->erase(0, offset);
+        return;
+    }
+
+    const auto runOffset = offset - cachedSize;
+    _cachedSequence.reset();
+    if (runOffset <= _runSize)
+    {
+        _runOffset += runOffset;
+        _runSize -= runOffset;
+    }
+    else
+    {
+        _runOffset = 0;
+        _runSize = 0;
+    }
+}
+
+void StateMachine::_RestartSequenceAt(const size_t offset)
+{
+    _TrimSequenceBefore(offset);
+    _pendingStringTerminator.reset();
+    _stringDisposition = StringDisposition::None;
+    _sequenceRebased = _processingString;
+}
+
+void StateMachine::_AbortStringAndRebase()
+{
+    if (!_processingString)
+    {
+        _pendingStringTerminator.reset();
+        _stringDisposition = StringDisposition::None;
+    }
+    else if (_pendingStringTerminator)
+    {
+        _RestartSequenceAt(*_pendingStringTerminator);
+    }
+}
+
+void StateMachine::_AbortStringAndRestart()
+{
+    if (!_processingString)
+    {
+        _pendingStringTerminator.reset();
+        _stringDisposition = StringDisposition::None;
+    }
+    else if (_pendingStringTerminator && _runSize != 0)
+    {
+        const auto cachedSize = _cachedSequence ? _cachedSequence->size() : 0;
+        _RestartSequenceAt(cachedSize + _runSize - 1);
+    }
+}
+
 // Routine Description:
 // - Stores this character as part of the param indicating which OSC action to take.
 // Arguments:
@@ -746,11 +817,14 @@ void StateMachine::_ActionDcsDispatch(const wchar_t wch)
     if (_dcsStringHandler)
     {
         // If successful, enter the pass through state.
+        _stringDisposition = StringDisposition::Drop;
         _EnterDcsPassThrough();
     }
     else
     {
-        // Otherwise ignore remaining chars.
+        // Otherwise ignore remaining chars. A valid but unsupported input DCS
+        // is forwarded verbatim once its string terminator arrives.
+        _stringDisposition = success && _isEngineForInput ? StringDisposition::ForwardDcs : StringDisposition::Drop;
         _EnterDcsIgnore();
     }
 }
@@ -768,6 +842,9 @@ void StateMachine::_EnterGround() noexcept
 {
     _state = VTStates::Ground;
     _cachedSequence.reset(); // entering ground means we've completed the pending sequence
+    _pendingStringTerminator.reset();
+    _stringDisposition = StringDisposition::None;
+    _sequenceRebased = false;
     _trace.TraceStateChange(L"Ground");
 }
 
@@ -971,6 +1048,8 @@ void StateMachine::_EnterVt52Param() noexcept
 void StateMachine::_EnterDcsEntry() noexcept
 {
     _state = VTStates::DcsEntry;
+    _stringDisposition = StringDisposition::None;
+    _pendingStringTerminator.reset();
     _trace.TraceStateChange(L"DcsEntry");
     _ActionClear();
 }
@@ -1001,6 +1080,14 @@ void StateMachine::_EnterDcsParam() noexcept
 void StateMachine::_EnterDcsIgnore() noexcept
 {
     _state = VTStates::DcsIgnore;
+    if (_stringDisposition == StringDisposition::None)
+    {
+        _stringDisposition = StringDisposition::Drop;
+    }
+    if (!_isEngineForInput)
+    {
+        _cachedSequence.reset();
+    }
     _trace.TraceStateChange(L"DcsIgnore");
 }
 
@@ -1032,6 +1119,11 @@ void StateMachine::_EnterDcsIntermediate() noexcept
 void StateMachine::_EnterDcsPassThrough() noexcept
 {
     _state = VTStates::DcsPassThrough;
+    _stringDisposition = StringDisposition::Drop;
+    if (!_isEngineForInput)
+    {
+        _cachedSequence.reset();
+    }
     _trace.TraceStateChange(L"DcsPassThrough");
 }
 
@@ -1048,6 +1140,11 @@ void StateMachine::_EnterDcsPassThrough() noexcept
 void StateMachine::_EnterSosPmApcString() noexcept
 {
     _state = VTStates::SosPmApcString;
+    _stringDisposition = _isEngineForInput ? StringDisposition::ForwardSosPmApc : StringDisposition::Drop;
+    if (!_isEngineForInput)
+    {
+        _cachedSequence.reset();
+    }
     _engine->UnknownSequence();
     _trace.TraceStateChange(L"SosPmApcString");
 }
@@ -1089,6 +1186,28 @@ void StateMachine::_EventGround(const wchar_t wch)
 void StateMachine::_EventEscape(const wchar_t wch)
 {
     _trace.TraceOnEvent(L"Escape");
+
+    if (_pendingStringTerminator)
+    {
+        if (_isStringTerminatorIndicator(wch))
+        {
+            if (_IsForwardingString())
+            {
+                FlushToTerminal();
+            }
+            _EnterGround();
+            return;
+        }
+
+        if (_isDelete(wch))
+        {
+            _ActionIgnore();
+            return;
+        }
+
+        _AbortStringAndRebase();
+    }
+
     if (_isC0Code(wch))
     {
         // Typically, control characters are immediately executed in the Escape
@@ -1811,6 +1930,7 @@ void StateMachine::_EventDcsPassThrough(const wchar_t wch)
     {
         if (!_dcsStringHandler(wch))
         {
+            _stringDisposition = StringDisposition::Drop;
             _EnterDcsIgnore();
         }
     }
@@ -1844,6 +1964,12 @@ void StateMachine::ProcessCharacter(const wchar_t wch)
 {
     _trace.TraceCharInput(wch);
 
+    // A raw string can only be replayed while ProcessString owns its backing view.
+    if (!_processingString && _IsForwardingString())
+    {
+        _stringDisposition = StringDisposition::Drop;
+    }
+
     // Process "from anywhere" events first.
     const auto isFromAnywhereChar = (wch == AsciiChars::CAN || wch == AsciiChars::SUB);
 
@@ -1874,9 +2000,46 @@ void StateMachine::ProcessCharacter(const wchar_t wch)
     // Don't go to escape from the OSC string/param states - ESC can be used to terminate OSC strings.
     else if (_isEscape(wch) && _state != VTStates::OscString && _state != VTStates::OscParam)
     {
+        const auto wasDcsHeader = _isEngineForInput &&
+                                  (_state == VTStates::DcsEntry || _state == VTStates::DcsParam || _state == VTStates::DcsIntermediate);
+        if (wasDcsHeader)
+        {
+            if (_processingString && _runSize != 0)
+            {
+                const auto cachedSize = _cachedSequence ? _cachedSequence->size() : 0;
+                _RestartSequenceAt(cachedSize + _runSize - 1);
+            }
+            else
+            {
+                _cachedSequence.reset();
+                _pendingStringTerminator.reset();
+                _stringDisposition = StringDisposition::None;
+            }
+            _EnterEscape();
+            return;
+        }
+
+        if (_pendingStringTerminator && _stringDisposition == StringDisposition::ForwardDcs)
+        {
+            // tmux wraps inner escapes by doubling ESC inside its DCS payload.
+            // Keep both bytes in the raw string and continue waiting for ST.
+            _pendingStringTerminator.reset();
+            _sequenceRebased = _processingString;
+            _EnterDcsIgnore();
+            return;
+        }
+
+        if (_pendingStringTerminator)
+        {
+            _AbortStringAndRestart();
+        }
+
+        const auto wasString = _isEngineForInput && _stringDisposition != StringDisposition::None;
         _ActionInterrupt();
-        // On input, unhandled DCS and SOS/PM/APC strings are passed through verbatim once their ST arrives.
-        _flushOnStringTerminator = _isEngineForInput && (_state == VTStates::DcsIgnore || _state == VTStates::SosPmApcString);
+        if (wasString)
+        {
+            _BeginStringTermination();
+        }
         _EnterEscape();
     }
     else
@@ -1983,6 +2146,7 @@ bool StateMachine::FlushToTerminal()
 void StateMachine::ProcessString(const std::wstring_view string)
 {
     size_t i = 0;
+    _processingString = true;
     _currentString = string;
     _runOffset = 0;
     _runSize = 0;
@@ -2036,8 +2200,25 @@ void StateMachine::ProcessString(const std::wstring_view string)
     // If we're at the end of the string and have remaining un-printed characters,
     if (_state != VTStates::Ground)
     {
-        const auto run = _CurrentRun();
         auto cacheUnusedRun = true;
+
+        // Dropped input strings do not need their body retained. If an ESC may
+        // start a new sequence, preserve only that suffix until its next byte.
+        if (_isEngineForInput && _stringDisposition == StringDisposition::Drop)
+        {
+            if (_pendingStringTerminator)
+            {
+                _TrimSequenceBefore(*_pendingStringTerminator);
+                _pendingStringTerminator = 0;
+            }
+            else
+            {
+                _cachedSequence.reset();
+                cacheUnusedRun = false;
+            }
+        }
+
+        const auto run = _CurrentRun();
 
         // One of the "weird things" in VT input is the case of something like
         // <kbd>alt+[</kbd>. In VT, that's encoded as `\x1b[`. However, that's
@@ -2064,7 +2245,7 @@ void StateMachine::ProcessString(const std::wstring_view string)
         if (_isEngineForInput)
         {
             const auto win32 = _engine->EncounteredWin32InputModeSequence();
-            if (!win32 && !_flushOnStringTerminator && run.size() <= 2 && run.front() == L'\x1b')
+            if (!win32 && !_pendingStringTerminator && !_sequenceRebased && run.size() <= 2 && run.front() == L'\x1b')
             {
                 _EnterGround();
                 if (run.size() == 1)
@@ -2102,6 +2283,12 @@ void StateMachine::ProcessString(const std::wstring_view string)
             cachedSequence.append(run);
         }
     }
+
+    _processingString = false;
+    _sequenceRebased = false;
+    _currentString = {};
+    _runOffset = 0;
+    _runSize = 0;
 }
 
 // Routine Description:

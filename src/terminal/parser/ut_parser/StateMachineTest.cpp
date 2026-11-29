@@ -38,6 +38,7 @@ public:
         dcsId = 0;
         dcsParams.clear();
         dcsDataString.clear();
+        escDispatchCount = 0;
     }
 
     void UnknownSequence() noexcept override
@@ -69,7 +70,11 @@ public:
         return true;
     };
 
-    bool ActionEscDispatch(const VTID /* id */) override { return true; };
+    bool ActionEscDispatch(const VTID /* id */) override
+    {
+        escDispatchCount++;
+        return true;
+    };
 
     bool ActionVt52EscDispatch(const VTID /*id*/, const VTParameters /*parameters*/) override { return true; };
 
@@ -113,7 +118,11 @@ public:
             dcsParams.push_back(parameters.at(i).value_or(0));
         }
         dcsDataString.clear();
-        return [=](const auto ch) { dcsDataString += ch; return true; };
+        if (!handleDcs)
+        {
+            return nullptr;
+        }
+        return [=](const auto ch) { dcsDataString += ch; return !rejectDcsData; };
     }
 
     // These will only be populated if ActionCsiDispatch is called.
@@ -136,6 +145,9 @@ public:
     uint64_t dcsId = 0;
     std::vector<size_t> dcsParams;
     std::wstring dcsDataString;
+    bool handleDcs = true;
+    bool rejectDcsData = false;
+    size_t escDispatchCount = 0;
 };
 
 class Microsoft::Console::VirtualTerminal::StateMachineTest
@@ -205,40 +217,155 @@ void StateMachineTest::PassThroughUnhandled()
     VERIFY_ARE_EQUAL(String(L" 12345 Hello World"), String(engine.printed.c_str()));
 }
 
-// On input, DCS and SOS/PM/APC strings are passed through verbatim once terminated by ST,
-// even when split across reads, and dropped when cancelled.
+// On input, valid but unsupported DCS and SOS/PM/APC strings are passed through
+// verbatim once terminated by ST, even when split across reads. Malformed and
+// cancelled strings remain dropped, and an abort starts a fresh raw sequence.
 void StateMachineTest::InputStringPassthrough()
 {
     struct Case
     {
-        std::wstring_view chunks[5];
+        std::wstring_view input;
         std::wstring_view expected;
+        bool handleDcs = true;
+        bool rejectDcsData = false;
+        bool flushCsiOrOsc = false;
+        size_t expectedEscDispatches = 0;
+        bool checkEscDispatches = true;
     };
     static constexpr Case cases[]{
-        // The ST's ESC arriving on its own must not be mistaken for an Esc keypress.
-        { { L"\x1b_Ga", L"b", L"\x1b", L"\\" }, L"\x1b_Gab\x1b\\" },
-        // The input engine ignores all DCS strings. Here, an invalid header does the same.
-        { { L"\x1bP1", L":q\x1b\\" }, L"\x1bP1:q\x1b\\" },
-        { { L"\x9f" L"a\x9c" }, L"\x9f" L"a\x9c" },
-        // A later ESC \ is an Alt+\ keypress, not the ST of the cancelled string.
-        { { L"\x1b_a\x18", L"\x1b\\" }, L"" },
-        { { L"\x1b_a\x1b[A" }, L"" },
+        { L"\x1bXdata\x1b\\", L"\x1bXdata\x1b\\" },
+        { L"\x1b^data\x1b\\", L"\x1b^data\x1b\\" },
+        { L"\x1b_data\x1b\\", L"\x1b_data\x1b\\" },
+        { L"\x98"
+          L"data\x9c",
+          L"\x98"
+          L"data\x9c" },
+        { L"\x9e"
+          L"data\x9c",
+          L"\x9e"
+          L"data\x9c" },
+        { L"\x9f"
+          L"data\x9c",
+          L"\x9f"
+          L"data\x9c" },
+        { L"\x1b_data\x9c", L"\x1b_data\x9c" },
+        { L"\x9f"
+          L"data\x1b\\",
+          L"\x9f"
+          L"data\x1b\\" },
+        { L"\x1bP0;1qdata\x1b\\", L"\x1bP0;1qdata\x1b\\", false },
+        { L"\x1bPtmux;\x1b\x1b[31m\x1b\\", L"\x1bPtmux;\x1b\x1b[31m\x1b\\", false },
+        { L"\x90"
+          L"0;1qdata\x9c",
+          L"\x90"
+          L"0;1qdata\x9c",
+          false },
+        { L"\x1b_Ga\x1b\x7f\\", L"\x1b_Ga\x1b\x7f\\" },
+        // Aborting one APC with another must not leak the cancelled prefix.
+        { L"\x1b_old\x1b_new\x1b\\", L"\x1b_new\x1b\\" },
+        { L"\x1b_old\x1b[?999h", L"\x1b[?999h", true, false, true },
+        { L"\x1b_old\x1b]10;rgb:ffff/ffff/ffff\x07", L"\x1b]10;rgb:ffff/ffff/ffff\x07", true, false, true },
+        // A malformed or handler-rejected DCS must never be replayed raw.
+        { L"\x1bP1:qdata\x1b\\", L"" },
+        { L"\x1bP0;1qdata\x1b\\", L"", true, true },
+        { L"\x1bP1:qdata\x1b[?999h", L"\x1b[?999h", true, false, true },
+        { L"\x1bP1\x1b[?999h", L"\x1b[?999h", true, false, true },
+        { L"\x1bP1:qdata\x1b\x7f[?999h", L"\x1b\x7f[?999h", true, false, true },
+        // A later ESC \\ after cancellation is an ordinary Alt+\\ keypress.
+        { L"\x1b_a\x18\x1b\\", L"", true, false, false, 1, false },
+        { L"\x1b_a\x1a\x1b\\", L"", true, false, false, 1, false },
+        { L"\x1b_a\x1b\x1b\\", L"", true, false, false, 1, false },
     };
 
-    for (const auto& c : cases)
-    {
+    const auto run = [](const size_t caseIndex, const Case& c, const auto& chunks) {
         auto enginePtr{ std::make_unique<TestStateMachineEngine>() };
-        const auto& engine{ *enginePtr };
+        auto& engine{ *enginePtr };
+        engine.handleDcs = c.handleDcs;
+        engine.rejectDcsData = c.rejectDcsData;
         StateMachine machine{ std::move(enginePtr), true };
-        for (const auto chunk : c.chunks)
+        if (c.flushCsiOrOsc)
         {
-            if (!chunk.empty())
-            {
-                machine.ProcessString(chunk);
-            }
+            engine.pfnFlushToTerminal = std::bind(&StateMachine::FlushToTerminal, &machine);
         }
-        VERIFY_ARE_EQUAL(std::wstring{ c.expected }, engine.passedThrough);
+        for (const auto chunk : chunks)
+        {
+            machine.ProcessString(chunk);
+        }
+        const auto context = NoThrowString().Format(L"case %zu, chunks %zu, first %zu chars, expected %zu, got %zu",
+                                                    caseIndex,
+                                                    chunks.size(),
+                                                    chunks.front().size(),
+                                                    c.expected.size(),
+                                                    engine.passedThrough.size());
+        VERIFY_ARE_EQUAL(std::wstring{ c.expected }, engine.passedThrough, context);
+        if (c.checkEscDispatches)
+        {
+            VERIFY_ARE_EQUAL(c.expectedEscDispatches, engine.escDispatchCount, context);
+        }
+    };
+
+    for (size_t caseIndex = 0; caseIndex < std::size(cases); caseIndex++)
+    {
+        const auto& c = cases[caseIndex];
+        run(caseIndex, c, std::array{ c.input });
+        const auto firstSplit = c.input.front() == L'\x1b' ? 3 : 1;
+        for (size_t split = firstSplit; split < c.input.size(); split++)
+        {
+            run(caseIndex, c, std::array{ c.input.substr(0, split), c.input.substr(split) });
+        }
+
+        std::vector<std::wstring_view> characters;
+        characters.emplace_back(c.input.substr(0, firstSplit));
+        for (size_t i = firstSplit; i < c.input.size(); i++)
+        {
+            characters.emplace_back(c.input.substr(i, 1));
+        }
+        run(caseIndex, c, characters);
     }
+
+    auto enginePtr{ std::make_unique<TestStateMachineEngine>() };
+    auto& engine{ *enginePtr };
+    StateMachine machine{ std::move(enginePtr), true };
+    machine.ProcessString(L"\x1b_pending\x1b");
+    machine.ResetState();
+    machine.ProcessString(L"\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring{}, engine.passedThrough);
+    VERIFY_ARE_EQUAL(static_cast<size_t>(1), engine.escDispatchCount);
+
+    auto outputEnginePtr{ std::make_unique<TestStateMachineEngine>() };
+    const auto& outputEngine{ *outputEnginePtr };
+    StateMachine outputMachine{ std::move(outputEnginePtr), false };
+    outputMachine.ProcessString(L"\x1b_Ga=q;AAAA\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring{}, outputEngine.passedThrough);
+
+    // ProcessCharacter has no backing raw string view, so it must safely drop
+    // raw-string replay rather than use stale ProcessString offsets.
+    auto characterEnginePtr{ std::make_unique<TestStateMachineEngine>() };
+    const auto& characterEngine{ *characterEnginePtr };
+    StateMachine characterMachine{ std::move(characterEnginePtr), true };
+    for (const auto ch : std::wstring_view{ L"\x1b_Ga=q;AAAA\x1b\\" })
+    {
+        characterMachine.ProcessCharacter(ch);
+    }
+    VERIFY_ARE_EQUAL(std::wstring{}, characterEngine.passedThrough);
+
+    auto mixedEnginePtr{ std::make_unique<TestStateMachineEngine>() };
+    const auto& mixedEngine{ *mixedEnginePtr };
+    StateMachine mixedMachine{ std::move(mixedEnginePtr), true };
+    mixedMachine.ProcessString(L"\x1b_Ga");
+    for (const auto ch : std::wstring_view{ L"=q;AAAA\x1b\\" })
+    {
+        mixedMachine.ProcessCharacter(ch);
+    }
+    VERIFY_ARE_EQUAL(std::wstring{}, mixedEngine.passedThrough);
+
+    auto resumedEnginePtr{ std::make_unique<TestStateMachineEngine>() };
+    const auto& resumedEngine{ *resumedEnginePtr };
+    StateMachine resumedMachine{ std::move(resumedEnginePtr), true };
+    resumedMachine.ProcessString(L"\x1b_Ga");
+    resumedMachine.ProcessCharacter(L'X');
+    resumedMachine.ProcessString(L"\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring{}, resumedEngine.passedThrough);
 }
 
 void StateMachineTest::RunStorageBeforeEscape()
