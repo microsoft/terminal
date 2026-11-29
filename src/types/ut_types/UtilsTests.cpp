@@ -240,6 +240,17 @@ void UtilsTests::TestStringToUint()
     success = StringToUint(L"123456789", value);
     VERIFY_IS_TRUE(success);
     VERIFY_ARE_EQUAL(123456789u, value);
+
+    success = StringToUint(L"4294967295", value);
+    VERIFY_IS_TRUE(success);
+    VERIFY_ARE_EQUAL(UINT_MAX, value);
+
+    success = StringToUint(L"4294967296", value);
+    VERIFY_IS_FALSE(success);
+    success = StringToUint(L"4294967346", value);
+    VERIFY_IS_FALSE(success);
+    success = StringToUint(L"99999999999", value);
+    VERIFY_IS_FALSE(success);
 }
 
 void UtilsTests::TestColorFromXTermColor()

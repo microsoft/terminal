@@ -561,8 +561,13 @@ bool Utils::StringToUint(const std::wstring_view wstr,
         const auto wch = wstr.at(current);
         if (_isNumber(wch))
         {
-            result *= 10;
-            result += wch - L'0';
+            const unsigned int digit = wch - L'0';
+            if (result > (UINT_MAX - digit) / 10)
+            {
+                return false;
+            }
+
+            result = result * 10 + digit;
 
             ++current;
         }
