@@ -114,12 +114,6 @@ namespace Microsoft::Console::VirtualTerminal
         void _ActionClear() noexcept;
         void _ActionIgnore() noexcept;
         void _ActionInterrupt();
-        bool _IsForwardingString() const noexcept;
-        void _BeginStringTermination() noexcept;
-        void _AbortStringAndRebase();
-        void _AbortStringAndRestart();
-        void _TrimSequenceBefore(size_t offset);
-        void _RestartSequenceAt(size_t offset);
 
         void _EnterGround() noexcept;
         void _EnterEscape() noexcept;
@@ -194,14 +188,6 @@ namespace Microsoft::Console::VirtualTerminal
             SosPmApcString
         };
 
-        enum class StringDisposition
-        {
-            None,
-            Drop,
-            ForwardDcs,
-            ForwardSosPmApc,
-        };
-
         Microsoft::Console::VirtualTerminal::ParserTracing _trace;
 
         std::unique_ptr<IStateMachineEngine> _engine;
@@ -212,10 +198,8 @@ namespace Microsoft::Console::VirtualTerminal
         til::enumset<Mode> _parserMode{ Mode::Ansi };
 
         std::wstring_view _currentString;
-        size_t _runOffset = 0;
-        size_t _runSize = 0;
-        bool _processingString = false;
-        bool _sequenceRebased = false;
+        size_t _runOffset;
+        size_t _runSize;
 
         // Construct current run.
         //
@@ -238,15 +222,14 @@ namespace Microsoft::Console::VirtualTerminal
         VTInt _oscParameter;
 
         IStateMachineEngine::StringHandler _dcsStringHandler;
-        StringDisposition _stringDisposition = StringDisposition::None;
-        std::optional<size_t> _pendingStringTerminator;
+        bool _flushOnStringTerminator = false;
 
         std::optional<std::wstring> _cachedSequence;
         til::small_vector<Injection, 8> _injections;
 
         // This is tracked per state machine instance so that separate calls to Process*
         //   can start and finish a sequence.
-        bool _processingLastCharacter = false;
+        bool _processingLastCharacter;
 
         std::function<void()> _onCsiCompleteCallback;
     };

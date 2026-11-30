@@ -986,26 +986,6 @@ class Microsoft::Console::VirtualTerminal::OutputEngineTest final
         VERIFY_ARE_EQUAL(mach._state, StateMachine::VTStates::Ground);
     }
 
-    TEST_METHOD(TestStringCacheLifetime)
-    {
-        auto dispatch = std::make_unique<DummyDispatch>();
-        auto engine = std::make_unique<OutputStateMachineEngine>(std::move(dispatch));
-        StateMachine mach(std::move(engine));
-
-        mach.ProcessString(L"\x1bP1");
-        VERIFY_IS_TRUE(mach._cachedSequence.has_value());
-        mach.ProcessString(L"q");
-        VERIFY_ARE_EQUAL(mach._state, StateMachine::VTStates::DcsIgnore);
-        VERIFY_IS_FALSE(mach._cachedSequence.has_value());
-
-        mach.ResetState();
-        mach.ProcessString(L"\x1b");
-        VERIFY_IS_TRUE(mach._cachedSequence.has_value());
-        mach.ProcessString(L"_body");
-        VERIFY_ARE_EQUAL(mach._state, StateMachine::VTStates::SosPmApcString);
-        VERIFY_IS_FALSE(mach._cachedSequence.has_value());
-    }
-
     TEST_METHOD(TestSosPmApcString)
     {
         auto dispatch = std::make_unique<DummyDispatch>();
