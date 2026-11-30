@@ -5300,7 +5300,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        static bool s_qosSupported = [&]() {
+        static const bool s_qosSupported = [&]() {
             const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), 0, nullptr);
             LOG_IF_FAILED(hr);
             return hr != S_FALSE;
@@ -5387,7 +5387,6 @@ namespace winrt::TerminalApp::implementation
         if (s_qosSupported)
         {
             qosStatus = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
-            s_qosSupported = qosStatus != S_FALSE;
             LOG_IF_FAILED(qosStatus);
 
             TraceLoggingWrite(
