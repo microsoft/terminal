@@ -566,45 +566,58 @@ std::wstring Terminal::GetHyperlinkAtBufferPosition(const til::point bufferPos)
     return {};
 }
 
-// Method Description:
-// - Gets the hyperlink ID of the text at the given terminal position
-// Arguments:
-// - The position of the text relative to the viewport
-// Return value:
-// - The hyperlink ID
-uint16_t Terminal::GetHyperlinkIdAtViewportPosition(const til::point viewportPos)
+// Gets the OSC 8 hyperlink ID, auto-detected URL interval,
+// and the extent of the hyperlink at the given position.
+Terminal::HyperlinkInfo Terminal::GetHyperlinkInfoAtViewportPosition(const til::point viewportPos)
 {
-    return _activeBuffer().GetCellDataAt(_ConvertToBufferCell(viewportPos, false))->TextAttr().GetHyperlinkId();
-}
+    const auto bufferPos = _ConvertToBufferCell(viewportPos, false);
+    const auto& row = _activeBuffer().GetRowByOffset(bufferPos.y);
+    HyperlinkInfo info;
 
-// Method description:
-// - Given a position in a URI pattern, gets the start and end coordinates of the URI
-// Arguments:
-// - The position relative to the viewport
-// Return value:
-// - The interval representing the start and end coordinates (viewport-relative)
-std::optional<PointTree::interval> Terminal::GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos)
-{
-    // GH#18177: The tree stores buffer-absolute coordinates
-    // Convert viewport-relative (y=0 at visible start) to buffer-absolute
-    const auto visStart = _VisibleStartIndex();
-    const til::point bufferPos{ viewportPos.x, viewportPos.y + visStart };
-    const auto results = _patternIntervalTree.findOverlapping({ bufferPos.x + 1, bufferPos.y }, bufferPos);
-    if (results.size() > 0)
+    // GH#18177: The tree stores buffer-absolute coordinates. Convert them back to viewport-relative ones.
+    for (const auto& result : _patternIntervalTree.findOverlapping({ bufferPos.x + 1, bufferPos.y }, bufferPos))
     {
-        for (const auto& result : results)
+        if (result.value == _hyperlinkPatternId)
         {
-            if (result.value == _hyperlinkPatternId)
-            {
-                // Convert back to viewport-relative coordinates
-                auto interval = result;
-                interval.start.y -= visStart;
-                interval.stop.y -= visStart;
-                return interval;
-            }
+            const auto visStart = _VisibleStartIndex();
+            info.interval = result;
+            info.interval->start.y -= visStart;
+            info.interval->stop.y -= visStart;
+            break;
         }
     }
-    return std::nullopt;
+
+    // Find the span of consecutive cells with the same hyperlink ID that contains bufferPos.x.
+    til::CoordType beg = 0;
+    til::CoordType end = 0;
+    for (const auto& run : row.Attributes().runs())
+    {
+        // Runs may differ in other attributes (e.g. colors), so only hyperlink ID changes matter.
+        if (const auto runId = run.value.GetHyperlinkId(); runId != info.id)
+        {
+            if (end > bufferPos.x)
+            {
+                break;
+            }
+            info.id = runId;
+            beg = end;
+        }
+        end += run.length;
+    }
+
+    if (info.id)
+    {
+        info.rect = { beg, viewportPos.y, end, viewportPos.y + 1 };
+    }
+    else if (info.interval)
+    {
+        const til::CoordType width = row.size();
+        const auto intervalBeg = info.interval->start.y < viewportPos.y ? 0 : info.interval->start.x;
+        const auto intervalEnd = info.interval->stop.y > viewportPos.y ? width : info.interval->stop.x;
+        info.rect = { intervalBeg, viewportPos.y, intervalEnd, viewportPos.y + 1 };
+    }
+
+    return info;
 }
 
 // Method Description:
