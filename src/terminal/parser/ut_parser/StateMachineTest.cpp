@@ -214,6 +214,7 @@ void StateMachineTest::InputStringPassthrough()
         std::wstring_view chunks[5];
         std::wstring_view expected;
     };
+    // clang-format off
     static constexpr Case cases[]{
         // The ST's ESC arriving on its own must not be mistaken for an Esc keypress.
         { { L"\x1b_Ga", L"b", L"\x1b", L"\\" }, L"\x1b_Gab\x1b\\" },
@@ -224,6 +225,7 @@ void StateMachineTest::InputStringPassthrough()
         { { L"\x1b_a\x18", L"\x1b\\" }, L"" },
         { { L"\x1b_a\x1b[A" }, L"" },
     };
+    // clang-format on
 
     for (const auto& c : cases)
     {
