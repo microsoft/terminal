@@ -782,7 +782,7 @@ namespace winrt::TerminalApp::implementation
                          toggleArgs && toggleArgs.LaunchMode() == CommandPaletteLaunchMode::CommandLine)
                 {
                     // GH#17114: Switch to command-line mode instead of closing.
-                    EnableCommandPaletteMode(toggleArgs.LaunchMode());
+                    EnableCommandPaletteMode(CommandPaletteLaunchMode::CommandLine);
                 }
                 else
                 {
