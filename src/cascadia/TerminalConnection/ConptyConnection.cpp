@@ -667,7 +667,6 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
 
     uint64_t ConptyConnection::HostProcessHandle() noexcept
     {
-        // Retain ownership until destruction; callers borrow the handle while holding this connection.
         return _isConnected() ? reinterpret_cast<uint64_t>(_hostProcess.get()) : 0;
     }
 
