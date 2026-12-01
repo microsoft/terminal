@@ -4,6 +4,14 @@ import "TerminalTabStatus.idl";
 
 namespace TerminalApp
 {
+    [bindable]
+    [default_interface] runtimeclass TabHeaderPresentation : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        String Title;
+        Double RenamerMaxWidth;
+        TerminalTabStatus TabStatus;
+    };
+
     delegate void TitleChangeRequestedArgs(String title);
 
     [default_interface] runtimeclass TabHeaderControl : Windows.UI.Xaml.Controls.UserControl, Windows.UI.Xaml.Data.INotifyPropertyChanged
@@ -13,6 +21,7 @@ namespace TerminalApp
 
         TabHeaderControl();
         void BeginRename();
+        void CancelRename();
 
         Boolean InRename { get; };
 
@@ -20,5 +29,7 @@ namespace TerminalApp
 
         event TitleChangeRequestedArgs TitleChangeRequested;
         event Windows.Foundation.TypedEventHandler<Object, Object> RenameEnded;
+
+        TabHeaderPresentation Presentation;
     }
 }

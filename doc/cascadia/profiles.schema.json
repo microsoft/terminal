@@ -494,6 +494,7 @@
         "togglePaneZoom",
         "toggleReadOnlyMode",
         "toggleShaderEffects",
+        "toggleSidebar",
         "toggleSplitOrientation",
         "workspaces",
         "wt",
@@ -2755,6 +2756,22 @@
             "titleLength"
           ],
           "type": "string"
+        },
+        "tabLayout": {
+          "default": "horizontal",
+          "description": "Controls whether tabs are arranged horizontally across the top of the window or vertically along its side.",
+          "enum": [
+            "horizontal",
+            "vertical"
+          ],
+          "type": "string"
+        },
+        "tabLayoutVerticalWidth": {
+          "default": 220,
+          "description": "Width in DIPs of the expanded vertical tab strip. Used when \"tabLayout\" is \"vertical\" and saved when the tab strip is resized.",
+          "maximum": 480,
+          "minimum": 180,
+          "type": "integer"
         },
         "wordDelimiters": {
           "default": " ./\\()\"'-:,.;<>~!@#$%^&*|+=[]{}~?│",

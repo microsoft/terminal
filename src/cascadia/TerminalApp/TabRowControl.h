@@ -21,6 +21,24 @@ namespace winrt::TerminalApp::implementation
         WINRT_OBSERVABLE_PROPERTY(bool, ShowElevationShield, PropertyChanged.raise, false);
         WINRT_OBSERVABLE_PROPERTY(bool, ShowWorkspacesButton, PropertyChanged.raise, true);
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, WorkspaceName, PropertyChanged.raise, L"");
+
+    public:
+        void SetVerticalLayout(bool vertical);
+        void SetVerticalRailState(bool visible, bool collapsed, double width);
+        winrt::Windows::UI::Xaml::Controls::Grid VerticalChrome() const noexcept { return _verticalChrome; }
+        winrt::Microsoft::UI::Xaml::Controls::SplitButton VerticalNewTabButton();
+        til::typed_event<TerminalApp::TabRowControl> RailCollapseRequested;
+
+    private:
+        bool _isVerticalLayout{ false };
+        winrt::Windows::UI::Xaml::Controls::Grid _verticalChrome{ nullptr };
+        winrt::Windows::UI::Xaml::Controls::StackPanel _verticalLeadingChrome{ nullptr };
+        winrt::Windows::UI::Xaml::Controls::Button _verticalToggleButton{ nullptr };
+        winrt::Windows::UI::Xaml::Controls::Grid _verticalExpandedChrome{ nullptr };
+        winrt::Microsoft::UI::Xaml::Controls::SplitButton _verticalNewTabButton{ nullptr };
+
+        void _EnsureVerticalChrome();
+        void _UpdateVerticalLeadingChrome();
     };
 }
 

@@ -61,6 +61,9 @@
     <Page Include="TabHeaderControl.xaml">
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="TabStrip.xaml">
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="HighlightedTextControlStyle.xaml">
       <Type>DefaultStyle</Type>
       <SubType>Designer</SubType>
@@ -122,6 +125,12 @@
     </ClInclude>
     <ClInclude Include="TabHeaderControl.h">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="TabStrip.h">
+      <DependentUpon>TabStrip.xaml</DependentUpon>
+    </ClInclude>
+    <ClInclude Include="TabStripAutomationPeer.h">
+      <DependentUpon>TabStripAutomationPeer.idl</DependentUpon>
     </ClInclude>
     <ClInclude Include="HighlightedTextControl.h">
       <DependentUpon>HighlightedTextControl.idl</DependentUpon>
@@ -234,6 +243,12 @@
     <ClCompile Include="TabHeaderControl.cpp">
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
     </ClCompile>
+    <ClCompile Include="TabStrip.cpp">
+      <DependentUpon>TabStrip.xaml</DependentUpon>
+    </ClCompile>
+    <ClCompile Include="TabStripAutomationPeer.cpp">
+      <DependentUpon>TabStripAutomationPeer.idl</DependentUpon>
+    </ClCompile>
     <ClCompile Include="HighlightedTextControl.cpp">
       <DependentUpon>HighlightedTextControl.idl</DependentUpon>
     </ClCompile>
@@ -343,6 +358,11 @@
       <DependentUpon>TabHeaderControl.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Midl>
+    <Midl Include="TabStrip.idl">
+      <DependentUpon>TabStrip.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Midl>
+    <Midl Include="TabStripAutomationPeer.idl" />
     <Midl Include="HighlightedTextControl.idl">
       <SubType>Code</SubType>
     </Midl>

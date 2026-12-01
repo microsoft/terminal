@@ -1,0 +1,208 @@
+<!--
+    Copyright (c) Microsoft Corporation. All rights reserved. Licensed under
+    the MIT License. See LICENSE in the project root for license information.
+-->
+<UserControl x:Class="TerminalApp.TabStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:TerminalApp"
+             xmlns:mux="using:Microsoft.UI.Xaml.Controls"
+             MinWidth="180"
+             Background="{ThemeResource TabViewBackground}">
+    <UserControl.Resources>
+        <CornerRadius x:Key="SidebarTabCornerRadius">6</CornerRadius>
+    </UserControl.Resources>
+    <!--  UserControl.Background needs an explicit painted surface in XAML Islands.  -->
+    <Grid x:Name="ContentGrid"
+          Background="{x:Bind Background, Mode=OneWay}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <ContentPresenter x:Name="TopChromePresenter"
+                          HorizontalContentAlignment="Stretch" />
+        <StackPanel x:Name="CompactToolbar"
+                    Grid.Row="1"
+                    Visibility="Collapsed">
+            <Button x:Uid="CompactNewTabButton"
+                    Width="40"
+                    Height="32"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnCompactNewTabClick">
+                <FontIcon FontSize="12"
+                          Glyph="&#xE710;" />
+            </Button>
+            <Button x:Name="CompactTabMenuButton"
+                    x:Uid="CompactTabMenuButton"
+                    Width="40"
+                    Height="32"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnCompactMenuClick">
+                <FontIcon FontSize="10"
+                          Glyph="&#xE70D;" />
+            </Button>
+        </StackPanel>
+        <ListView x:Name="ItemsList"
+                  Grid.Row="2"
+                  Padding="0"
+                  AllowDrop="False"
+                  CanDragItems="False"
+                  CanReorderItems="False"
+                  ContainerContentChanging="OnContainerContentChanging"
+                  DragItemsCompleted="OnDragItemsCompleted"
+                  DragItemsStarting="OnDragItemsStarting"
+                  DragOver="OnListDragOver"
+                  Drop="OnListDrop"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Auto"
+                  SelectionChanged="OnListSelectionChanged"
+                  SelectionMode="Single"
+                  SingleSelectionFollowsFocus="False">
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:TabStripDisplayItem">
+                    <Grid x:Name="HeaderRoot"
+                          MinHeight="40"
+                          Background="{x:Bind RowBackground, Mode=OneWay}"
+                          ContextFlyout="{x:Bind Tab.ContextFlyout, Mode=OneWay}"
+                          CornerRadius="{StaticResource SidebarTabCornerRadius}"
+                          DoubleTapped="OnRowDoubleTapped"
+                          GotFocus="OnRowGotFocus"
+                          LostFocus="OnRowLostFocus"
+                          PointerEntered="OnRowPointerEntered"
+                          PointerExited="OnRowPointerExited"
+                          PointerPressed="OnRowPointerPressed"
+                          Tapped="OnRowTapped">
+                        <ToolTipService.ToolTip>
+                            <ToolTip AutomationProperties.Name="{x:Bind ToolTipText, Mode=OneWay}"
+                                     FlowDirection="LeftToRight">
+                                <TextBlock FlowDirection="{Binding FlowDirection, ElementName=HeaderRoot, Mode=OneWay}"
+                                           Text="{x:Bind ToolTipText, Mode=OneWay}"
+                                           TextWrapping="Wrap" />
+                            </ToolTip>
+                        </ToolTipService.ToolTip>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter x:Name="IconPresenter"
+                                          Width="16"
+                                          Height="16"
+                                          Margin="8,0"
+                                          VerticalAlignment="Center"
+                                          Content="{x:Bind CreateIcon(IconSource), Mode=OneWay}"
+                                          Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                          Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
+                        <mux:ProgressRing Width="15"
+                                          Height="15"
+                                          MinWidth="0"
+                                          MinHeight="0"
+                                          Margin="8,0"
+                                          VerticalAlignment="Center"
+                                          Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                          IsActive="{x:Bind Presentation.TabStatus.IsProgressRingActive, Mode=OneWay}"
+                                          IsIndeterminate="{x:Bind Presentation.TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
+                                          Visibility="{x:Bind CompactProgressVisibility, Mode=OneWay}"
+                                          Value="{x:Bind Presentation.TabStatus.ProgressValue, Mode=OneWay}" />
+                        <FontIcon Margin="8,0"
+                                  VerticalAlignment="Center"
+                                  FontSize="12"
+                                  Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                  Glyph="&#xEA8F;"
+                                  Visibility="{x:Bind CompactBellVisibility, Mode=OneWay}" />
+                        <local:TabHeaderControl x:Name="HeaderPresenter"
+                                                Grid.Column="1"
+                                                Margin="0,4"
+                                                VerticalAlignment="Center"
+                                                Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                                Loaded="OnRowHeaderLoaded"
+                                                Presentation="{x:Bind Presentation, Mode=OneWay}"
+                                                Unloaded="OnRowHeaderUnloaded"
+                                                Visibility="{x:Bind HeaderVisibility, Mode=OneWay}" />
+                        <Button x:Name="CloseButton"
+                                x:Uid="TabStripCloseButton"
+                                Grid.Column="2"
+                                Width="28"
+                                Height="28"
+                                MinWidth="0"
+                                MinHeight="0"
+                                Margin="4"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                Click="OnCloseClick"
+                                Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                Visibility="{x:Bind CloseVisibility, Mode=OneWay}">
+                            <FontIcon FontSize="10"
+                                      Glyph="&#xE711;" />
+                        </Button>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+            <ListView.ItemContainerStyle>
+                <Style BasedOn="{StaticResource DefaultListViewItemStyle}"
+                       TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="4,2" />
+                    <Setter Property="MinWidth" Value="0" />
+                    <Setter Property="MinHeight" Value="40" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    <Setter Property="CornerRadius" Value="{StaticResource SidebarTabCornerRadius}" />
+                    <Setter Property="UseSystemFocusVisuals" Value="True" />
+                    <!--  Forward the radius to the native selection and pointer-state backgrounds.  -->
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                                <ListViewItemPresenter x:Name="SidebarItemPresenter"
+                                                       HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                       VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                                       CheckBoxBrush="{ThemeResource ListViewItemCheckBoxBrush}"
+                                                       CheckBrush="{ThemeResource ListViewItemCheckBrush}"
+                                                       CheckMode="{ThemeResource ListViewItemCheckMode}"
+                                                       Content="{TemplateBinding Content}"
+                                                       ContentMargin="{TemplateBinding Padding}"
+                                                       ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                       ContentTransitions="{TemplateBinding ContentTransitions}"
+                                                       Control.IsTemplateFocusTarget="True"
+                                                       CornerRadius="{TemplateBinding CornerRadius}"
+                                                       DisabledOpacity="{ThemeResource ListViewItemDisabledThemeOpacity}"
+                                                       DragBackground="{ThemeResource ListViewItemDragBackground}"
+                                                       DragForeground="{ThemeResource ListViewItemDragForeground}"
+                                                       DragOpacity="{ThemeResource ListViewItemDragThemeOpacity}"
+                                                       FocusBorderBrush="{ThemeResource ListViewItemFocusBorderBrush}"
+                                                       FocusSecondaryBorderBrush="{ThemeResource ListViewItemFocusSecondaryBorderBrush}"
+                                                       FocusVisualMargin="{TemplateBinding FocusVisualMargin}"
+                                                       FocusVisualPrimaryBrush="{TemplateBinding FocusVisualPrimaryBrush}"
+                                                       FocusVisualPrimaryThickness="{TemplateBinding FocusVisualPrimaryThickness}"
+                                                       FocusVisualSecondaryBrush="{TemplateBinding FocusVisualSecondaryBrush}"
+                                                       FocusVisualSecondaryThickness="{TemplateBinding FocusVisualSecondaryThickness}"
+                                                       PlaceholderBackground="{ThemeResource ListViewItemPlaceholderBackground}"
+                                                       PointerOverBackground="{ThemeResource ListViewItemBackgroundPointerOver}"
+                                                       PointerOverForeground="{ThemeResource ListViewItemForegroundPointerOver}"
+                                                       PressedBackground="{ThemeResource ListViewItemBackgroundPressed}"
+                                                       ReorderHintOffset="{ThemeResource ListViewItemReorderHintThemeOffset}"
+                                                       SelectedBackground="{ThemeResource ListViewItemBackgroundSelected}"
+                                                       SelectedForeground="{ThemeResource ListViewItemForegroundSelected}"
+                                                       SelectedPointerOverBackground="{ThemeResource ListViewItemBackgroundSelectedPointerOver}"
+                                                       SelectedPressedBackground="{ThemeResource ListViewItemBackgroundSelectedPressed}"
+                                                       SelectionCheckMarkVisualEnabled="{ThemeResource ListViewItemSelectionCheckMarkVisualEnabled}" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsStackPanel Orientation="Vertical" />
+                </ItemsPanelTemplate>
+            </ListView.ItemsPanel>
+        </ListView>
+    </Grid>
+</UserControl>

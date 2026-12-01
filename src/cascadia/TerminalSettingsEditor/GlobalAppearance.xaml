@@ -155,6 +155,19 @@
                       Style="{StaticResource ComboBoxSettingStyle}" />
         </local:SettingsCard>
 
+        <!--  Tab Layout  -->
+        <local:SettingsCard x:Name="TabLayout"
+                            x:Uid="Globals_TabLayout">
+            <local:SettingsCard.HeaderIcon>
+                <FontIcon Glyph="&#xE8A5;" />
+            </local:SettingsCard.HeaderIcon>
+            <ComboBox AutomationProperties.AccessibilityView="Content"
+                      ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                      ItemsSource="{x:Bind ViewModel.TabLayoutList, Mode=OneWay}"
+                      SelectedItem="{x:Bind ViewModel.CurrentTabLayout, Mode=TwoWay}"
+                      Style="{StaticResource ComboBoxSettingStyle}" />
+        </local:SettingsCard>
+
         <!--  Section: Window behavior  -->
         <TextBlock x:Uid="Globals_Section_WindowBehavior"
                    Style="{StaticResource TextBlockSubHeaderStyle}" />

@@ -173,11 +173,78 @@
   <data name="TabCloseAfter" xml:space="preserve">
     <value>Close tabs to the right</value>
   </data>
+  <data name="TabCloseBelow" xml:space="preserve">
+    <value>Close tabs below</value>
+    <comment>Vertical-layout equivalent of closing all tabs after the current one.</comment>
+  </data>
+  <data name="TabCloseBelowToolTip" xml:space="preserve">
+    <value>Close all tabs below this tab</value>
+    <comment>Tooltip for the Close tabs below command in the vertical tab context menu.</comment>
+  </data>
+  <data name="TabMoveUp" xml:space="preserve">
+    <value>Move tab up</value>
+    <comment>Moves the whole tab one position earlier in the vertical tab strip.</comment>
+  </data>
+  <data name="TabMoveDown" xml:space="preserve">
+    <value>Move tab down</value>
+    <comment>Moves the whole tab one position later in the vertical tab strip.</comment>
+  </data>
+  <data name="SwitchToHorizontalTabsText" xml:space="preserve">
+    <value>Switch to horizontal tabs</value>
+    <comment>Tab context-menu command that changes the window's tab layout.</comment>
+  </data>
+  <data name="SwitchToVerticalTabsText" xml:space="preserve">
+    <value>Switch to vertical tabs</value>
+    <comment>Tab context-menu command that changes the window's tab layout.</comment>
+  </data>
+  <data name="TabLayoutRestartInfoBar.Title" xml:space="preserve">
+    <value>Could not change the tab layout</value>
+  </data>
+  <data name="TabLayoutRestartInfoBar.Message" xml:space="preserve">
+    <value>Restart Terminal to apply the selected tab layout.</value>
+    <comment>Shown if changing the tab layout at runtime fails. Open tabs and terminal sessions are not intentionally closed.</comment>
+  </data>
   <data name="TabCloseOther" xml:space="preserve">
     <value>Close other tabs</value>
   </data>
   <data name="TabClose" xml:space="preserve">
     <value>Close tab</value>
+  </data>
+  <data name="TabStrip_ControlType" xml:space="preserve">
+    <value>tab strip</value>
+    <comment>Screen-reader control type for the vertical list of open terminal tabs.</comment>
+  </data>
+  <data name="VerticalTabsExpandPane" xml:space="preserve">
+    <value>Expand vertical tabs</value>
+    <comment>Accessible name and tooltip for expanding the icon-only vertical tab strip.</comment>
+  </data>
+  <data name="VerticalTabsCollapsePane" xml:space="preserve">
+    <value>Collapse vertical tabs</value>
+    <comment>Accessible name and tooltip for collapsing the vertical tab strip to icons.</comment>
+  </data>
+  <data name="CompactNewTabButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>New tab</value>
+    <comment>Accessible name for the new-tab button in the collapsed vertical strip.</comment>
+  </data>
+  <data name="CompactNewTabButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>New tab</value>
+    <comment>Tooltip for the new-tab button in the collapsed vertical strip.</comment>
+  </data>
+  <data name="CompactTabMenuButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>New tab menu</value>
+    <comment>Accessible name for the profile and settings menu button in the collapsed vertical strip.</comment>
+  </data>
+  <data name="CompactTabMenuButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Open the new tab menu</value>
+    <comment>Tooltip for the menu button in the collapsed vertical strip.</comment>
+  </data>
+  <data name="TabStripCloseButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Close tab</value>
+    <comment>Accessible name for the close button on a vertical tab row.</comment>
+  </data>
+  <data name="TabStripCloseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Close tab</value>
+    <comment>Tooltip for the close button on a vertical tab row.</comment>
   </data>
   <data name="PaneClose" xml:space="preserve">
     <value>Close pane</value>

@@ -466,6 +466,10 @@
     <value>Toggle focus mode</value>
     <comment>"Focus mode" is a mode with minimal UI elements, for a distraction-free experience</comment>
   </data>
+  <data name="ToggleSidebarCommandKey" xml:space="preserve">
+    <value>Toggle vertical tab strip</value>
+    <comment>Command to collapse or expand the vertical tab strip. Does not change the selected tab layout.</comment>
+  </data>
   <data name="EnableFocusModeCommandKey" xml:space="preserve">
     <value>Enable focus mode</value>
   </data>

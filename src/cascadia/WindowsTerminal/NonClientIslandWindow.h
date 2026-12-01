@@ -60,6 +60,8 @@ private:
 
     winrt::Windows::UI::Xaml::Controls::Border _dragBar{ nullptr };
     wil::unique_hwnd _dragBarWindow;
+    winrt::Windows::UI::Xaml::FrameworkElement _contentDragArea{ nullptr };
+    til::rect _contentDragAreaRect{};
 
     winrt::Windows::UI::Xaml::ElementTheme _theme;
 
@@ -76,6 +78,7 @@ private:
 
     int _GetResizeHandleHeight() const noexcept;
     til::rect _GetDragAreaRect() const noexcept;
+    til::rect _GetContentDragAreaRect() const;
     int _GetTopBorderHeight() const noexcept;
     LRESULT _dragBarNcHitTest(const til::point pointer);
 
@@ -100,5 +103,7 @@ private:
         winrt::Windows::UI::Xaml::Controls::Border::SizeChanged_revoker dragBarSizeChanged;
         winrt::Windows::UI::Xaml::Controls::Grid::SizeChanged_revoker rootGridSizeChanged;
         winrt::TerminalApp::TitlebarControl::Loaded_revoker titlebarLoaded;
+        winrt::Windows::UI::Xaml::FrameworkElement::SizeChanged_revoker titlebarContentSizeChanged;
+        winrt::Windows::UI::Xaml::FrameworkElement::LayoutUpdated_revoker titlebarContentLayoutUpdated;
     } _callbacks{};
 };

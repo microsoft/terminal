@@ -597,6 +597,17 @@ namespace winrt::TerminalApp::implementation
         args.Handled(res);
     }
 
+    void TerminalPage::_HandleToggleSidebar(const IInspectable& /*sender*/,
+                                            const ActionEventArgs& args)
+    {
+        const auto handled = _isVerticalLayout && _isVerticalRailVisible && !_changingTabLayout;
+        if (handled)
+        {
+            _OnRailCollapseRequested(nullptr, nullptr);
+        }
+        args.Handled(handled);
+    }
+
     void TerminalPage::_HandleToggleFocusMode(const IInspectable& /*sender*/,
                                               const ActionEventArgs& args)
     {

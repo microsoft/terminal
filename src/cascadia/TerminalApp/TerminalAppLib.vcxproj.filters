@@ -33,6 +33,9 @@
     <ClCompile Include="Toast.cpp" />
     <ClCompile Include="LanguageProfileNotifier.cpp" />
     <ClCompile Include="TerminalSettingsCache.cpp" />
+    <ClCompile Include="TabStripAutomationPeer.cpp">
+      <Filter>controls</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -62,6 +65,9 @@
     <ClInclude Include="LanguageProfileNotifier.h" />
     <ClInclude Include="WindowsPackageManagerFactory.h" />
     <ClInclude Include="TerminalSettingsCache.h" />
+    <ClInclude Include="TabStripAutomationPeer.h">
+      <Filter>controls</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Midl Include="AppLogic.idl">
@@ -86,6 +92,9 @@
     <Midl Include="IPaneContent.idl" />
     <Midl Include="Remoting.idl" />
     <Midl Include="HighlightedTextControl.idl" />
+    <Midl Include="TabStripAutomationPeer.idl">
+      <Filter>controls</Filter>
+    </Midl>
   </ItemGroup>
   <ItemGroup>
     <Page Include="MinMaxCloseControl.xaml">
@@ -95,6 +104,9 @@
       <Filter>controls</Filter>
     </Page>
     <Page Include="TabHeaderControl.xaml">
+      <Filter>controls</Filter>
+    </Page>
+    <Page Include="TabStrip.xaml">
       <Filter>controls</Filter>
     </Page>
     <Page Include="TerminalPage.xaml">

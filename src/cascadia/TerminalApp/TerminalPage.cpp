@@ -3,6 +3,7 @@
 // Licensed under the MIT license.
 
 #include "pch.h"
+#include "TabStrip.h"
 #include "TerminalPage.h"
 
 #include <TerminalCore/ControlKeyStates.hpp>
@@ -290,6 +291,10 @@ namespace winrt::TerminalApp::implementation
         {
             _RefreshUIForSettingsReload();
         }
+        if (_tabRow)
+        {
+            _ApplyTabLayout(_currentWindowSettings().TabLayout());
+        }
 
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
@@ -328,6 +333,538 @@ namespace winrt::TerminalApp::implementation
         return CanDragDrop() && _settings.GlobalSettings().EnableTabDragDrop();
     }
 
+    void TerminalPage::_UpdateTabDragDrop()
+    {
+        const auto enabled = _tabDragDropEnabled() && !_changingTabLayout;
+        _tabView.CanDragTabs(enabled);
+        _tabView.CanReorderTabs(enabled);
+        const auto vertical = enabled && _isVerticalLayout && _isVerticalRailVisible;
+        _tabStrip.CanDragTabs(vertical);
+        _tabStrip.CanReorderTabs(vertical);
+    }
+
+    void TerminalPage::_InitializeVerticalLayout()
+    {
+        Grid::SetColumn(_tabContent, 1);
+        Grid::SetColumnSpan(_tabContent, 1);
+        Grid::SetColumn(InfoBarsPanel(), 1);
+        Grid::SetColumnSpan(InfoBarsPanel(), 1);
+
+        if (!_railSplitter)
+        {
+            _railSplitter = Border{};
+            _railSplitter.Width(8);
+            _railSplitter.HorizontalAlignment(HorizontalAlignment::Left);
+            _railSplitter.Margin(Thickness{ -4, 0, 0, 0 });
+            _railSplitter.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
+            Grid::SetColumn(_railSplitter, 1);
+            Grid::SetRowSpan(_railSplitter, 3);
+            _railSplitter.PointerEntered({ get_weak(), &TerminalPage::_OnRailPointerEntered });
+            _railSplitter.PointerExited({ get_weak(), &TerminalPage::_OnRailPointerExited });
+            _railSplitter.PointerPressed({ get_weak(), &TerminalPage::_OnRailPointerPressed });
+            _railSplitter.PointerMoved({ get_weak(), &TerminalPage::_OnRailPointerMoved });
+            _railSplitter.PointerReleased({ get_weak(), &TerminalPage::_OnRailPointerReleased });
+            _railSplitter.PointerCaptureLost({ get_weak(), &TerminalPage::_OnRailPointerCanceled });
+            _railSplitter.PointerCanceled({ get_weak(), &TerminalPage::_OnRailPointerCanceled });
+            Root().Children().Append(_railSplitter);
+            Unloaded([weakThis = get_weak()](auto&&, auto&&) {
+                if (const auto page = weakThis.get())
+                {
+                    page->_CancelRailResize();
+                }
+            });
+        }
+        _UpdateVerticalRail();
+    }
+
+    void TerminalPage::_ApplyHorizontalLayout()
+    {
+        _CancelRailResize();
+        _isVerticalRailVisible = false;
+        VerticalRailColumn().Width(GridLengthHelper::FromValueAndType(0, GridUnitType::Pixel));
+        Grid::SetColumn(_tabContent, 0);
+        Grid::SetColumnSpan(_tabContent, 2);
+        Grid::SetColumn(InfoBarsPanel(), 0);
+        Grid::SetColumnSpan(InfoBarsPanel(), 2);
+        _tabStrip.Visibility(Visibility::Collapsed);
+        if (_railSplitter)
+        {
+            _railSplitter.Visibility(Visibility::Collapsed);
+            _railSplitter.IsHitTestVisible(false);
+        }
+    }
+
+    void TerminalPage::_UpdateTabLayoutHost()
+    {
+        _tabStrip.TopChromeContent(nullptr);
+        if (_hasTitlebarHost)
+        {
+            SetTitleBarContent.raise(*this, nullptr);
+        }
+
+        uint32_t index{};
+        const auto rowInPage = Root().Children().IndexOf(_tabRow, index);
+        if (_isVerticalLayout || _hasTitlebarHost)
+        {
+            if (rowInPage)
+            {
+                Root().Children().RemoveAt(index);
+            }
+        }
+        else if (!rowInPage)
+        {
+            Root().Children().Append(_tabRow);
+        }
+
+        if (_isVerticalLayout)
+        {
+            const auto chrome = get_self<implementation::TabRowControl>(_tabRow)->VerticalChrome();
+            if (_hasTitlebarHost)
+            {
+                if (!_verticalTitlebarKeyHandlerInstalled)
+                {
+                    chrome.KeyDown({ get_weak(), &TerminalPage::_KeyDownHandler });
+                    _verticalTitlebarKeyHandlerInstalled = true;
+                }
+                SetTitleBarContent.raise(*this, chrome);
+            }
+            else
+            {
+                _tabStrip.TopChromeContent(chrome);
+            }
+        }
+        else if (_hasTitlebarHost)
+        {
+            SetTitleBarContent.raise(*this, _tabRow);
+        }
+    }
+
+    void TerminalPage::_ShowTabLayoutChangeFailure(const bool failed)
+    {
+        if (failed)
+        {
+            TabLayoutRestartInfoBar().IsOpen(true);
+        }
+        else if (const auto info = FindName(L"TabLayoutRestartInfoBar").try_as<MUX::Controls::InfoBar>())
+        {
+            info.IsOpen(false);
+        }
+    }
+
+    void TerminalPage::_RequestTabLayoutChange(const TabLayout layout)
+    {
+        const auto settings = _currentWindowSettings();
+        const auto hadLayout = settings.HasTabLayout();
+        const auto previous = settings.TabLayout();
+        settings.TabLayout(layout);
+        if (!_settings.WriteSettingsToDisk())
+        {
+            if (hadLayout)
+            {
+                settings.TabLayout(previous);
+            }
+            else
+            {
+                settings.ClearTabLayout();
+            }
+            const auto warnings = single_threaded_vector<SettingsLoadWarnings>({ SettingsLoadWarnings::FailedToWriteToSettings });
+            ShowLoadWarningsDialog.raise(*this, warnings.GetView());
+            return;
+        }
+        _ApplyTabLayout(layout);
+    }
+
+    bool TerminalPage::_ApplyTabLayout(const TabLayout layout)
+    {
+        if (_changingTabLayout)
+        {
+            _pendingTabLayout = layout;
+            return true;
+        }
+        if ((layout == TabLayout::Vertical) == _isVerticalLayout)
+        {
+            _pendingTabLayout.reset();
+            _ShowTabLayoutChangeFailure(false);
+            return true;
+        }
+        if (_rearranging || get_self<implementation::TabStrip>(_tabStrip)->IsDragging() ||
+            _receivingContent || _mutatingTabCollections || _removing)
+        {
+            _pendingTabLayout = layout;
+            return true;
+        }
+
+        _tabLayoutSelectedItem = _selectedTabItem();
+        _tabLayoutPreviousVertical = _isVerticalLayout;
+        _tabLayoutTarget = layout;
+        _pendingTabLayout.reset();
+        _changingTabLayout = true;
+        const auto generation = ++_tabLayoutGeneration;
+        try
+        {
+            _UpdateTabDragDrop();
+            _tabLayoutReturnFocus = {};
+            if (const auto root = _tabContent.XamlRoot())
+            {
+                const auto focused = WUX::Input::FocusManager::GetFocusedElement(root).try_as<WUX::Controls::Control>();
+                for (auto element = focused.try_as<DependencyObject>(); element; element = Media::VisualTreeHelper::GetParent(element))
+                {
+                    if (element == _tabContent)
+                    {
+                        _tabLayoutReturnFocus = make_weak(focused);
+                        break;
+                    }
+                }
+            }
+            for (const auto& tab : _tabs)
+            {
+                if (const auto header = tab.TabViewItem().Header().try_as<TerminalApp::TabHeaderControl>())
+                {
+                    header.CancelRename();
+                }
+                if (const auto header = get_self<implementation::TabStrip>(_tabStrip)->HeaderForTab(tab.TabViewItem()))
+                {
+                    header.CancelRename();
+                }
+            }
+            if (_newTabButton.Flyout())
+            {
+                _newTabButton.Flyout().Hide();
+            }
+            _workspaceFlyout.Hide();
+            _DismissTabContextMenus();
+            if (_tabColorPicker)
+            {
+                _tabColorPicker.Hide();
+            }
+            _CancelRailResize();
+            _tabItemMiddleClickPointerEntered.revoke();
+            _tabItemMiddleClickPointerExited.revoke();
+            _tabItemMiddleClickPointerCaptureLost.revoke();
+
+            _tabItems().Clear();
+            if (_tabs.Size() == 0)
+            {
+                _CompleteTabLayoutChange(generation);
+                return _isVerticalLayout == (layout == TabLayout::Vertical);
+            }
+            // Let XAML release the outgoing tab containers before reusing their items.
+            Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis = get_weak(), generation]() {
+                if (const auto page = weakThis.get())
+                {
+                    page->_CompleteTabLayoutChange(generation);
+                }
+            });
+            return true;
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+            try
+            {
+                _RebuildTabLayout(_tabLayoutPreviousVertical);
+            }
+            CATCH_LOG();
+            _FinishTabLayoutChange(false);
+            return false;
+        }
+    }
+
+    void TerminalPage::_RebuildTabLayout(const bool vertical)
+    {
+        _tabView.TabItems().Clear();
+        _tabStrip.TabItems().Clear();
+        get_self<implementation::TabRowControl>(_tabRow)->SetVerticalLayout(vertical);
+        _isVerticalLayout = vertical;
+        _newTabButton.Flyout(nullptr);
+        const auto row = get_self<implementation::TabRowControl>(_tabRow);
+        _newTabButton = vertical ? row->VerticalNewTabButton() : row->NewTabButton();
+        _CreateNewTabFlyout();
+        for (const auto& tab : _tabs)
+        {
+            _tabItems().Append(tab.TabViewItem());
+            _GetTabImpl(tab)->SetVerticalTabLayout(vertical);
+        }
+        if (vertical)
+        {
+            _InitializeVerticalLayout();
+        }
+        else
+        {
+            _ApplyHorizontalLayout();
+        }
+        _UpdateTabLayoutHost();
+
+        uint32_t index{};
+        if (!_tabItems().IndexOf(_tabLayoutSelectedItem, index))
+        {
+            _tabLayoutSelectedItem = _mruTabs.Size() ? _mruTabs.GetAt(0).TabViewItem() : nullptr;
+        }
+        if (vertical)
+        {
+            _tabStrip.SelectedItem(_tabLayoutSelectedItem);
+        }
+        else
+        {
+            _tabView.SelectedItem(_tabLayoutSelectedItem);
+        }
+    }
+
+    void TerminalPage::_CompleteTabLayoutChange(const uint64_t generation)
+    {
+        if (!_changingTabLayout || generation != _tabLayoutGeneration)
+        {
+            return;
+        }
+        bool succeeded = false;
+        try
+        {
+            _RebuildTabLayout(_tabLayoutTarget == TabLayout::Vertical);
+            succeeded = true;
+        }
+        catch (...)
+        {
+            LOG_CAUGHT_EXCEPTION();
+            try
+            {
+                _RebuildTabLayout(_tabLayoutPreviousVertical);
+            }
+            CATCH_LOG();
+        }
+        _FinishTabLayoutChange(succeeded);
+    }
+
+    void TerminalPage::_FinishTabLayoutChange(const bool succeeded)
+    {
+        _changingTabLayout = false;
+        _tabLayoutSelectedItem = nullptr;
+        bool refreshed = false;
+        try
+        {
+            _UpdateTabView();
+            _updateAllTabCloseButtons();
+            _updateThemeColors();
+            refreshed = true;
+        }
+        CATCH_LOG();
+        _ShowTabLayoutChangeFailure(!succeeded || !refreshed);
+        try
+        {
+            const auto tab = _GetFocusedTab();
+            if (tab && (_tabContent.Children().Size() == 0 || _tabContent.Children().GetAt(0) != tab.Content()))
+            {
+                _OnSelectionChangedCore();
+            }
+            bool restoredFocus = false;
+            if (const auto focused = _tabLayoutReturnFocus.get(); focused && focused.IsLoaded() && focused.IsEnabled())
+            {
+                for (auto element = focused.as<DependencyObject>(); element; element = Media::VisualTreeHelper::GetParent(element))
+                {
+                    if (element == _tabContent)
+                    {
+                        restoredFocus = focused.Focus(FocusState::Programmatic);
+                        break;
+                    }
+                }
+            }
+            if (tab && !restoredFocus)
+            {
+                tab.Focus(FocusState::Programmatic);
+            }
+        }
+        CATCH_LOG();
+        _tabLayoutReturnFocus = {};
+        if (_pendingTabLayout)
+        {
+            Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis = get_weak()]() {
+                if (const auto page = weakThis.get())
+                {
+                    page->_ApplyPendingTabLayout();
+                }
+            });
+        }
+    }
+
+    void TerminalPage::_ApplyPendingTabLayout()
+    {
+        if (_pendingTabLayout && !_changingTabLayout && !_rearranging &&
+            !get_self<implementation::TabStrip>(_tabStrip)->IsDragging() &&
+            !_receivingContent && !_mutatingTabCollections && !_removing)
+        {
+            const auto layout = *_pendingTabLayout;
+            _pendingTabLayout.reset();
+            _ApplyTabLayout(layout);
+        }
+    }
+
+    void TerminalPage::_UpdateVerticalRail()
+    {
+        if (!_isVerticalLayout)
+        {
+            return;
+        }
+        _isVerticalRailVisible = !_isInFocusMode && (!_isFullscreen || _showTabsFullscreen) &&
+                                 (_hasTitlebarHost || _tabs.Size() > 1 || _currentWindowSettings().AlwaysShowTabs());
+        const auto expanded = _isVerticalRailVisible && !_isVerticalRailCollapsed;
+        if (!expanded)
+        {
+            _CancelRailResize();
+        }
+        const auto width = !_isVerticalRailVisible  ? 0 :
+                           _isVerticalRailCollapsed ? implementation::TabStrip::CollapsedRailWidth :
+                                                      _verticalRailWidth;
+        VerticalRailColumn().Width(GridLengthHelper::FromValueAndType(width, GridUnitType::Pixel));
+        _tabStrip.Visibility(_isVerticalRailVisible ? Visibility::Visible : Visibility::Collapsed);
+        _tabStrip.IsRailCollapsed(_isVerticalRailCollapsed);
+        _UpdateTabDragDrop();
+        get_self<implementation::TabRowControl>(_tabRow)->SetVerticalRailState(_isVerticalRailVisible, _isVerticalRailCollapsed, width);
+        if (_railSplitter)
+        {
+            _railSplitter.Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
+            _railSplitter.IsHitTestVisible(expanded);
+        }
+    }
+
+    void TerminalPage::_OnRailCollapseRequested(const IInspectable&, const IInspectable&)
+    {
+        if (!_isVerticalLayout || !_isVerticalRailVisible || _changingTabLayout)
+        {
+            return;
+        }
+        _isVerticalRailCollapsed = !_isVerticalRailCollapsed;
+        if (_newTabButton.Flyout())
+        {
+            _newTabButton.Flyout().Hide();
+        }
+        _DismissTabContextMenus();
+        for (const auto& tab : _tabs)
+        {
+            if (const auto header = get_self<implementation::TabStrip>(_tabStrip)->HeaderForTab(tab.TabViewItem()))
+            {
+                header.CancelRename();
+            }
+        }
+        _UpdateVerticalRail();
+        _FocusCurrentTab(true);
+    }
+
+    void TerminalPage::_OnRailPointerEntered(const IInspectable&, const WUX::Input::PointerRoutedEventArgs&)
+    {
+        if (const auto window = CoreWindow::GetForCurrentThread())
+        {
+            if (!_railCursorSaved)
+            {
+                _railPriorCursor = window.PointerCursor();
+                _railCursorSaved = true;
+            }
+            window.PointerCursor(CoreCursor{ CoreCursorType::SizeWestEast, 0 });
+        }
+    }
+
+    void TerminalPage::_RestoreRailCursor()
+    {
+        if (_railCursorSaved)
+        {
+            if (const auto window = CoreWindow::GetForCurrentThread())
+            {
+                window.PointerCursor(_railPriorCursor);
+            }
+            _railPriorCursor = nullptr;
+            _railCursorSaved = false;
+        }
+    }
+
+    void TerminalPage::_OnRailPointerExited(const IInspectable&, const WUX::Input::PointerRoutedEventArgs&)
+    {
+        if (!_railPointer)
+        {
+            _RestoreRailCursor();
+        }
+    }
+
+    void TerminalPage::_OnRailPointerPressed(const IInspectable&, const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        if (_railPointer || !args.GetCurrentPoint(_railSplitter).Properties().IsLeftButtonPressed() ||
+            !_railSplitter.CapturePointer(args.Pointer()))
+        {
+            return;
+        }
+        _railPointer = args.Pointer();
+        _railStartWidth = _verticalRailWidth;
+        _railStartPoint = args.GetCurrentPoint(Root()).Position();
+        args.Handled(true);
+    }
+
+    void TerminalPage::_OnRailPointerMoved(const IInspectable&, const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        if (!_railPointer || _railPointer.PointerId() != args.Pointer().PointerId())
+        {
+            return;
+        }
+        const auto position = args.GetCurrentPoint(Root()).Position();
+        const auto width = _railStartWidth + position.X - _railStartPoint.X;
+        if (std::isfinite(width))
+        {
+            _verticalRailWidth = std::clamp(width, 180.0, 480.0);
+            _UpdateVerticalRail();
+        }
+        args.Handled(true);
+    }
+
+    void TerminalPage::_CancelRailResize()
+    {
+        if (const auto pointer = std::exchange(_railPointer, nullptr))
+        {
+            _verticalRailWidth = _railStartWidth;
+            _railSplitter.ReleasePointerCapture(pointer);
+        }
+        _RestoreRailCursor();
+    }
+
+    void TerminalPage::_OnRailPointerCanceled(const IInspectable&, const WUX::Input::PointerRoutedEventArgs&)
+    {
+        _CancelRailResize();
+        if (_isVerticalLayout)
+        {
+            _UpdateVerticalRail();
+        }
+    }
+
+    void TerminalPage::_OnRailPointerReleased(const IInspectable&, const WUX::Input::PointerRoutedEventArgs& args)
+    {
+        if (!_railPointer || _railPointer.PointerId() != args.Pointer().PointerId())
+        {
+            return;
+        }
+        const auto pointer = std::exchange(_railPointer, nullptr);
+        _railSplitter.ReleasePointerCapture(pointer);
+        _RestoreRailCursor();
+        const auto settings = _currentWindowSettings();
+        const auto width = gsl::narrow_cast<int32_t>(std::lround(_verticalRailWidth));
+        if (width != settings.TabLayoutVerticalWidth())
+        {
+            const auto hadWidth = settings.HasTabLayoutVerticalWidth();
+            const auto previousWidth = settings.TabLayoutVerticalWidth();
+            settings.TabLayoutVerticalWidth(width);
+            if (!_settings.WriteSettingsToDisk())
+            {
+                if (hadWidth)
+                {
+                    settings.TabLayoutVerticalWidth(previousWidth);
+                }
+                else
+                {
+                    settings.ClearTabLayoutVerticalWidth();
+                }
+                _verticalRailWidth = _railStartWidth;
+                _UpdateVerticalRail();
+                const auto warnings = single_threaded_vector<SettingsLoadWarnings>({ SettingsLoadWarnings::FailedToWriteToSettings });
+                ShowLoadWarningsDialog.raise(*this, warnings.GetView());
+            }
+        }
+        args.Handled(true);
+    }
+
     void TerminalPage::Create()
     {
         // Hookup the key bindings
@@ -336,17 +873,22 @@ namespace winrt::TerminalApp::implementation
         _tabContent = this->TabContent();
         _tabRow = this->TabRow();
         _tabView = _tabRow.TabView();
+        _tabStrip = this->VerticalTabStrip();
+        _isVerticalLayout = _currentWindowSettings().TabLayout() == TabLayout::Vertical;
+        _hasTitlebarHost = _currentWindowSettings().ShowTabsInTitlebar();
+        _verticalRailWidth = implementation::TabStrip::ClampRailWidth(_currentWindowSettings().TabLayoutVerticalWidth());
         _rearranging = false;
 
-        const auto canDragDrop = _tabDragDropEnabled();
-
-        _tabView.CanReorderTabs(canDragDrop);
-        _tabView.CanDragTabs(canDragDrop);
-        _tabView.TabDragStarting({ get_weak(), &TerminalPage::_TabDragStarted });
+        _UpdateTabDragDrop();
         _tabView.TabDragCompleted({ get_weak(), &TerminalPage::_TabDragCompleted });
 
         auto tabRowImpl = winrt::get_self<implementation::TabRowControl>(_tabRow);
-        _newTabButton = tabRowImpl->NewTabButton();
+        const auto verticalNewTabButton = tabRowImpl->VerticalNewTabButton();
+        if (_isVerticalLayout)
+        {
+            tabRowImpl->SetVerticalLayout(true);
+        }
+        _newTabButton = _isVerticalLayout ? verticalNewTabButton : tabRowImpl->NewTabButton();
         _workspaceFlyout = tabRowImpl->WorkspaceFlyout();
         _workspaceDropdown = tabRowImpl->WorkspaceDropdown();
 
@@ -363,7 +905,12 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        if (_currentWindowSettings().ShowTabsInTitlebar())
+        if (_isVerticalLayout)
+        {
+            _InitializeVerticalLayout();
+            _UpdateTabLayoutHost();
+        }
+        else if (_hasTitlebarHost)
         {
             // Remove the TabView from the page. We'll hang on to it, we need to
             // put it in the titlebar.
@@ -418,25 +965,30 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
+        _tabStrip.CloseButtonOverlayMode(_tabView.CloseButtonOverlayMode());
+
         // Hookup our event handlers to the ShortcutActionDispatch
         _RegisterActionCallbacks();
 
         //Event Bindings (Early)
-        _newTabButton.Click([weakThis{ get_weak() }](auto&&, auto&&) {
-            if (auto page{ weakThis.get() })
-            {
-                TraceLoggingWrite(
-                    g_hTerminalAppProvider,
-                    "NewTabMenuDefaultButtonClicked",
-                    TraceLoggingDescription("Event emitted when the default button from the new tab split button is invoked"),
-                    TraceLoggingValue(page->NumberOfTabs(), "TabCount", "The count of tabs currently opened in this window"),
-                    TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
-                    TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+        for (const auto& button : { tabRowImpl->NewTabButton(), verticalNewTabButton })
+        {
+            button.Click([weakThis{ get_weak() }](auto&&, auto&&) {
+                if (auto page{ weakThis.get() }; page && !page->_changingTabLayout)
+                {
+                    TraceLoggingWrite(
+                        g_hTerminalAppProvider,
+                        "NewTabMenuDefaultButtonClicked",
+                        TraceLoggingDescription("Event emitted when the default button from the new tab split button is invoked"),
+                        TraceLoggingValue(page->NumberOfTabs(), "TabCount", "The count of tabs currently opened in this window"),
+                        TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
+                        TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
 
-                page->_OpenNewTerminalViaDropdown(NewTerminalArgs());
-            }
-        });
-        _newTabButton.Drop({ get_weak(), &TerminalPage::_NewTerminalByDrop });
+                    page->_OpenNewTerminalViaDropdown(NewTerminalArgs());
+                }
+            });
+            button.Drop({ get_weak(), &TerminalPage::_NewTerminalByDrop });
+        }
         _tabView.SelectionChanged({ this, &TerminalPage::_OnTabSelectionChanged });
         _tabView.TabCloseRequested({ this, &TerminalPage::_OnTabCloseRequested });
         _tabView.TabItemsChanged({ this, &TerminalPage::_OnTabItemsChanged });
@@ -445,6 +997,72 @@ namespace winrt::TerminalApp::implementation
         _tabView.TabStripDragOver({ this, &TerminalPage::_onTabStripDragOver });
         _tabView.TabStripDrop({ this, &TerminalPage::_onTabStripDrop });
         _tabView.TabDroppedOutside({ this, &TerminalPage::_onTabDroppedOutside });
+        _tabStrip.TabDragStarting({ get_weak(), &TerminalPage::_OnTabStripDragStarting });
+        _tabStrip.TabDragCompleted({ get_weak(), &TerminalPage::_TabDragCompleted });
+        _tabStrip.TabStripDragOver({ get_weak(), &TerminalPage::_onTabStripDragOver });
+        _tabStrip.TabStripDrop({ get_weak(), &TerminalPage::_onTabStripDrop });
+        _tabStrip.TabDroppedOutside([weakThis = get_weak()](const IInspectable& sender, const MUX::Controls::TabViewItem& item) {
+            if (const auto page = weakThis.get(); page && page->_IsActiveTabControl(sender) &&
+                                                  page->_stashed.draggedTab && page->_stashed.draggedTab->TabViewItem() == item)
+            {
+                page->_OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
+            }
+        });
+
+        _tabStrip.SelectionChanged([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto page = weakThis.get(); page && page->_isVerticalLayout)
+            {
+                page->_OnSelectionChangedCore();
+            }
+        });
+        _tabStrip.TabItemsChanged({ get_weak(), &TerminalPage::_OnTabItemsChanged });
+        _tabStrip.TabCloseRequested([weakThis = get_weak()](auto&&, const MUX::Controls::TabViewItem& item) {
+            if (const auto page = weakThis.get())
+            {
+                if (const auto tab = page->_GetTabByTabViewItem(item))
+                {
+                    page->_HandleCloseTabRequested(tab);
+                }
+            }
+        });
+        _tabStrip.TabRenameRequested([weakThis = get_weak()](auto&&, const MUX::Controls::TabViewItem& item) {
+            if (const auto page = weakThis.get())
+            {
+                if (const auto tab = page->_GetTabByTabViewItem(item))
+                {
+                    page->_GetTabImpl(tab)->ActivateTabRenamer();
+                }
+            }
+        });
+        _tabStrip.TabFocusRequested([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto page = weakThis.get())
+            {
+                page->_FocusCurrentTab(true);
+            }
+        });
+        _tabStrip.HeaderTitleChangeRequested([weakThis = get_weak()](const MUX::Controls::TabViewItem& item, const hstring& title) {
+            if (const auto page = weakThis.get())
+            {
+                if (const auto tab = page->_GetTabByTabViewItem(item))
+                {
+                    page->_GetTabImpl(tab)->SetTabText(title);
+                }
+            }
+        });
+        _tabStrip.CompactNewTabRequested([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto page = weakThis.get())
+            {
+                page->_OpenNewTerminalViaDropdown(NewTerminalArgs{});
+            }
+        });
+        _tabStrip.CompactMenuRequested([weakThis = get_weak()](auto&&, auto&&) {
+            if (const auto page = weakThis.get())
+            {
+                page->_OpenNewTabDropdown();
+            }
+        });
+        _tabStrip.KeyDown({ get_weak(), &TerminalPage::_KeyDownHandler });
+        tabRowImpl->RailCollapseRequested({ get_weak(), &TerminalPage::_OnRailCollapseRequested });
 
         _CreateNewTabFlyout();
 
@@ -1445,7 +2063,14 @@ namespace winrt::TerminalApp::implementation
     // Shows the dropdown flyout.
     void TerminalPage::_OpenNewTabDropdown()
     {
-        _newTabButton.Flyout().ShowAt(_newTabButton);
+        if (_changingTabLayout)
+        {
+            return;
+        }
+        const auto anchor = _isVerticalLayout && _isVerticalRailCollapsed ?
+                                get_self<implementation::TabStrip>(_tabStrip)->CompactTabMenuButton().as<FrameworkElement>() :
+                                _newTabButton.as<FrameworkElement>();
+        _newTabButton.Flyout().ShowAt(anchor);
     }
 
     void TerminalPage::_OpenNewTerminalViaDropdown(const NewTerminalArgs newTerminalArgs)
@@ -2831,6 +3456,11 @@ namespace winrt::TerminalApp::implementation
         {
             return;
         }
+        const auto wasReceiving = std::exchange(_receivingContent, true);
+        auto finishReceiving = wil::scope_exit([&]() {
+            _receivingContent = wasReceiving;
+            _ApplyPendingTabLayout();
+        });
 
         const auto& firstAction = args.GetAt(0);
         const bool firstIsSplitPane{ firstAction.Action() == ShortcutAction::SplitPane };
@@ -3117,7 +3747,11 @@ namespace winrt::TerminalApp::implementation
         {
             if (const auto tabImpl{ _GetFocusedTabImpl() })
             {
-                return tabImpl->CalcSnappedDimension(widthOrHeight, dimension);
+                const auto railWidth = widthOrHeight && _isVerticalLayout && _isVerticalRailVisible ?
+                                           static_cast<float>(_isVerticalRailCollapsed ? implementation::TabStrip::CollapsedRailWidth : _verticalRailWidth) :
+                                           0.0f;
+                const auto contentDimension = railWidth > 0 ? std::max(0.0f, dimension - railWidth) : dimension;
+                return tabImpl->CalcSnappedDimension(widthOrHeight, contentDimension) + railWidth;
             }
         }
         return dimension;
@@ -3729,8 +4363,12 @@ namespace winrt::TerminalApp::implementation
     // Arguments:
     // - sender: the control that originated this event
     // - eventArgs: the event's constituent arguments
-    void TerminalPage::_OnTabCloseRequested(const IInspectable& /*sender*/, const MUX::Controls::TabViewTabCloseRequestedEventArgs& eventArgs)
+    void TerminalPage::_OnTabCloseRequested(const IInspectable& sender, const MUX::Controls::TabViewTabCloseRequestedEventArgs& eventArgs)
     {
+        if (!_IsActiveTabControl(sender))
+        {
+            return;
+        }
         const auto tabViewItem = eventArgs.Tab();
         if (auto tab{ _GetTabByTabViewItem(tabViewItem) })
         {
@@ -4154,9 +4792,7 @@ namespace winrt::TerminalApp::implementation
 
         _tabRow.ShowElevationShield(IsRunningElevated() && _currentWindowSettings().ShowAdminShield());
 
-        const auto canDragDrop = _tabDragDropEnabled();
-        _tabView.CanReorderTabs(canDragDrop);
-        _tabView.CanDragTabs(canDragDrop);
+        _UpdateTabDragDrop();
 
         // Apply the ShowWorkspacesButton theme setting.
         if (const auto theme = _settings.GlobalSettings().CurrentTheme(_currentWindowSettings()))
@@ -4166,6 +4802,11 @@ namespace winrt::TerminalApp::implementation
 
         Media::SolidColorBrush transparent{ Windows::UI::Colors::Transparent() };
         _tabView.Background(transparent);
+        if (!_railPointer)
+        {
+            _verticalRailWidth = implementation::TabStrip::ClampRailWidth(windowSettings.TabLayoutVerticalWidth());
+            _UpdateVerticalRail();
+        }
 
         ////////////////////////////////////////////////////////////////////////
         // Begin Theme handling
@@ -4208,6 +4849,7 @@ namespace winrt::TerminalApp::implementation
             _tabView.CloseButtonOverlayMode(MUX::Controls::TabViewCloseButtonOverlayMode::Always);
             break;
         }
+        _tabStrip.CloseButtonOverlayMode(_tabView.CloseButtonOverlayMode());
     }
 
     // Method Description:
@@ -4667,7 +5309,7 @@ namespace winrt::TerminalApp::implementation
         }
         else
         {
-            _tabView.SelectedItem(_settingsTab.TabViewItem());
+            _selectedTabItem(_settingsTab.TabViewItem());
         }
     }
 
@@ -5161,9 +5803,22 @@ namespace winrt::TerminalApp::implementation
             TitlebarBrush(backgroundSolidBrush);
         }
 
-        if (!_currentWindowSettings().ShowTabsInTitlebar())
+        if (_tabStrip)
+        {
+            _tabStrip.Background(TitlebarBrush());
+        }
+        if (_isVerticalLayout)
+        {
+            get_self<implementation::TabRowControl>(_tabRow)->VerticalChrome().RequestedTheme(requestedTheme);
+        }
+
+        if (!_hasTitlebarHost)
         {
             _tabRow.Background(TitlebarBrush());
+        }
+        else
+        {
+            _tabRow.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
         }
 
         // Second: Update the colors of our individual TabViewItems. This
@@ -5948,63 +6603,88 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    void TerminalPage::_onTabDragStarting(const winrt::Microsoft::UI::Xaml::Controls::TabView&,
+    void TerminalPage::_onTabDragStarting(const winrt::Microsoft::UI::Xaml::Controls::TabView& sender,
                                           const winrt::Microsoft::UI::Xaml::Controls::TabViewTabDragStartingEventArgs& e)
     {
-        // Get the tab impl from this event.
-        const auto eventTab = e.Tab();
-        const auto tabBase = _GetTabByTabViewItem(eventTab);
-        winrt::com_ptr<Tab> tabImpl;
-        tabImpl.copy_from(winrt::get_self<Tab>(tabBase));
-        if (tabImpl)
+        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() || !_OnTabDragStartingCore(e.Tab(), e.Data()))
         {
-            // First: stash the tab we started dragging.
-            // We're going to be asked for this.
-            _stashed.draggedTab = tabImpl;
-
-            // Stash the offset from where we started the drag to the
-            // tab's origin. We'll use that offset in the future to help
-            // position the dropped window.
-            const auto inverseScale = 1.0f / static_cast<float>(eventTab.XamlRoot().RasterizationScale());
-            POINT cursorPos;
-            GetCursorPos(&cursorPos);
-            ScreenToClient(*_hostingHwnd, &cursorPos);
-            _stashed.dragOffset.X = cursorPos.x * inverseScale;
-            _stashed.dragOffset.Y = cursorPos.y * inverseScale;
-
-            // Into the DataPackage, let's stash our own window ID.
-            const auto id{ _WindowProperties.WindowId() };
-
-            // Get our PID
-            const auto pid{ GetCurrentProcessId() };
-
-            e.Data().Properties().Insert(L"windowId", winrt::box_value(id));
-            e.Data().Properties().Insert(L"pid", winrt::box_value<uint32_t>(pid));
-            e.Data().RequestedOperation(DataPackageOperation::Move);
-
-            // The next thing that will happen:
-            //  * Another TerminalPage will get a TabStripDragOver, then get a
-            //    TabStripDrop
-            //    * This will be handled by the _other_ page asking the monarch
-            //      to ask us to send our content to them.
-            //  * We'll get a TabDroppedOutside to indicate that this tab was
-            //    dropped _not_ on a TabView.
-            //    * This will be handled by _onTabDroppedOutside, which will
-            //      raise a MoveContent (to a new window) event.
+            e.Cancel(true);
+            return;
         }
+        _TabDragStarted(sender, nullptr);
     }
 
-    void TerminalPage::_onTabStripDragOver(const winrt::Windows::Foundation::IInspectable& /*sender*/,
+    void TerminalPage::_OnTabStripDragStarting(const IInspectable& sender, const TerminalApp::TabStripDragStartingEventArgs& args)
+    {
+        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() || !_tabStrip.CanDragTabs() ||
+            !_OnTabDragStartingCore(args.Tab(), args.Data()))
+        {
+            args.Cancel(true);
+            return;
+        }
+        _TabDragStarted(sender, nullptr);
+    }
+
+    bool TerminalPage::_OnTabDragStartingCore(const MUX::Controls::TabViewItem& eventTab, const DataPackage& data)
+    {
+        const auto tab = _GetTabByTabViewItem(eventTab);
+        if (!tab)
+        {
+            return false;
+        }
+        const auto xamlRoot = _isVerticalLayout ? _tabStrip.XamlRoot() : eventTab.XamlRoot();
+        if (!_hostingHwnd || !xamlRoot)
+        {
+            LOG_HR_MSG(E_UNEXPECTED, "Cannot start a tab drag before its window is initialized");
+            return false;
+        }
+        POINT cursorPos{};
+        if (!GetCursorPos(&cursorPos) || !ScreenToClient(*_hostingHwnd, &cursorPos))
+        {
+            LOG_LAST_ERROR();
+            return false;
+        }
+        _stashed.draggedTab = _GetTabImpl(tab);
+        const auto inverseScale = 1.0f / static_cast<float>(xamlRoot.RasterizationScale());
+        _stashed.dragOffset.X = cursorPos.x * inverseScale;
+        _stashed.dragOffset.Y = cursorPos.y * inverseScale;
+
+        data.Properties().Insert(L"windowId", box_value(_WindowProperties.WindowId()));
+        data.Properties().Insert(L"pid", box_value<uint32_t>(GetCurrentProcessId()));
+        data.RequestedOperation(DataPackageOperation::Move);
+        return true;
+    }
+
+    std::optional<uint64_t> TerminalPage::_GetTabDragSourceWindow(const DataPackageView& data)
+    {
+        const auto properties = data.Properties();
+        const auto pid = properties.TryLookup(L"pid").try_as<Windows::Foundation::IReference<uint32_t>>();
+        const auto window = properties.TryLookup(L"windowId").try_as<Windows::Foundation::IReference<uint64_t>>();
+        if (!pid || pid.Value() != GetCurrentProcessId() || !window)
+        {
+            return std::nullopt;
+        }
+        return window.Value();
+    }
+
+    void TerminalPage::_onTabStripDragOver(const winrt::Windows::Foundation::IInspectable& sender,
                                            const winrt::Windows::UI::Xaml::DragEventArgs& e)
     {
+        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
+            (_isVerticalLayout && !_tabStrip.CanReorderTabs()))
+        {
+            e.AcceptedOperation(DataPackageOperation::None);
+            return;
+        }
         // We must mark that we can accept the drag/drop. The system will never
         // call TabStripDrop on us if we don't indicate that we're willing.
-        const auto& props{ e.DataView().Properties() };
-        if (props.HasKey(L"windowId") &&
-            props.HasKey(L"pid") &&
-            (winrt::unbox_value_or<uint32_t>(props.TryLookup(L"pid"), 0u) == GetCurrentProcessId()))
+        if (_GetTabDragSourceWindow(e.DataView()))
         {
             e.AcceptedOperation(DataPackageOperation::Move);
+        }
+        else
+        {
+            e.AcceptedOperation(DataPackageOperation::None);
         }
 
         // You may think to yourself, this is a great place to increase the
@@ -6017,63 +6697,54 @@ namespace winrt::TerminalApp::implementation
     // - Called on the TARGET of a tab drag/drop. We'll unpack the DataPackage
     //   to find who the tab came from. We'll then ask the Monarch to ask the
     //   sender to move that tab to us.
-    void TerminalPage::_onTabStripDrop(winrt::Windows::Foundation::IInspectable /*sender*/,
+    void TerminalPage::_onTabStripDrop(winrt::Windows::Foundation::IInspectable sender,
                                        winrt::Windows::UI::Xaml::DragEventArgs e)
     {
-        // Get the PID and make sure it is the same as ours.
-        if (const auto& pidObj{ e.DataView().Properties().TryLookup(L"pid") })
+        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
+            (_isVerticalLayout && !_tabStrip.CanReorderTabs()))
         {
-            const auto pid{ winrt::unbox_value_or<uint32_t>(pidObj, 0u) };
-            if (pid != GetCurrentProcessId())
-            {
-                // The PID doesn't match ours. We can't handle this drop.
-                return;
-            }
-        }
-        else
-        {
-            // No PID? We can't handle this drop. Bail.
+            e.AcceptedOperation(DataPackageOperation::None);
             return;
         }
-
-        const auto& windowIdObj{ e.DataView().Properties().TryLookup(L"windowId") };
-        if (windowIdObj == nullptr)
+        const auto source = _GetTabDragSourceWindow(e.DataView());
+        if (!source)
         {
-            // No windowId? Bail.
+            e.AcceptedOperation(DataPackageOperation::None);
             return;
         }
-        const uint64_t src{ winrt::unbox_value<uint64_t>(windowIdObj) };
-
-        // Figure out where in the tab strip we're dropping this tab. Add that
-        // index to the request. This is largely taken from the WinUI sample
-        // app.
-
-        // First we need to get the position in the List to drop to
-        auto index = -1;
-
-        // Determine which items in the list our pointer is between.
-        for (auto i = 0u; i < _tabView.TabItems().Size(); i++)
+        e.AcceptedOperation(DataPackageOperation::Move);
+        if (_isVerticalLayout && *source == _WindowProperties.WindowId())
         {
-            if (const auto& item{ _tabView.ContainerFromIndex(i).try_as<winrt::MUX::Controls::TabViewItem>() })
-            {
-                const auto posX{ e.GetPosition(item).X }; // The point of the drop, relative to the tab
-                const auto itemWidth{ item.ActualWidth() }; // The right of the tab
-                // If the drag point is on the left half of the tab, then insert here.
-                if (posX < itemWidth / 2)
-                {
-                    index = i;
-                    break;
-                }
-            }
+            // Same-window ListView reordering does not transfer terminal content.
+            e.Handled(true);
+            return;
         }
-
-        // `this` is safe to use
-        const auto request = winrt::make_self<RequestReceiveContentArgs>(src, _WindowProperties.WindowId(), index);
-
-        // This will go up to the monarch, who will then dispatch the request
-        // back down to the source TerminalPage, who will then perform a
-        // RequestMoveContent to move their tab to us.
+        const auto strip = _isVerticalLayout ? _tabStrip.as<UIElement>() : _tabView.as<UIElement>();
+        const auto index = _GetTabDropIndex(e.GetPosition(strip));
+        const auto request = winrt::make_self<RequestReceiveContentArgs>(*source, _WindowProperties.WindowId(), index);
         RequestReceiveContent.raise(*this, *request);
+    }
+
+    int32_t TerminalPage::_GetTabDropIndex(const Windows::Foundation::Point& point)
+    {
+        const auto strip = _isVerticalLayout ? _tabStrip.as<UIElement>() : _tabView.as<UIElement>();
+        auto afterLastRealized = -1;
+        for (auto i = 0u; i < _tabItems().Size(); ++i)
+        {
+            const auto container = _isVerticalLayout ? _tabStrip.ContainerFromIndex(i) : _tabView.ContainerFromIndex(i);
+            if (const auto item = container.try_as<FrameworkElement>(); item && item.ActualWidth() > 0 && item.ActualHeight() > 0)
+            {
+                const auto bounds = item.TransformToVisual(strip).TransformBounds(
+                    { 0, 0, static_cast<float>(item.ActualWidth()), static_cast<float>(item.ActualHeight()) });
+                if (_isVerticalLayout ? point.Y < bounds.Y + bounds.Height / 2 : point.X < bounds.X + bounds.Width / 2)
+                {
+                    return gsl::narrow_cast<int32_t>(i);
+                }
+                afterLastRealized = gsl::narrow_cast<int32_t>(i + 1);
+            }
+        }
+        // An explicit vertical insertion index must override newTabPosition at the end too.
+        return _isVerticalLayout ? (afterLastRealized >= 0 ? afterLastRealized : gsl::narrow_cast<int32_t>(_tabItems().Size())) : -1;
     }
 
     // Method Description:
@@ -6085,6 +6756,10 @@ namespace winrt::TerminalApp::implementation
     //   can largely reuse that.
     void TerminalPage::SendContentToOther(winrt::TerminalApp::RequestReceiveContentArgs args)
     {
+        if (!_tabDragDropEnabled() || _changingTabLayout || (_isVerticalLayout && !_tabStrip.CanDragTabs()))
+        {
+            return;
+        }
         // validate that we're the source window of the tab in this request
         if (args.SourceWindow() != _WindowProperties.WindowId())
         {
@@ -6098,12 +6773,22 @@ namespace winrt::TerminalApp::implementation
         _sendDraggedTabToWindow(winrt::to_hstring(args.TargetWindow()), args.TabIndex(), std::nullopt);
     }
 
-    void TerminalPage::_onTabDroppedOutside(winrt::IInspectable /*sender*/,
+    void TerminalPage::_onTabDroppedOutside(winrt::IInspectable sender,
                                             winrt::MUX::Controls::TabViewTabDroppedOutsideEventArgs /*e*/)
     {
-        // Get the current pointer point from the CoreWindow
-        const auto& pointerPoint{ CoreWindow::GetForCurrentThread().PointerPosition() };
+        if (!_IsActiveTabControl(sender))
+        {
+            return;
+        }
+        _OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
+    }
 
+    void TerminalPage::_OnTabDroppedOutsideCore(const Windows::Foundation::Point& pointerPoint)
+    {
+        if (!_tabDragDropEnabled() || _changingTabLayout || (_isVerticalLayout && !_tabStrip.CanDragTabs()))
+        {
+            return;
+        }
         // This is called when a tab FROM OUR WINDOW was dropped outside the
         // tabview. We already know which tab was being dragged. We'll just
         // invoke a moveTab action with the target window being -1. That will
@@ -6132,12 +6817,14 @@ namespace winrt::TerminalApp::implementation
                                                const uint32_t tabIndex,
                                                std::optional<winrt::Windows::Foundation::Point> dragPoint)
     {
-        auto startupActions = _stashed.draggedTab->BuildStartupActions(BuildStartupKind::Content);
-        _DetachTabFromWindow(_stashed.draggedTab);
+        const auto keepAlive = get_strong();
+        const auto tab = _stashed.draggedTab;
+        auto startupActions = tab->BuildStartupActions(BuildStartupKind::Content);
+        _DetachTabFromWindow(tab);
 
         _MoveContent(std::move(startupActions), windowId, tabIndex, dragPoint);
         // _RemoveTab will make sure to null out the _stashed.draggedTab
-        _RemoveTab(*_stashed.draggedTab);
+        _RemoveTab(*tab);
     }
 
     /// <summary>

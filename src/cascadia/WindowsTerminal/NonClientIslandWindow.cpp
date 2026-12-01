@@ -35,6 +35,9 @@ NonClientIslandWindow::~NonClientIslandWindow()
 
 void NonClientIslandWindow::Close()
 {
+    _callbacks.titlebarContentSizeChanged.revoke();
+    _callbacks.titlebarContentLayoutUpdated.revoke();
+    _contentDragArea = nullptr;
     // Avoid further callbacks into XAML/WinUI-land after we've Close()d the DesktopWindowXamlSource
     // inside `IslandWindow::Close()`. XAML thanks us for doing that by not crashing. Thank you XAML.
     SetWindowLongPtr(_dragBarWindow.get(), GWLP_USERDATA, 0);
@@ -310,16 +313,35 @@ LRESULT NonClientIslandWindow::_InputSinkMessageHandler(UINT const message,
 // - Resizes and shows/hides the drag bar input sink window.
 //   This window is used to capture clicks on the non-client area.
 void NonClientIslandWindow::_ResizeDragBarWindow() noexcept
+try
 {
     const til::rect rect{ _GetDragAreaRect() };
+    const auto contentRect = _GetContentDragAreaRect();
+    const auto bounds = rect | contentRect;
+    if (contentRect || _contentDragAreaRect)
+    {
+        // Keep XAML controls out of the native drag window's input region.
+        wil::unique_hrgn region;
+        if (contentRect)
+        {
+            region.reset(CreateRectRgn(rect.left - bounds.left, rect.top - bounds.top, rect.right - bounds.left, rect.bottom - bounds.top));
+            THROW_IF_NULL_ALLOC(region);
+            wil::unique_hrgn extra{ CreateRectRgn(contentRect.left - bounds.left, contentRect.top - bounds.top, contentRect.right - bounds.left, contentRect.bottom - bounds.top) };
+            THROW_IF_NULL_ALLOC(extra);
+            THROW_HR_IF(E_FAIL, CombineRgn(region.get(), region.get(), extra.get(), RGN_OR) == ERROR);
+        }
+        THROW_IF_WIN32_BOOL_FALSE(SetWindowRgn(_dragBarWindow.get(), region.get(), FALSE));
+        region.release();
+    }
+    _contentDragAreaRect = contentRect;
     if (_IsTitlebarVisible() && rect.size().area() > 0)
     {
         SetWindowPos(_dragBarWindow.get(),
                      HWND_TOP,
-                     rect.left,
-                     rect.top + _GetTopBorderHeight(),
-                     rect.width(),
-                     rect.height(),
+                     bounds.left,
+                     bounds.top + _GetTopBorderHeight(),
+                     bounds.width(),
+                     bounds.height(),
                      SWP_NOACTIVATE | SWP_SHOWWINDOW);
         SetLayeredWindowAttributes(_dragBarWindow.get(), 0, 255, LWA_ALPHA);
     }
@@ -328,6 +350,7 @@ void NonClientIslandWindow::_ResizeDragBarWindow() noexcept
         SetWindowPos(_dragBarWindow.get(), HWND_BOTTOM, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE);
     }
 }
+CATCH_LOG()
 
 // Method Description:
 // - Called when the app's size changes. When that happens, the size of the drag
@@ -417,6 +440,9 @@ void NonClientIslandWindow::SetContent(winrt::Windows::UI::Xaml::UIElement conte
 // - <none>
 void NonClientIslandWindow::SetTitlebarContent(winrt::Windows::UI::Xaml::UIElement content)
 {
+    _callbacks.titlebarContentSizeChanged.revoke();
+    _callbacks.titlebarContentLayoutUpdated.revoke();
+    _contentDragArea = nullptr;
     _titlebar.Content(content);
 
     // GH#4288 - add a SizeChanged handler to this content. It's possible that
@@ -426,8 +452,23 @@ void NonClientIslandWindow::SetTitlebarContent(winrt::Windows::UI::Xaml::UIEleme
     const auto fwe = content.try_as<winrt::Windows::UI::Xaml::FrameworkElement>();
     if (fwe)
     {
-        fwe.SizeChanged({ this, &NonClientIslandWindow::_OnDragBarSizeChanged });
+        _callbacks.titlebarContentSizeChanged = fwe.SizeChanged(winrt::auto_revoke, { this, &NonClientIslandWindow::_OnDragBarSizeChanged });
+        _contentDragArea = winrt::TerminalApp::TitlebarControl::GetContentDragArea(fwe);
+        if (_contentDragArea)
+        {
+            _callbacks.titlebarContentLayoutUpdated = fwe.LayoutUpdated(winrt::auto_revoke, [this](auto&&, auto&&) {
+                try
+                {
+                    if (_GetContentDragAreaRect() != _contentDragAreaRect)
+                    {
+                        _ResizeDragBarWindow();
+                    }
+                }
+                CATCH_LOG();
+            });
+        }
     }
+    _ResizeDragBarWindow();
 }
 
 // Method Description:
@@ -486,6 +527,39 @@ til::rect NonClientIslandWindow::_GetDragAreaRect() const noexcept
     }
 
     return {};
+}
+
+til::rect NonClientIslandWindow::_GetContentDragAreaRect() const
+{
+    if (!_contentDragArea || !_IsTitlebarVisible() || !_contentDragArea.IsLoaded())
+    {
+        return {};
+    }
+    auto ancestor = _contentDragArea.as<DependencyObject>();
+    while (ancestor != _titlebar)
+    {
+        if (!ancestor)
+        {
+            return {};
+        }
+        if (const auto element = ancestor.try_as<UIElement>(); element && element.Visibility() != Visibility::Visible)
+        {
+            return {};
+        }
+        ancestor = Media::VisualTreeHelper::GetParent(ancestor);
+    }
+    const auto area = _contentDragArea.TransformToVisual(_rootGrid).TransformBounds(
+        { 0, 0, static_cast<float>(_contentDragArea.ActualWidth()), static_cast<float>(_contentDragArea.ActualHeight()) });
+    const auto titlebar = _titlebar.TransformToVisual(_rootGrid).TransformBounds(
+        { 0, 0, static_cast<float>(_titlebar.ActualWidth()), static_cast<float>(_titlebar.ActualHeight()) });
+    const auto scale = GetCurrentDpiScale();
+    const til::rect rect{
+        til::math::ceiling.cast<til::CoordType>(area.X * scale),
+        til::math::ceiling.cast<til::CoordType>(area.Y * scale),
+        til::math::flooring.cast<til::CoordType>((area.X + area.Width) * scale),
+        til::math::flooring.cast<til::CoordType>((area.Y + area.Height) * scale),
+    };
+    return rect & til::rect{ til::math::rounding, titlebar.X * scale, titlebar.Y * scale, (titlebar.X + titlebar.Width) * scale, (titlebar.Y + titlebar.Height) * scale };
 }
 
 // Method Description:

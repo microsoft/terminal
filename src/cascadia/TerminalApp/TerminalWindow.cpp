@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 #include "pch.h"
+#include "TabStrip.h"
 #include "TerminalWindow.h"
 
 #include "AppLogic.h"
@@ -561,6 +562,7 @@ namespace winrt::TerminalApp::implementation
         // Below, we'll also account for if focus mode was persisted into the
         // session for restoration.
         bool focusMode = _appArgs && _appArgs->ParsedArgs().GetLaunchMode().value_or(_currentWindowSettings().LaunchMode()) == LaunchMode::FocusMode;
+        bool sizeFromTerminal = false;
 
         const auto scale = static_cast<float>(dpi) / static_cast<float>(USER_DEFAULT_SCREEN_DPI);
         if (const auto layout = LoadPersistedLayout())
@@ -591,6 +593,7 @@ namespace winrt::TerminalApp::implementation
                                                               dpi,
                                                               commandlineSize.width,
                                                               commandlineSize.height);
+            sizeFromTerminal = true;
         }
 
         if (_contentBounds)
@@ -602,6 +605,19 @@ namespace winrt::TerminalApp::implementation
                 _contentBounds.Value().Width * scale,
                 _contentBounds.Value().Height * scale
             };
+        }
+
+        const auto vertical = _currentWindowSettings().TabLayout() == TabLayout::Vertical;
+        if (vertical)
+        {
+            const auto mode = GetLaunchMode();
+            focusMode = mode == LaunchMode::FocusMode || mode == LaunchMode::MaximizedFocusMode;
+            if (sizeFromTerminal && !focusMode &&
+                (mode != LaunchMode::FullscreenMode || _currentWindowSettings().ShowTabsFullscreen()) &&
+                (_currentWindowSettings().ShowTabsInTitlebar() || _currentWindowSettings().AlwaysShowTabs()))
+            {
+                proposedSize.Width += static_cast<float>(implementation::TabStrip::ClampRailWidth(_currentWindowSettings().TabLayoutVerticalWidth())) * scale;
+            }
         }
 
         // GH#2061 - If the global setting "Always show tab bar" is
@@ -625,7 +641,7 @@ namespace winrt::TerminalApp::implementation
             static constexpr auto titlebarHeight = 40;
             proposedSize.Height += (titlebarHeight)*scale;
         }
-        else if (_currentWindowSettings().AlwaysShowTabs() && !focusMode)
+        else if (!vertical && _currentWindowSettings().AlwaysShowTabs() && !focusMode)
         {
             // Same comment as above, but with a TabRowControl.
             //

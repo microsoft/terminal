@@ -1,0 +1,63 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import "TabHeaderControl.idl";
+
+namespace TerminalApp
+{
+    [bindable]
+    [default_interface] runtimeclass TabStripDisplayItem : Windows.UI.Xaml.Data.INotifyPropertyChanged
+    {
+        Microsoft.UI.Xaml.Controls.TabViewItem Tab { get; };
+        TabHeaderPresentation Presentation { get; };
+        // x:Bind cannot default-construct the non-activatable IconSource type.
+        Object IconSource { get; };
+        Windows.UI.Xaml.Visibility IconVisibility { get; };
+        Windows.UI.Xaml.Visibility CloseVisibility { get; };
+        Windows.UI.Xaml.Visibility HeaderVisibility { get; };
+        Windows.UI.Xaml.Visibility CompactProgressVisibility { get; };
+        Windows.UI.Xaml.Visibility CompactBellVisibility { get; };
+        Windows.UI.Xaml.Media.Brush RowBackground { get; };
+        Windows.UI.Xaml.Media.Brush RowForeground { get; };
+        String ToolTipText { get; };
+        Windows.UI.Xaml.Controls.IconElement CreateIcon(Object source);
+    };
+
+    delegate void TabStripTitleChangeRequestedArgs(Microsoft.UI.Xaml.Controls.TabViewItem tab, String title);
+
+    [default_interface] runtimeclass TabStripDragStartingEventArgs
+    {
+        Microsoft.UI.Xaml.Controls.TabViewItem Tab { get; };
+        Windows.ApplicationModel.DataTransfer.DataPackage Data { get; };
+        Boolean Cancel;
+    };
+
+    [default_interface] runtimeclass TabStrip : Windows.UI.Xaml.Controls.UserControl
+    {
+        TabStrip();
+
+        Windows.Foundation.Collections.IObservableVector<Object> TabItems { get; };
+        Object SelectedItem;
+        Int32 SelectedIndex;
+        Boolean CanDragTabs;
+        Boolean CanReorderTabs;
+        Microsoft.UI.Xaml.Controls.TabViewCloseButtonOverlayMode CloseButtonOverlayMode;
+        Boolean IsRailCollapsed;
+        Windows.UI.Xaml.UIElement TopChromeContent;
+        Windows.UI.Xaml.DependencyObject ContainerFromIndex(Int32 index);
+
+        event Windows.Foundation.TypedEventHandler<TabStrip, Object> SelectionChanged;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Windows.Foundation.Collections.IVectorChangedEventArgs> TabItemsChanged;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Microsoft.UI.Xaml.Controls.TabViewItem> TabCloseRequested;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Microsoft.UI.Xaml.Controls.TabViewItem> TabRenameRequested;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Microsoft.UI.Xaml.Controls.TabViewItem> TabFocusRequested;
+        event TabStripTitleChangeRequestedArgs HeaderTitleChangeRequested;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Object> CompactNewTabRequested;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Object> CompactMenuRequested;
+        event Windows.Foundation.TypedEventHandler<TabStrip, TabStripDragStartingEventArgs> TabDragStarting;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Object> TabDragCompleted;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Windows.UI.Xaml.DragEventArgs> TabStripDragOver;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Windows.UI.Xaml.DragEventArgs> TabStripDrop;
+        event Windows.Foundation.TypedEventHandler<TabStrip, Microsoft.UI.Xaml.Controls.TabViewItem> TabDroppedOutside;
+    };
+}

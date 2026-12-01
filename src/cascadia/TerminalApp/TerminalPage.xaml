@@ -20,13 +20,33 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="VerticalRailColumn"
+                              Width="0" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <local:TabStrip x:Name="VerticalTabStrip"
+                        Grid.RowSpan="3"
+                        Visibility="Collapsed" />
 
         <local:TabRowControl x:Name="TabRow"
                              Grid.Row="0"
+                             Grid.ColumnSpan="2"
                              KeyUp="_KeyDownHandler" />
 
-        <StackPanel Grid.Row="1"
+        <StackPanel x:Name="InfoBarsPanel"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="2"
                     Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+            <mux:InfoBar x:Name="TabLayoutRestartInfoBar"
+                         x:Uid="TabLayoutRestartInfoBar"
+                         x:Load="False"
+                         CornerRadius="0"
+                         IsClosable="True"
+                         IsIconVisible="True"
+                         IsOpen="False"
+                         Severity="Warning" />
             <mux:InfoBar x:Name="CloseOnExitInfoBar"
                          x:Uid="CloseOnExitInfoBar"
                          x:Load="False"
@@ -44,6 +64,7 @@
 
         <Grid x:Name="TabContent"
               Grid.Row="2"
+              Grid.ColumnSpan="2"
               HorizontalAlignment="Stretch"
               VerticalAlignment="Stretch">
             <Grid.Background>
@@ -70,10 +91,12 @@
 
         <local:AboutDialog x:Name="AboutDialog"
                            Grid.Row="2"
+                           Grid.ColumnSpan="2"
                            x:Load="False" />
 
         <ContentDialog x:Name="ConfirmCloseDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Primary">
             <CheckBox x:Uid="DontAskAgainCheckBox" />
@@ -82,12 +105,14 @@
         <ContentDialog x:Name="CloseReadOnlyDialog"
                        x:Uid="CloseReadOnlyDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Close" />
 
         <ContentDialog x:Name="MultiLinePasteDialog"
                        x:Uid="MultiLinePasteDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Primary">
             <StackPanel>
@@ -108,12 +133,14 @@
         <ContentDialog x:Name="LargePasteDialog"
                        x:Uid="LargePasteDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Primary" />
 
         <ContentDialog x:Name="ControlNoticeDialog"
                        x:Uid="ControlNoticeDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Primary">
             <TextBlock IsTextSelectionEnabled="True"
@@ -128,6 +155,7 @@
         <ContentDialog x:Name="UriErrorDialog"
                        x:Uid="UriErrorDialog"
                        Grid.Row="2"
+                       Grid.ColumnSpan="2"
                        x:Load="False"
                        DefaultButton="Close">
             <TextBlock IsTextSelectionEnabled="True"
@@ -143,6 +171,7 @@
 
         <local:CommandPalette x:Name="CommandPaletteElement"
                               Grid.Row="2"
+                              Grid.ColumnSpan="2"
                               VerticalAlignment="Stretch"
                               x:Load="False"
                               PreviewKeyDown="_KeyDownHandler"
@@ -150,6 +179,7 @@
 
         <local:SuggestionsControl x:Name="SuggestionsElement"
                                   Grid.Row="2"
+                                  Grid.ColumnSpan="2"
                                   HorizontalAlignment="Left"
                                   VerticalAlignment="Top"
                                   x:Load="False"
@@ -163,6 +193,7 @@
         -->
         <mux:TeachingTip x:Name="WindowIdToast"
                          Title="{x:Bind WindowProperties.WindowIdForDisplay}"
+                         Grid.ColumnSpan="2"
                          x:Load="False"
                          IsLightDismissEnabled="True"
                          Subtitle="{x:Bind WindowProperties.WindowNameForDisplay, Mode=OneWay}" />
@@ -170,6 +201,7 @@
         <mux:TeachingTip x:Name="WindowRenamer"
                          x:Uid="WindowRenamer"
                          Title="{x:Bind WindowProperties.WindowIdForDisplay}"
+                         Grid.ColumnSpan="2"
                          x:Load="False"
                          ActionButtonClick="_WindowRenamerActionClick"
                          ActionButtonStyle="{ThemeResource AccentButtonStyle}"
@@ -189,12 +221,14 @@
         <mux:TeachingTip x:Name="WindowCwdToast"
                          x:Uid="WindowCwdToast"
                          Title="{x:Bind WindowProperties.VirtualWorkingDirectory, Mode=OneWay}"
+                         Grid.ColumnSpan="2"
                          x:Load="False"
                          IsLightDismissEnabled="True" />
 
         <mux:TeachingTip x:Name="ActionSavedToast"
                          x:Uid="ActionSavedToast"
                          Title="Action Saved"
+                         Grid.ColumnSpan="2"
                          HorizontalAlignment="Stretch"
                          x:Load="False"
                          IsLightDismissEnabled="True">
@@ -222,6 +256,7 @@
         <mux:TeachingTip x:Name="ActionSaveFailedToast"
                          x:Uid="ActionSaveFailedToast"
                          Title="Action Save Failed"
+                         Grid.ColumnSpan="2"
                          x:Load="False"
                          IsLightDismissEnabled="True">
             <mux:TeachingTip.Content>

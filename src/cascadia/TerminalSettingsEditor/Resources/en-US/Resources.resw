@@ -598,6 +598,22 @@
     <value>Title length</value>
     <comment>An option to choose from for the "tab width mode" setting. When selected, each tab adjusts its width to the content within the tab.</comment>
   </data>
+  <data name="Globals_TabLayout.Header" xml:space="preserve">
+    <value>Tab layout</value>
+    <comment>Header for a control to choose horizontal or vertical tab layout.</comment>
+  </data>
+  <data name="Globals_TabLayout.Description" xml:space="preserve">
+    <value>Choose whether tabs appear across the top or along the side of the window.</value>
+    <comment>Description for the tab layout setting. Horizontal tabs form a row at the top; vertical tabs form a column at the side.</comment>
+  </data>
+  <data name="Globals_TabLayoutHorizontal.Content" xml:space="preserve">
+    <value>Horizontal</value>
+    <comment>An option for tab layout. Tabs are arranged in a row across the top of the window.</comment>
+  </data>
+  <data name="Globals_TabLayoutVertical.Content" xml:space="preserve">
+    <value>Vertical</value>
+    <comment>An option for tab layout. Tabs are arranged in a column along the side of the window.</comment>
+  </data>
   <data name="Globals_Theme.Header" xml:space="preserve">
     <value>Application Theme</value>
     <comment>Header for a control to choose the theme colors used in the app.</comment>

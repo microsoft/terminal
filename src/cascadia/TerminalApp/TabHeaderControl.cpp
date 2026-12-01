@@ -5,6 +5,7 @@
 #include "TabHeaderControl.h"
 
 #include "TabHeaderControl.g.cpp"
+#include "TabHeaderPresentation.g.cpp"
 
 using namespace winrt;
 using namespace winrt::Microsoft::UI::Xaml;
@@ -13,6 +14,7 @@ namespace winrt::TerminalApp::implementation
 {
     TabHeaderControl::TabHeaderControl()
     {
+        Presentation(winrt::make<TabHeaderPresentation>());
         InitializeComponent();
 
         // We'll only process the KeyUp event if we received an initial KeyDown event first.
@@ -55,6 +57,33 @@ namespace winrt::TerminalApp::implementation
         });
     }
 
+    void TabHeaderControl::Presentation(const TerminalApp::TabHeaderPresentation& value)
+    {
+        THROW_HR_IF(E_INVALIDARG, !value);
+        if (_presentation == value)
+        {
+            return;
+        }
+        if (_presentation)
+        {
+            // A recycled header must not commit an old draft to its new tab.
+            _renameCancelled = true;
+            _CloseRenameBox(false);
+        }
+        _presentationChanged.revoke();
+        _presentation = value;
+        _presentationChanged = value.PropertyChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, const auto& args) {
+            if (const auto self = weakThis.get())
+            {
+                self->PropertyChanged.raise(*self, args);
+            }
+        });
+        for (const auto name : { L"Presentation", L"Title", L"RenamerMaxWidth", L"TabStatus" })
+        {
+            PropertyChanged.raise(*this, Windows::UI::Xaml::Data::PropertyChangedEventArgs{ name });
+        }
+    }
+
     // Method Description:
     // - Returns true if we're in the middle of a tab rename. This is used to
     //   mitigate GH#10112.
@@ -88,6 +117,12 @@ namespace winrt::TerminalApp::implementation
             TraceLoggingDescription("Event emitted when the tab renamer is opened"),
             TraceLoggingKeyword(MICROSOFT_KEYWORD_MEASURES),
             TelemetryPrivacyDataTag(PDT_ProductAndServiceUsage));
+    }
+
+    void TabHeaderControl::CancelRename()
+    {
+        _renameCancelled = true;
+        _CloseRenameBox(false);
     }
 
     // Method Description:
@@ -126,13 +161,16 @@ namespace winrt::TerminalApp::implementation
 
     // Method Description:
     // - Hides the rename box and displays the title text block
-    void TabHeaderControl::_CloseRenameBox()
+    void TabHeaderControl::_CloseRenameBox(const bool notify)
     {
         if (HeaderRenamerTextBox().Visibility() == Windows::UI::Xaml::Visibility::Visible)
         {
             HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
             HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Visible);
-            RenameEnded.raise(*this, nullptr);
+            if (notify)
+            {
+                RenameEnded.raise(*this, nullptr);
+            }
         }
     }
 }

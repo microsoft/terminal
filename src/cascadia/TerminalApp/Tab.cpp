@@ -262,8 +262,9 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     void Tab::_UpdateToolTip()
     {
+        const auto title = _CreateToolTipTitle();
         auto titleRun = WUX::Documents::Run();
-        titleRun.Text(_CreateToolTipTitle());
+        titleRun.Text(title);
 
         auto textBlock = WUX::Controls::TextBlock{};
         textBlock.TextWrapping(WUX::TextWrapping::Wrap);
@@ -282,6 +283,7 @@ namespace winrt::TerminalApp::implementation
         WUX::Controls::ToolTip toolTip{};
         toolTip.Content(textBlock);
         WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), toolTip);
+        Automation::AutomationProperties::SetHelpText(TabViewItem(), _keyChord.empty() ? title : title + L"\n" + _keyChord);
     }
 
     // Method Description:
@@ -1038,7 +1040,20 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
-        _headerControl.BeginRename();
+        if (const auto header = _HeaderControl(true))
+        {
+            header.BeginRename();
+        }
+    }
+
+    void Tab::SetHeaderResolver(std::function<TerminalApp::TabHeaderControl(bool)> resolver)
+    {
+        _headerResolver = std::move(resolver);
+    }
+
+    TerminalApp::TabHeaderControl Tab::_HeaderControl(const bool realize)
+    {
+        return _headerResolver ? _headerResolver(realize) : _headerControl;
     }
 
     // Method Description:
@@ -1589,12 +1604,11 @@ namespace winrt::TerminalApp::implementation
         }
 
         // Create a sub-menu for our extended move tab items.
-        Controls::MenuFlyoutSubItem moveSubMenu;
-        moveSubMenu.Text(RS_(L"TabMoveSubMenu"));
-        moveSubMenu.Items().Append(_moveToNewWindowMenuItem);
-        moveSubMenu.Items().Append(_moveRightMenuItem);
-        moveSubMenu.Items().Append(_moveLeftMenuItem);
-        flyout.Items().Append(moveSubMenu);
+        _moveSubMenu.Text(RS_(L"TabMoveSubMenu"));
+        _moveSubMenu.Items().Append(_moveToNewWindowMenuItem);
+        _moveSubMenu.Items().Append(_moveRightMenuItem);
+        _moveSubMenu.Items().Append(_moveLeftMenuItem);
+        flyout.Items().Append(_moveSubMenu);
     }
 
     // Method Description:
@@ -1667,6 +1681,29 @@ namespace winrt::TerminalApp::implementation
         flyout.Items().Append(closeTabMenuItem);
 
         return closeSubMenu;
+    }
+
+    void Tab::SetVerticalTabLayout(const bool vertical)
+    {
+        _isVerticalTabLayout = vertical;
+        _moveLeftMenuItem.Text(vertical ? RS_(L"TabMoveUp") : RS_(L"TabMoveLeft"));
+        _moveRightMenuItem.Text(vertical ? RS_(L"TabMoveDown") : RS_(L"TabMoveRight"));
+        const auto closeText = vertical ? RS_(L"TabCloseBelow") : RS_(L"TabCloseAfter");
+        const auto closeTooltip = vertical ? RS_(L"TabCloseBelowToolTip") : RS_(L"TabCloseAfterToolTip");
+        _closeTabsAfterMenuItem.Text(closeText);
+        WUX::Controls::ToolTipService::SetToolTip(_closeTabsAfterMenuItem, box_value(closeTooltip));
+        Automation::AutomationProperties::SetHelpText(_closeTabsAfterMenuItem, closeTooltip);
+        uint32_t previousIndex{};
+        const auto expected = vertical ? 1u : 2u;
+        if (_moveSubMenu.Items().IndexOf(_moveLeftMenuItem, previousIndex) && previousIndex != expected)
+        {
+            _moveSubMenu.Items().RemoveAt(previousIndex);
+            _moveSubMenu.Items().InsertAt(expected, _moveLeftMenuItem);
+        }
+        const auto switchLabel = vertical ? RS_(L"SwitchToHorizontalTabsText") : RS_(L"SwitchToVerticalTabsText");
+        _switchTabLayoutMenuItem.Text(switchLabel);
+        WUX::Controls::ToolTipService::SetToolTip(_switchTabLayoutMenuItem, box_value(switchLabel));
+        Automation::AutomationProperties::SetHelpText(_switchTabLayoutMenuItem, switchLabel);
     }
 
     // Method Description:
@@ -1822,6 +1859,13 @@ namespace winrt::TerminalApp::implementation
         contextMenuFlyout.Items().Append(_exportTabMenuItem);
         contextMenuFlyout.Items().Append(_findMenuItem);
         contextMenuFlyout.Items().Append(_restartConnectionMenuItem);
+        _switchTabLayoutMenuItem.Click([weakThis](auto&&, auto&&) {
+            if (const auto tab = weakThis.get())
+            {
+                tab->_pendingTabLayoutRequest = tab->_isVerticalTabLayout ? TabLayout::Horizontal : TabLayout::Vertical;
+            }
+        });
+        contextMenuFlyout.Items().Append(_switchTabLayoutMenuItem);
         contextMenuFlyout.Items().Append(menuSeparator);
 
         auto closeSubMenu = _AppendCloseMenuItems(contextMenuFlyout);
@@ -1839,15 +1883,27 @@ namespace winrt::TerminalApp::implementation
                 // If we're
                 // * NOT in a rename
                 // * AND (the content isn't a TermControl, OR the term control doesn't have focus in the search box)
-                if (!tab->_headerControl.InRename() &&
+                const auto header = tab->_HeaderControl();
+                if ((!header || !header.InRename()) &&
                     (terminalControl == nullptr || !terminalControl.SearchBoxEditInFocus()))
                 {
                     tab->RequestFocusActiveControl.raise();
+                }
+                if (const auto layout = std::exchange(tab->_pendingTabLayoutRequest, std::nullopt))
+                {
+                    // Finish dismissing the menu before detaching its tab's visual tree.
+                    tab->TabViewItem().Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis, layout = *layout]() {
+                        if (const auto currentTab = weakThis.get())
+                        {
+                            currentTab->TabLayoutChangeRequested.raise(*currentTab, layout);
+                        }
+                    });
                 }
             }
         });
 
         TabViewItem().ContextFlyout(contextMenuFlyout);
+        SetVerticalTabLayout(false);
     }
 
     // Method Description:
