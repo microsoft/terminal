@@ -5,6 +5,7 @@
 #include "OutputStateMachineEngine.hpp"
 
 #include <conattrs.hpp>
+#include <til/unicode.h>
 
 #include "ascii.hpp"
 #include "base64.hpp"
@@ -18,8 +19,7 @@ constexpr COLORREF COLOR_INQUIRY_COLOR = 0xfeffffff; // It's like INVALID_COLOR 
 
 // takes ownership of pDispatch
 OutputStateMachineEngine::OutputStateMachineEngine(std::unique_ptr<ITermDispatch> pDispatch) :
-    _dispatch(std::move(pDispatch)),
-    _lastPrintedChar(AsciiChars::NUL)
+    _dispatch(std::move(pDispatch))
 {
     THROW_HR_IF_NULL(E_INVALIDARG, _dispatch.get());
 }
@@ -131,11 +131,7 @@ bool OutputStateMachineEngine::ActionExecuteFromEscape(const wchar_t wch)
 // - true iff we successfully dispatched the sequence.
 bool OutputStateMachineEngine::ActionPrint(const wchar_t wch)
 {
-    // Stash the last character of the string, if it's a graphical character
-    if (wch >= AsciiChars::SPC)
-    {
-        _lastPrintedChar = wch;
-    }
+    _StashLastChar({ &wch, 1 });
 
     _dispatch->Print(wch); // call print
 
@@ -156,12 +152,7 @@ bool OutputStateMachineEngine::ActionPrintString(const std::wstring_view string)
         return true;
     }
 
-    // Stash the last character of the string, if it's a graphical character
-    const auto wch = string.back();
-    if (wch >= AsciiChars::SPC)
-    {
-        _lastPrintedChar = wch;
-    }
+    _StashLastChar(string);
 
     _dispatch->PrintString(string); // call print
 
@@ -585,10 +576,16 @@ bool OutputStateMachineEngine::ActionCsiDispatch(const VTID id, const VTParamete
         // implementation would effectively be the same, calling only
         // functions that are already part of the interface.
         // Print the last graphical character a number of times.
-        if (_lastPrintedChar != AsciiChars::NUL)
+        if (_lastPrintedCharSize != 0)
         {
+            const std::wstring_view lastChar{ _lastPrintedChar.data(), _lastPrintedCharSize };
             const size_t repeatCount = parameters.at(0);
-            std::wstring wstr(repeatCount, _lastPrintedChar);
+            std::wstring wstr;
+            wstr.reserve(repeatCount * lastChar.size());
+            for (size_t i = 0; i < repeatCount; ++i)
+            {
+                wstr.append(lastChar);
+            }
             _dispatch->PrintString(wstr);
         }
         break;
@@ -1145,6 +1142,41 @@ bool OutputStateMachineEngine::_CanSeqAcceptSubParam(const VTID id, const VTPara
 }
 
 // Method Description:
+// - Stores the last character of the given string for REP, if it's a graphical
+//      character. A character outside the BMP is stored as its full surrogate
+//      pair, even if the pair was split across two print calls.
+// Arguments:
+// - string - the text that was just printed. Must not be empty.
+// Return Value:
+// - <none>
+void OutputStateMachineEngine::_StashLastChar(const std::wstring_view string) noexcept
+{
+    const auto lastUnit = string.back();
+    if (lastUnit < AsciiChars::SPC)
+    {
+        return;
+    }
+
+    // If the leading surrogate came alone in the previous print call, join it with this trailing one.
+    if (string.size() == 1 && til::is_trailing_surrogate(lastUnit) &&
+        _lastPrintedCharSize == 1 && til::is_leading_surrogate(til::at(_lastPrintedChar, 0)))
+    {
+        til::at(_lastPrintedChar, 1) = lastUnit;
+        _lastPrintedCharSize = 2;
+        return;
+    }
+
+    // Otherwise store the last code point of the string, which is 1 or 2 code units long.
+    const auto beg = til::utf16_iterate_prev(string, string.size());
+    _lastPrintedCharSize = string.size() - beg;
+    til::at(_lastPrintedChar, 0) = til::at(string, beg);
+    if (_lastPrintedCharSize == 2)
+    {
+        til::at(_lastPrintedChar, 1) = til::at(string, beg + 1);
+    }
+}
+
+// Method Description:
 // - Clears our last stored character. The last stored character is the last
 //      graphical character we printed, which is reset if any other action is
 //      dispatched.
@@ -1154,5 +1186,5 @@ bool OutputStateMachineEngine::_CanSeqAcceptSubParam(const VTID id, const VTPara
 // - <none>
 void OutputStateMachineEngine::_ClearLastChar() noexcept
 {
-    _lastPrintedChar = AsciiChars::NUL;
+    _lastPrintedCharSize = 0;
 }
