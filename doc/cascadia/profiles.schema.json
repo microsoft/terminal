@@ -2898,6 +2898,11 @@
           "description": "When set to true, the terminal will support the DECRQCRA (Request Checksum of Rectangular Area) escape sequence.",
           "type": "boolean"
         },
+        "compatibility.allowCursorBlinking": {
+          "default": true,
+          "description": "Allows applications to change cursor blinking.",
+          "type": "boolean"
+        },
         "compatibility.allowOSC52": {
           "default": true,
           "description": "When set to true, VT applications will be allowed to set the contents of the local clipboard using OSC 52 (Manipulate Selection Data).",
@@ -3031,6 +3036,11 @@
             }
           ],
           "description": "Sets the color of the cursor. Overrides the cursor color from the color scheme. Uses hex color format: \"#rrggbb\"."
+        },
+        "cursorBlinking": {
+          "default": true,
+          "description": "Sets the default cursor blinking state, restored by DECSCUSR 0 and RIS. Applications can change this state.",
+          "type": "boolean"
         },
         "cursorHeight": {
           "description": "Sets the percentage height of the cursor starting from the bottom. Only works when cursorShape is set to \"vintage\". Accepts values from 1-100.",

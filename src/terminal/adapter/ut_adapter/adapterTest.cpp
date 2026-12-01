@@ -150,9 +150,9 @@ public:
         Log::Comment(L"UseMainScreenBuffer MOCK called...");
     }
 
-    CursorType GetUserDefaultCursorStyle() const override
+    std::pair<CursorType, bool> GetUserDefaultCursorStyle() const override
     {
-        return CursorType::Legacy;
+        return { CursorType::Legacy, true };
     }
 
     void ShowWindow(bool showOrHide) override
@@ -161,9 +161,11 @@ public:
         VERIFY_ARE_EQUAL(_expectedShowWindow, showOrHide);
     }
 
-    bool ResizeWindow(const til::CoordType /*width*/, const til::CoordType /*height*/) override
+    bool ResizeWindow(const til::CoordType width, const til::CoordType height) override
     {
         Log::Comment(L"ResizeWindow MOCK called...");
+        _resizeWindowCalled = true;
+        _resizeWindowSize = { width, height };
         return true;
     }
 
@@ -403,6 +405,8 @@ public:
     std::wstring_view _expectedWindowTitle{};
     bool _setCodePageResult = false;
     bool _expectedShowWindow = false;
+    bool _resizeWindowCalled = false;
+    til::size _resizeWindowSize{};
 
     std::wstring _expectedMenuJson{};
     unsigned int _expectedReplaceLength = 0;
@@ -3886,6 +3890,37 @@ public:
         _pDispatch->WindowManipulation(DispatchTypes::WindowManipulationType::ReportCharacterCellSize, NULL, NULL);
         expectedResponse = fmt::format(L"\033[6;{};{}t", cellSize.height, cellSize.width);
         _testGetSet->ValidateInputEvent(expectedResponse.c_str());
+    }
+
+    TEST_METHOD(ResizeWindowOmittedParameters)
+    {
+        // Omitted parameters should preserve the current dimension, as in XTerm (GH#4417).
+        _testGetSet->PrepData();
+        const auto [textBuffer, viewport, _] = _testGetSet->GetBufferAndViewport();
+        const auto currentWidth = textBuffer.GetSize().Width();
+        const auto currentHeight = viewport.height();
+
+        const auto resize = [&](const auto& sequence) {
+            _testGetSet->_resizeWindowCalled = false;
+            _testGetSet->_resizeWindowSize = {};
+            _stateMachine->ProcessString(sequence);
+            VERIFY_IS_TRUE(_testGetSet->_resizeWindowCalled);
+            return _testGetSet->_resizeWindowSize;
+        };
+
+        Log::Comment(L"Both width and height specified");
+        VERIFY_ARE_EQUAL((til::size{ 100, 30 }), resize(L"\033[8;30;100t"));
+
+        Log::Comment(L"Width omitted (only height specified)");
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, 30 }), resize(L"\033[8;30t"));
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, 30 }), resize(L"\033[8;30;t"));
+
+        Log::Comment(L"Height omitted (only width specified)");
+        VERIFY_ARE_EQUAL((til::size{ 100, currentHeight }), resize(L"\033[8;;100t"));
+
+        Log::Comment(L"Both width and height omitted");
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, currentHeight }), resize(L"\033[8t"));
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, currentHeight }), resize(L"\033[8;;t"));
     }
 
     TEST_METHOD(MenuCompletionsTests)
