@@ -103,6 +103,14 @@ bool WriteData::Notify(const WaitTerminationReason TerminationReason,
         return true;
     }
 
+    // Must precede the suspension check below. Otherwise, we'd keep waiting
+    // while s_RemoveScreenBuffer deletes the buffer we hold a reference to.
+    if (WI_IsFlagSet(TerminationReason, WaitTerminationReason::HandleClosing))
+    {
+        *pReplyStatus = STATUS_ALERTED;
+        return true;
+    }
+
     auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
     if (WI_IsAnyFlagSet(gci.Flags, (CONSOLE_SUSPENDED | CONSOLE_SELECTING | CONSOLE_SCROLLBAR_TRACKING)))
     {
@@ -175,6 +183,11 @@ bool WriteData::Notify(const WaitTerminationReason TerminationReason,
     *pNumBytes = cbContext;
     *pReplyStatus = Status;
     return true;
+}
+
+const SCREEN_INFORMATION* WriteData::GetScreenBuffer() const noexcept
+{
+    return &_siContext;
 }
 
 void WriteData::MigrateUserBuffersOnTransitionToBackgroundWait(const void* /*oldBuffer*/, void* /*newBuffer*/)

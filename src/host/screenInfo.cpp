@@ -178,6 +178,7 @@ void SCREEN_INFORMATION::s_RemoveScreenBuffer(_In_ SCREEN_INFORMATION* const pSc
     auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 
     gci.GetActiveInputBuffer()->WaitQueue.CancelWaitersForScreenBuffer(pScreenInfo);
+    gci.OutputQueue.CancelWaitersForScreenBuffer(pScreenInfo);
 
     if (pScreenInfo == gci.ScreenBuffers)
     {
