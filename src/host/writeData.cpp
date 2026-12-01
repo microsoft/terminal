@@ -103,6 +103,8 @@ bool WriteData::Notify(const WaitTerminationReason TerminationReason,
         return true;
     }
 
+    // Must precede the suspension check below. Otherwise we'd keep waiting
+    // while s_RemoveScreenBuffer deletes the buffer we hold a reference to.
     if (WI_IsFlagSet(TerminationReason, WaitTerminationReason::HandleClosing))
     {
         *pReplyStatus = STATUS_ALERTED;

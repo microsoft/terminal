@@ -37,6 +37,7 @@ public:
 
     RAW_READ_DATA(RAW_READ_DATA&&) = default;
 
+    const SCREEN_INFORMATION* GetScreenBuffer() const noexcept override { return nullptr; }
     void MigrateUserBuffersOnTransitionToBackgroundWait(const void* oldBuffer, void* newBuffer) override;
     bool Notify(const WaitTerminationReason TerminationReason,
                 const bool fIsUnicode,
