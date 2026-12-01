@@ -28,7 +28,6 @@ namespace TerminalCoreUnitTests
 
         TEST_METHOD(CursorVisibilityViaStateMachine);
         TEST_METHOD(CursorBlinkingDefault);
-        TEST_METHOD(CursorBlinkingInitialization);
         TEST_METHOD(CursorBlinkingSettingsReload);
 
         // Terminal::_WriteBuffer used to enter infinite loops under certain conditions.
@@ -42,6 +41,8 @@ namespace TerminalCoreUnitTests
 
         TEST_METHOD(SetTaskbarProgress);
         TEST_METHOD(SetWorkingDirectory);
+        TEST_METHOD(CursorBlinkingChangesDisabled);
+        TEST_METHOD(CursorBlinkingCompatibilityReload);
         TEST_METHOD(RepeatedAltBufferEntryKeepsLiveSize);
     };
 };
@@ -222,33 +223,6 @@ void TerminalApiTest::CursorBlinkingDefault()
         term.UpdateAppearance(*unfocusedSettings);
         stateMachine.ProcessString(L"\x1b[0 q");
         VERIFY_ARE_EQUAL(blinking, cursor.IsBlinking());
-    }
-}
-
-void TerminalApiTest::CursorBlinkingInitialization()
-{
-    for (const auto blinking : { false, true })
-    {
-        for (const auto applySettingsFirst : { false, true })
-        {
-            Terminal term{ Terminal::TestDummyMarker{} };
-            DummyRenderer renderer{ &term };
-            auto settings = winrt::make_self<MockTermSettings>(0, 100, 100);
-            settings->CursorBlinking(blinking);
-            if (applySettingsFirst)
-            {
-                term.UpdateSettings(*settings);
-            }
-            term.Create({ 100, 100 }, 0, renderer, settings->CursorBlinking());
-            VERIFY_ARE_EQUAL(blinking, term.GetTextBuffer().GetCursor().IsBlinking());
-            term._stateMachine->ProcessString(blinking ? L"\x1b[?12l" : L"\x1b[?12h");
-            term._stateMachine->ProcessString(L"\x1b[0 q");
-            VERIFY_ARE_EQUAL(blinking, term.GetTextBuffer().GetCursor().IsBlinking());
-            term.UpdateSettings(*settings);
-            VERIFY_ARE_EQUAL(blinking, term.GetTextBuffer().GetCursor().IsBlinking());
-            term._stateMachine->ProcessString(blinking ? L"\x1b[?12l" : L"\x1b[?12h");
-            VERIFY_ARE_EQUAL(!blinking, term.GetTextBuffer().GetCursor().IsBlinking());
-        }
     }
 }
 
@@ -468,6 +442,114 @@ void TerminalCoreUnitTests::TerminalApiTest::SetTaskbarProgress()
     // taskbar progress should be set to a 'minimum', non-zero value
     VERIFY_ARE_EQUAL(term.GetTaskbarState(), gsl::narrow<size_t>(2));
     VERIFY_IS_GREATER_THAN(term.GetTaskbarProgress(), gsl::narrow<size_t>(0));
+}
+
+void TerminalApiTest::CursorBlinkingChangesDisabled()
+{
+    for (const auto blinking : { false, true })
+    {
+        for (const auto allowed : { false, true })
+        {
+            Terminal term{ Terminal::TestDummyMarker{} };
+            DummyRenderer renderer{ &term };
+            auto settings = winrt::make_self<MockTermSettings>(0, 100, 100);
+            settings->AllowVtCursorBlinking(allowed);
+            settings->CursorBlinking(blinking);
+            settings->CursorShape(CursorStyle::Bar);
+            term.CreateFromSettings(*settings, renderer);
+
+            auto& stateMachine = *term._stateMachine;
+            std::wstring response;
+            term._pfnWriteInput = [&](const std::wstring_view value) { response = value; };
+            // The cursor always tracks what the client requested. The lock only affects rendering and reports.
+            const auto verifyBlinking = [&](const bool requested) {
+                const auto& cursor = term.GetTextBuffer().GetCursor();
+                const auto expected = allowed ? requested : blinking;
+                VERIFY_ARE_EQUAL(requested, cursor.IsBlinking());
+                VERIFY_ARE_EQUAL(expected, term.GetRenderSettings().IsCursorBlinking(cursor.IsBlinking()));
+                stateMachine.ProcessString(L"\x1b[?12$p");
+                const auto state = allowed ? (expected ? 1 : 2) : (expected ? 3 : 4);
+                VERIFY_ARE_EQUAL(fmt::format(L"\x1b[?12;{}$y", state), response);
+            };
+            verifyBlinking(blinking);
+
+            for (auto style = 0; style <= 6; ++style)
+            {
+                stateMachine.ProcessString(fmt::format(L"\x1b[{} q", style));
+                const auto requested = style == 0 ? blinking : style % 2 == 1;
+                verifyBlinking(requested);
+                const auto expectedShape = style == 0 || style >= 5 ? CursorType::VerticalBar :
+                                           style <= 2               ? CursorType::FullBox :
+                                                                      CursorType::Underscore;
+                VERIFY_ARE_EQUAL(expectedShape, term.GetTextBuffer().GetCursor().GetType());
+                stateMachine.ProcessString(L"\x1bP$q q\x1b\\");
+                const auto reportedStyle = style == 0 ? 5 : ((style - 1) / 2) * 2 + 1;
+                const auto expected = allowed ? requested : blinking;
+                VERIFY_ARE_EQUAL(fmt::format(L"\x1bP1$r{} q\x1b\\", reportedStyle + (expected ? 0 : 1)), response);
+            }
+
+            stateMachine.ProcessString(L"\x1b[?12h");
+            verifyBlinking(true);
+            stateMachine.ProcessString(L"\x1b[?12l");
+            verifyBlinking(false);
+            stateMachine.ProcessString(L"\x1b[!p");
+            verifyBlinking(false);
+            stateMachine.ProcessString(L"\x1b"
+                                       L"c");
+            verifyBlinking(blinking);
+
+            for (const auto sequence : { L"\x1b[?1049h", L"\x1b[?1049h", L"\x1b[?1049l" })
+            {
+                stateMachine.ProcessString(sequence);
+                verifyBlinking(blinking);
+            }
+            stateMachine.ProcessString(L"\x1b[?25l");
+            VERIFY_IS_FALSE(term.GetTextBuffer().GetCursor().IsVisible());
+            verifyBlinking(blinking);
+            stateMachine.ProcessString(L"\x1b[?25h");
+            VERIFY_IS_TRUE(term.GetTextBuffer().GetCursor().IsVisible());
+            verifyBlinking(blinking);
+        }
+    }
+}
+
+void TerminalApiTest::CursorBlinkingCompatibilityReload()
+{
+    for (const auto blinking : { false, true })
+    {
+        Terminal term{ Terminal::TestDummyMarker{} };
+        DummyRenderer renderer{ &term };
+        auto settings = winrt::make_self<MockTermSettings>(0, 100, 100);
+        settings->CursorBlinking(blinking);
+        term.CreateFromSettings(*settings, renderer);
+        auto& stateMachine = *term._stateMachine;
+        const auto requested = [&] { return term.GetTextBuffer().GetCursor().IsBlinking(); };
+        const auto effective = [&] { return term.GetRenderSettings().IsCursorBlinking(requested()); };
+
+        stateMachine.ProcessString(blinking ? L"\x1b[?12l" : L"\x1b[?12h");
+        stateMachine.ProcessString(L"\x1b[?1049h");
+        VERIFY_ARE_EQUAL(!blinking, effective());
+
+        // Locking applies immediately without discarding the client's request.
+        settings->AllowVtCursorBlinking(false);
+        term.UpdateSettings(*settings);
+        VERIFY_ARE_EQUAL(blinking, effective());
+        VERIFY_ARE_EQUAL(!blinking, requested());
+
+        // While locked, the cursor follows the user's default.
+        settings->CursorBlinking(!blinking);
+        term.UpdateSettings(*settings);
+        VERIFY_ARE_EQUAL(!blinking, effective());
+        settings->CursorBlinking(blinking);
+        term.UpdateSettings(*settings);
+        VERIFY_ARE_EQUAL(blinking, effective());
+
+        // Unlocking restores whatever the client last requested.
+        stateMachine.ProcessString(L"\x1b[?1049l");
+        settings->AllowVtCursorBlinking(true);
+        term.UpdateSettings(*settings);
+        VERIFY_ARE_EQUAL(!blinking, effective());
+    }
 }
 
 void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
