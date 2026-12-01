@@ -5295,19 +5295,12 @@ namespace winrt::TerminalApp::implementation
 
     void TerminalPage::_adjustProcessPriority() const
     {
-        if (!_hostingHwnd.has_value())
-        {
-            return;
-        }
+        // Windowing is single-threaded, so this will not cause a race condition.
+        static uint64_t s_lastUpdateHash{ 0 };
+        static bool s_supported{ true };
+        static const auto s_setAdditionalForegroundBoostProcesses = GetProcAddressByFunctionDeclaration(GetModuleHandleW(L"user32.dll"), SetAdditionalForegroundBoostProcesses);
 
-        static const bool s_qosSupported = [&]() {
-            const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), 0, nullptr);
-            LOG_IF_FAILED(hr);
-            return hr != S_FALSE;
-        }();
-        static const auto setForegroundBoostProcesses = GetProcAddressByFunctionDeclaration(
-            GetModuleHandleW(L"user32.dll"), SetAdditionalForegroundBoostProcesses);
-        if (!s_qosSupported && !setForegroundBoostProcesses)
+        if ((!s_supported && !s_setAdditionalForegroundBoostProcesses) || !_hostingHwnd.has_value())
         {
             return;
         }
@@ -5331,7 +5324,6 @@ namespace winrt::TerminalApp::implementation
                         {
                             *it++ = reinterpret_cast<HANDLE>(process);
                         }
-
                         if (const uint64_t host{ pty.HostProcessHandle() }; host != 0 && it != end)
                         {
                             *it++ = reinterpret_cast<HANDLE>(host);
@@ -5378,54 +5370,36 @@ namespace winrt::TerminalApp::implementation
         const auto count{ gsl::narrow_cast<DWORD>(it - processes.begin()) };
         const auto hash = til::hash((void*)processes.data(), count * sizeof(HANDLE));
 
-        if (hash == _lastProcessPriorityHash)
+        if (hash == s_lastUpdateHash)
         {
             return;
         }
 
-        auto qosStatus = S_FALSE;
-        if (s_qosSupported)
-        {
-            qosStatus = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
-            LOG_IF_FAILED(qosStatus);
+        s_lastUpdateHash = hash;
 
-            TraceLoggingWrite(
-                g_hTerminalAppProvider,
-                "CalledNewQoSAPI",
-                TraceLoggingValue(reinterpret_cast<uintptr_t>(_hostingHwnd.value()), "hwnd"),
-                TraceLoggingValue(count),
-                TraceLoggingHResult(qosStatus));
+        if (s_setAdditionalForegroundBoostProcesses)
+        {
+            LOG_IF_WIN32_BOOL_FALSE(s_setAdditionalForegroundBoostProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr));
+        }
+
+        const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
+
+        if (S_FALSE == hr)
+        {
+            // Don't bother trying again or logging. The wrapper tells us it's unsupported.
+            s_supported = false;
+            return;
+        }
+
+        TraceLoggingWrite(
+            g_hTerminalAppProvider,
+            "CalledNewQoSAPI",
+            TraceLoggingValue(reinterpret_cast<uintptr_t>(_hostingHwnd.value()), "hwnd"),
+            TraceLoggingValue(count),
+            TraceLoggingHResult(hr));
 #ifdef _DEBUG
-            OutputDebugStringW(fmt::format(FMT_COMPILE(L"Submitted {} processes to TerminalTrySetWindowAssociatedProcesses; return=0x{:08x}\n"), count, qosStatus).c_str());
+        OutputDebugStringW(fmt::format(FMT_COMPILE(L"Submitted {} processes to TerminalTrySetWindowAssociatedProcesses; return=0x{:08x}\n"), count, hr).c_str());
 #endif
-        }
-
-        auto boostStatus = S_FALSE;
-
-        if (setForegroundBoostProcesses)
-        {
-            boostStatus = setForegroundBoostProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr) ?
-                              S_OK :
-                              HRESULT_FROM_WIN32(GetLastError());
-
-            if (FAILED(boostStatus))
-            {
-                LOG_IF_WIN32_BOOL_FALSE(setForegroundBoostProcesses(_hostingHwnd.value(), 0, nullptr));
-            }
-
-            LOG_IF_FAILED(boostStatus);
-            TraceLoggingWrite(
-                g_hTerminalAppProvider,
-                "WindowProcessForegroundBoost",
-                TraceLoggingValue(reinterpret_cast<uintptr_t>(_hostingHwnd.value()), "hwnd"),
-                TraceLoggingUInt32(count, "ProcessCount"),
-                TraceLoggingHResult(boostStatus));
-        }
-
-        if (SUCCEEDED(qosStatus) && SUCCEEDED(boostStatus))
-        {
-            _lastProcessPriorityHash = hash;
-        }
     }
 
     void TerminalPage::WindowActivated(const bool activated)
