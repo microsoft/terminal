@@ -50,5 +50,5 @@ CONPTY_EXPORT VOID WINAPI ConptyClosePseudoConsole(HPCON hPC);
 
 CONPTY_EXPORT HRESULT WINAPI ConptyPackPseudoConsole(HANDLE hServerProcess, HANDLE hRef, HANDLE hSignal, HPCON* phPC);
 
-// Returns an owned host process handle suitable for window QoS and foreground boost registration.
-CONPTY_EXPORT HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, HANDLE* hostProcess);
+// Returns an owned host process handle with the requested access rights.
+CONPTY_EXPORT HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, DWORD desiredAccess, HANDLE* hostProcess);

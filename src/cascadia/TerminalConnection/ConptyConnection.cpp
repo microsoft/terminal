@@ -448,7 +448,7 @@ namespace winrt::Microsoft::Terminal::TerminalConnection::implementation
             }
         }
 
-        LOG_IF_FAILED(ConptyDuplicateHostProcessHandle(_hPC.get(), _hostProcess.addressof()));
+        LOG_IF_FAILED(ConptyDuplicateHostProcessHandle(_hPC.get(), PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, _hostProcess.addressof()));
         THROW_IF_FAILED(ConptyReleasePseudoConsole(_hPC.get()));
 
         _startTime = std::chrono::high_resolution_clock::now();

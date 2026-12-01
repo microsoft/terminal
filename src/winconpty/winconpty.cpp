@@ -555,13 +555,13 @@ extern "C" HRESULT WINAPI ConptyReparentPseudoConsole(_In_ HPCON hPC, HWND newPa
     return _ReparentPseudoConsole((PseudoConsole*)hPC, newParent);
 }
 
-extern "C" HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, HANDLE* hostProcess)
+extern "C" HRESULT WINAPI ConptyDuplicateHostProcessHandle(HPCON hPC, DWORD desiredAccess, HANDLE* hostProcess)
 {
     RETURN_HR_IF(E_INVALIDARG, !hostProcess);
     *hostProcess = nullptr;
     RETURN_HR_IF(E_INVALIDARG, !hPC);
     const auto pty = static_cast<const PseudoConsole*>(hPC);
-    RETURN_IF_WIN32_BOOL_FALSE(DuplicateHandle(GetCurrentProcess(), pty->hConPtyProcess, GetCurrentProcess(), hostProcess, PROCESS_SET_INFORMATION | PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, 0));
+    RETURN_IF_WIN32_BOOL_FALSE(DuplicateHandle(GetCurrentProcess(), pty->hConPtyProcess, GetCurrentProcess(), hostProcess, desiredAccess, FALSE, 0));
     return S_OK;
 }
 
