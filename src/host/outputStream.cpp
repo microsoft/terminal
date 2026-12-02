@@ -189,6 +189,18 @@ void ConhostInternalGetSet::SetWindowTitle(std::wstring_view title)
 }
 
 // Routine Description:
+// - Gets the title of the console window.
+// Arguments:
+// - <none>
+// Return Value:
+// - The current window title, without any prefix like "Select".
+std::wstring_view ConhostInternalGetSet::GetWindowTitle() const
+{
+    const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
+    return gci.GetTitle();
+}
+
+// Routine Description:
 // - Swaps to the alternate screen buffer. In virtual terminals, there exists both a "main"
 //     screen buffer and an alternate. This creates a new alternate, and switches to it.
 //     If there is an already existing alternate, it is discarded.

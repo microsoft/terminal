@@ -143,7 +143,7 @@ public:
         }
     }
 
-    std::wstring_view GetWindowTitle() const
+    std::wstring_view GetWindowTitle() const override
     {
         return _windowTitle;
     }

@@ -3530,6 +3530,26 @@ void AdaptDispatch::WindowManipulation(const DispatchTypes::WindowManipulationTy
     case DispatchTypes::WindowManipulationType::ReportCharacterCellSize:
         reportSize(SixelParser::CellSizeForLevel());
         break;
+    case DispatchTypes::WindowManipulationType::PushWindowTitle:
+        // The second parameter selects the icon title (1), the window
+        // title (2), or both (0 or omitted). We only have one title,
+        // and OSC 1 already sets it, so all three save the same value.
+        if (parameter1.value_or(0) <= 2)
+        {
+            if (_titleStack.size() >= _maxTitleStackSize)
+            {
+                _titleStack.erase(_titleStack.begin());
+            }
+            _titleStack.emplace_back(_api.GetWindowTitle());
+        }
+        break;
+    case DispatchTypes::WindowManipulationType::PopWindowTitle:
+        if (parameter1.value_or(0) <= 2 && !_titleStack.empty())
+        {
+            _api.SetWindowTitle(_titleStack.back());
+            _titleStack.pop_back();
+        }
+        break;
     default:
         break;
     }

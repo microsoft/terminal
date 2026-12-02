@@ -67,6 +67,7 @@ namespace Microsoft::Console::VirtualTerminal
         virtual void ReturnAnswerback() = 0;
         virtual void WarningBell() = 0;
         virtual void SetWindowTitle(const std::wstring_view title) = 0;
+        virtual std::wstring_view GetWindowTitle() const = 0;
         virtual void UseAlternateScreenBuffer(const TextAttribute& attrs) = 0;
         virtual void UseMainScreenBuffer() = 0;
 

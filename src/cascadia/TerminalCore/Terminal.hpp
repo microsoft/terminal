@@ -143,6 +143,7 @@ public:
     void ReturnAnswerback() override;
     void WarningBell() override;
     void SetWindowTitle(const std::wstring_view title) override;
+    std::wstring_view GetWindowTitle() const noexcept override;
     std::pair<CursorType, bool> GetUserDefaultCursorStyle() const noexcept override;
     bool ResizeWindow(const til::CoordType width, const til::CoordType height) override;
     void SetCodePage(const unsigned int codepage) noexcept override;

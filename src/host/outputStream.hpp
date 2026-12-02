@@ -44,6 +44,7 @@ public:
     void WarningBell() override;
 
     void SetWindowTitle(const std::wstring_view title) override;
+    std::wstring_view GetWindowTitle() const override;
 
     void UseAlternateScreenBuffer(const TextAttribute& attrs) override;
 
