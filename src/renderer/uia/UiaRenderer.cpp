@@ -10,6 +10,12 @@
 using namespace Microsoft::Console::Render;
 using namespace Microsoft::Console::Types;
 
+static std::unique_lock<std::mutex> lockOutput(std::mutex& mutex) noexcept
+{
+#pragma warning(suppress : 26447) // The function is declared 'noexcept' but calls function 'mutex>()' which may throw exceptions (f.6).
+    return std::unique_lock<std::mutex>{ mutex };
+}
+
 // Routine Description:
 // - Constructs a UIA engine for console text
 //   which primarily notifies automation clients of any activity
@@ -33,7 +39,7 @@ UiaEngine::UiaEngine(IUiaEventDispatcher* dispatcher) :
 // - S_OK
 [[nodiscard]] HRESULT UiaEngine::Enable() noexcept
 {
-    const std::lock_guard<std::mutex> guard{ _outputMutex };
+    const auto guard = lockOutput(_outputMutex);
     _isEnabled = true;
     return S_OK;
 }
@@ -49,7 +55,7 @@ UiaEngine::UiaEngine(IUiaEventDispatcher* dispatcher) :
     // LostFocus calls this on the UI thread while the output thread may be
     // inside NotifyNewText. Replacing _newOutput without this lock is an
     // access violation in std::wstring::push_back.
-    const std::lock_guard<std::mutex> guard{ _outputMutex };
+    const auto guard = lockOutput(_outputMutex);
     _isEnabled = false;
 
     // If we had buffered any text from NotifyNewText, dump it. When we do come
@@ -152,7 +158,7 @@ CATCH_RETURN();
 [[nodiscard]] HRESULT UiaEngine::NotifyNewText(const std::wstring_view newText) noexcept
 try
 {
-    const std::lock_guard<std::mutex> guard{ _outputMutex };
+    const auto guard = lockOutput(_outputMutex);
 
     // GH#16217 - don't even buffer this text if we're disabled. We may never
     // come around to write it out.
@@ -176,7 +182,7 @@ CATCH_LOG_RETURN_HR(E_FAIL);
 // - S_OK if we started to paint. S_FALSE if we didn't need to paint.
 [[nodiscard]] HRESULT UiaEngine::StartPaint() noexcept
 {
-    const std::lock_guard<std::mutex> guard{ _outputMutex };
+    const auto guard = lockOutput(_outputMutex);
     RETURN_HR_IF(S_FALSE, !_isEnabled);
 
     // add more events here
@@ -197,7 +203,7 @@ CATCH_LOG_RETURN_HR(E_FAIL);
 // - S_OK, else an appropriate HRESULT for failing to allocate or write.
 [[nodiscard]] HRESULT UiaEngine::EndPaint() noexcept
 {
-    const std::lock_guard<std::mutex> guard{ _outputMutex };
+    const auto guard = lockOutput(_outputMutex);
     RETURN_HR_IF(S_FALSE, !_isEnabled);
     RETURN_HR_IF(E_INVALIDARG, !_isPainting); // invalid to end paint when we're not painting
 
@@ -229,7 +235,7 @@ bool UiaEngine::WaitUntilCanRender(HANDLE /*shutdownEvent*/) noexcept
 [[nodiscard]] HRESULT UiaEngine::Present(HANDLE /*shutdownEvent*/) noexcept
 {
     {
-        const std::lock_guard<std::mutex> guard{ _outputMutex };
+        const auto guard = lockOutput(_outputMutex);
         RETURN_HR_IF(S_FALSE, !_isEnabled);
     }
 
