@@ -123,7 +123,7 @@ Resources/(?!en)
 ^XamlStyler\.json$
 ^\.clang-format$
 ^\.github/actions/spelling/
-^\.github/workflows/spelling\d*\.yml$
+^\.github/workflows/spelling.*\.yml$
 ^\.vsconfig$
 ^\Qbuild/config/release.gdnbaselines\E$
 ^\Qdep/WinAppDriver/EULA.rtf\E$

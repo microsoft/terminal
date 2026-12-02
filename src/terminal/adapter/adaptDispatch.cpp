@@ -3512,7 +3512,9 @@ void AdaptDispatch::WindowManipulation(const DispatchTypes::WindowManipulationTy
         // current dimension should be preserved (GH#4417). Note that this is
         // different from an explicit zero, which in XTerm would request the
         // display's height or width, and which we don't currently support.
-        const auto currentSize = _pages.VisiblePage().Size();
+        // We use the viewport size rather than the page size, since the
+        // buffer may be wider than the window if horizontal scrolling is on.
+        const auto currentSize = _pages.VisiblePage().Viewport().size();
         _api.ResizeWindow(parameter2.value_or(currentSize.width), parameter1.value_or(currentSize.height));
         break;
     }

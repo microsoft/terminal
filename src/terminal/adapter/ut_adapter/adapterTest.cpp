@@ -3895,10 +3895,16 @@ public:
     TEST_METHOD(ResizeWindowOmittedParameters)
     {
         // Omitted parameters should preserve the current dimension, as in XTerm (GH#4417).
+        // The 100 column buffer is wider than the 80 column window, as it would be
+        // with horizontal scrolling. The window size is what should be preserved.
         _testGetSet->PrepData();
-        const auto [textBuffer, viewport, _] = _testGetSet->GetBufferAndViewport();
-        const auto currentWidth = textBuffer.GetSize().Width();
-        const auto currentHeight = viewport.height();
+        _testGetSet->_viewport.left = 10;
+        _testGetSet->_viewport.right = 90;
+        _testGetSet->_viewport.top = 20;
+        _testGetSet->_viewport.bottom = 45;
+        VERIFY_ARE_EQUAL(100, _testGetSet->_textBuffer->GetSize().Width());
+        const auto currentWidth = 80;
+        const auto currentHeight = 25;
 
         const auto resize = [&](const auto& sequence) {
             _testGetSet->_resizeWindowCalled = false;

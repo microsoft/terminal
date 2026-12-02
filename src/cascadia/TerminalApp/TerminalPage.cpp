@@ -5298,8 +5298,9 @@ namespace winrt::TerminalApp::implementation
         // Windowing is single-threaded, so this will not cause a race condition.
         static uint64_t s_lastUpdateHash{ 0 };
         static bool s_supported{ true };
+        static const auto s_setAdditionalForegroundBoostProcesses = GetProcAddressByFunctionDeclaration(GetModuleHandleW(L"user32.dll"), SetAdditionalForegroundBoostProcesses);
 
-        if (!s_supported || !_hostingHwnd.has_value())
+        if ((!s_supported && !s_setAdditionalForegroundBoostProcesses) || !_hostingHwnd.has_value())
         {
             return;
         }
@@ -5322,6 +5323,10 @@ namespace winrt::TerminalApp::implementation
                         if (const uint64_t process{ pty.RootProcessHandle() }; process != 0)
                         {
                             *it++ = reinterpret_cast<HANDLE>(process);
+                        }
+                        if (const uint64_t host{ pty.HostProcessHandle() }; host != 0 && it != end)
+                        {
+                            *it++ = reinterpret_cast<HANDLE>(host);
                         }
                     }
                 }
@@ -5371,6 +5376,12 @@ namespace winrt::TerminalApp::implementation
         }
 
         s_lastUpdateHash = hash;
+
+        if (s_setAdditionalForegroundBoostProcesses)
+        {
+            LOG_IF_WIN32_BOOL_FALSE(s_setAdditionalForegroundBoostProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr));
+        }
+
         const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
 
         if (S_FALSE == hr)
