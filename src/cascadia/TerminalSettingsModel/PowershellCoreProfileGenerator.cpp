@@ -52,15 +52,16 @@ namespace
         // distribution method (choose one)
         Store = 1 << 0, // distributed via the store
         Scoop = 1 << 1, // installed via Scoop
-        Dotnet = 1 << 2, // installed as a dotnet global tool
-        Traditional = 1 << 3, // installed in traditional Program Files locations
+        ScoopGlobal = 1 << 2, // installed via Scoop in the global (system-wide) scope
+        Dotnet = 1 << 3, // installed as a dotnet global tool
+        Traditional = 1 << 4, // installed in traditional Program Files locations
 
         // native architecture (choose one)
-        WOWARM = 1 << 4, // non-native (Windows-on-Windows, ARM variety)
-        WOWx86 = 1 << 5, // non-native (Windows-on-Windows, x86 variety)
+        WOWARM = 1 << 5, // non-native (Windows-on-Windows, ARM variety)
+        WOWx86 = 1 << 6, // non-native (Windows-on-Windows, x86 variety)
 
         // build type (choose one)
-        Preview = 1 << 6, // preview version
+        Preview = 1 << 7, // preview version
     };
     DEFINE_ENUM_FLAG_OPERATORS(PowerShellFlags);
 
@@ -103,6 +104,10 @@ namespace
             else if (WI_IsFlagSet(flags, PowerShellFlags::Dotnet))
             {
                 namestream << L" (dotnet global)";
+            }
+            else if (WI_IsFlagSet(flags, PowerShellFlags::ScoopGlobal))
+            {
+                namestream << L" (scoop global)";
             }
             else if (WI_IsFlagSet(flags, PowerShellFlags::Scoop))
             {
@@ -258,6 +263,23 @@ static void _accumulatePwshExeInDirectory(const std::wstring_view directory, con
     }
 }
 
+static std::wstring _getEnvironmentVariable(const wchar_t* name) noexcept
+{
+    const auto size = GetEnvironmentVariableW(name, nullptr, 0);
+    if (size == 0)
+    {
+        return {};
+    }
+    std::wstring value(size, L'\0');
+    const auto written = GetEnvironmentVariableW(name, value.data(), size);
+    if (written == 0 || written >= size)
+    {
+        return {};
+    }
+    value.resize(written);
+    return value;
+}
+
 // Function Description:
 // - Builds a comprehensive priority-ordered list of powershell instances.
 // Return value:
@@ -279,7 +301,20 @@ static std::vector<PowerShellInstance> _collectPowerShellInstances()
     _accumulateStorePowerShellInstances(versions);
 
     _accumulatePwshExeInDirectory(L"%USERPROFILE%\\.dotnet\\tools", PowerShellFlags::Dotnet, versions);
-    _accumulatePwshExeInDirectory(L"%USERPROFILE%\\scoop\\shims", PowerShellFlags::Scoop, versions);
+
+    if (const auto scoopRoot = _getEnvironmentVariable(L"SCOOP"); !scoopRoot.empty())
+    {
+        _accumulatePwshExeInDirectory(scoopRoot + L"\\shims", PowerShellFlags::Scoop, versions);
+    }
+    else
+    {
+        _accumulatePwshExeInDirectory(L"%USERPROFILE%\\scoop\\shims", PowerShellFlags::Scoop, versions);
+    }
+
+    if (const auto scoopGlobalRoot = _getEnvironmentVariable(L"SCOOP_GLOBAL"); !scoopGlobalRoot.empty())
+    {
+        _accumulatePwshExeInDirectory(scoopGlobalRoot + L"\\shims", PowerShellFlags::ScoopGlobal, versions);
+    }
 
     std::sort(versions.rbegin(), versions.rend()); // sort in reverse (best first)
 
