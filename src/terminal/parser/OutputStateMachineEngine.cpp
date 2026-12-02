@@ -1142,20 +1142,21 @@ bool OutputStateMachineEngine::_CanSeqAcceptSubParam(const VTID id, const VTPara
 }
 
 // Method Description:
-// - Stores the last character of the given string for REP, if it's a graphical
-//      character. A character outside the BMP is stored as its full surrogate
-//      pair, even if the pair was split across two print calls.
+// - Stores the last character of the given string for REP. A character outside
+//      the BMP is stored as its full surrogate pair, even if the pair was split
+//      across two print calls.
 // Arguments:
-// - string - the text that was just printed. Must not be empty.
+// - string - the text that was just printed.
 // Return Value:
 // - <none>
 void OutputStateMachineEngine::_StashLastChar(const std::wstring_view string) noexcept
 {
-    const auto lastUnit = string.back();
-    if (lastUnit < AsciiChars::SPC)
+    if (string.empty())
     {
         return;
     }
+
+    const auto lastUnit = string.back();
 
     // If the leading surrogate came alone in the previous print call, join it with this trailing one.
     if (string.size() == 1 && til::is_trailing_surrogate(lastUnit) &&

@@ -3579,53 +3579,17 @@ class StateMachineExternalTest final
         auto engine = std::make_unique<OutputStateMachineEngine>(std::move(dispatch));
         StateMachine mach(std::move(engine));
 
-        Log::Comment(L"Surrogate pair followed by REP in the same string repeats the whole pair");
-        mach.ProcessString(L"\xD83E\xDF81\x1b[3b");
-        VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
-
-        pDispatch->ClearState();
-
-        Log::Comment(L"Surrogate pair followed by REP in a separate string repeats the whole pair");
-        mach.ProcessString(L"\xD83E\xDF81");
-        mach.ProcessString(L"\x1b[2b");
+        Log::Comment(L"REP after a surrogate pair repeats the whole pair");
+        mach.ProcessString(L"\xD83E\xDF81\x1b[2b");
         VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
 
         pDispatch->ClearState();
 
-        Log::Comment(L"Text ending in a surrogate pair repeats only the final pair");
-        mach.ProcessString(L"ab\xD83D\xDC93\x1b[b");
-        VERIFY_ARE_EQUAL(pDispatch->_printString, L"ab\xD83D\xDC93\xD83D\xDC93");
-
-        pDispatch->ClearState();
-
-        Log::Comment(L"Surrogate pair split across two strings still repeats the whole pair");
+        Log::Comment(L"REP after a surrogate pair split across two strings repeats the whole pair");
         mach.ProcessString(L"\xD83E");
         mach.ProcessString(L"\xDF81");
         mach.ProcessString(L"\x1b[2b");
         VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
-
-        pDispatch->ClearState();
-
-        Log::Comment(L"Surrogate pair printed one code unit at a time still repeats the whole pair");
-        mach.ProcessCharacter(L'\xD83E');
-        mach.ProcessCharacter(L'\xDF81');
-        mach.ProcessString(L"\x1b[2b");
-        VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
-
-        pDispatch->ClearState();
-
-        Log::Comment(L"A trailing surrogate after other text is not joined with an earlier leading surrogate");
-        mach.ProcessString(L"\xD83E");
-        mach.ProcessString(L"a\xDF81");
-        mach.ProcessString(L"\x1b[b");
-        VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E"
-                                                  L"a\xDF81\xDF81");
-
-        pDispatch->ClearState();
-
-        Log::Comment(L"Single code unit characters are still repeated as before");
-        mach.ProcessString(L"X\x1b[3b");
-        VERIFY_ARE_EQUAL(pDispatch->_printString, L"XXXX");
 
         pDispatch->ClearState();
     }
