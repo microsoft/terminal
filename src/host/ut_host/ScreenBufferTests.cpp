@@ -268,6 +268,8 @@ class ScreenBufferTests
     TEST_METHOD(SimpleMarkCommand);
     TEST_METHOD(SimpleWrappedCommand);
     TEST_METHOD(SimplePromptRegions);
+
+    TEST_METHOD(WindowTitleStack);
 };
 
 void ScreenBufferTests::SingleAlternateBufferCreationTest()
@@ -8815,4 +8817,30 @@ void ScreenBufferTests::SimplePromptRegions()
         VERIFY_IS_FALSE(mark.commandEnd.has_value());
         VERIFY_IS_FALSE(mark.outputEnd.has_value());
     }
+}
+
+void ScreenBufferTests::WindowTitleStack()
+{
+    auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
+    auto& si = gci.GetActiveOutputBuffer();
+    auto& stateMachine = si.GetStateMachine();
+
+    // Put the title back the way we found it, so other tests are not affected.
+    const std::wstring originalTitle{ gci.GetTitle() };
+    auto restoreTitle = wil::scope_exit([&] { gci.SetTitle(originalTitle); });
+
+    Log::Comment(L"Set the title through the console API, as SetConsoleTitle would.");
+    gci.SetTitle(L"From API");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"From API" }, gci.GetTitle());
+
+    Log::Comment(L"Push the title with XTWINOPS 22 (CSI 22 t).");
+    stateMachine.ProcessString(L"\x1b[22t");
+
+    Log::Comment(L"Change the title with OSC 2.");
+    stateMachine.ProcessString(L"\x1b]2;Vim\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"Vim" }, gci.GetTitle());
+
+    Log::Comment(L"Pop the title with XTWINOPS 23 (CSI 23 t). The API title should be restored.");
+    stateMachine.ProcessString(L"\x1b[23t");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"From API" }, gci.GetTitle());
 }

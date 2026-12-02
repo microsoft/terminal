@@ -44,6 +44,8 @@ namespace TerminalCoreUnitTests
         TEST_METHOD(CursorBlinkingChangesDisabled);
         TEST_METHOD(CursorBlinkingCompatibilityReload);
         TEST_METHOD(RepeatedAltBufferEntryKeepsLiveSize);
+
+        TEST_METHOD(WindowTitleStack);
     };
 };
 
@@ -614,4 +616,33 @@ void TerminalCoreUnitTests::TerminalApiTest::SetWorkingDirectory()
 
     stateMachine.ProcessString(L"\x1b]9;9;D:\\中文\x1b\\");
     VERIFY_ARE_EQUAL(term.GetWorkingDirectory(), L"D:\\中文");
+}
+
+void TerminalApiTest::WindowTitleStack()
+{
+    Terminal term{ Terminal::TestDummyMarker{} };
+    DummyRenderer renderer{ &term };
+    term.Create({ 100, 100 }, 0, renderer);
+    // SetWindowTitle calls the title changed callback, so give it one.
+    term.SetTitleChangedCallback([](std::wstring_view) {});
+
+    auto& stateMachine = *(term._stateMachine);
+
+    Log::Comment(L"Case B: no app title set before the push. The pop must restore \"no app title\".");
+    VERIFY_IS_FALSE(term._title.has_value());
+    stateMachine.ProcessString(L"\x1b[22t");
+    stateMachine.ProcessString(L"\x1b]2;Vim\x1b\\");
+    VERIFY_IS_TRUE(term._title.has_value());
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"Vim" }, term.GetConsoleTitle());
+    stateMachine.ProcessString(L"\x1b[23t");
+    VERIFY_IS_FALSE(term._title.has_value());
+
+    Log::Comment(L"Case A: an app title set with OSC 2 is saved by CSI 22;0t and restored by CSI 23;0t.");
+    stateMachine.ProcessString(L"\x1b]2;App\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"App" }, term.GetConsoleTitle());
+    stateMachine.ProcessString(L"\x1b[22;0t");
+    stateMachine.ProcessString(L"\x1b]2;Vim\x1b\\");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"Vim" }, term.GetConsoleTitle());
+    stateMachine.ProcessString(L"\x1b[23;0t");
+    VERIFY_ARE_EQUAL(std::wstring_view{ L"App" }, term.GetConsoleTitle());
 }
