@@ -33,6 +33,7 @@ UiaEngine::UiaEngine(IUiaEventDispatcher* dispatcher) :
 // - S_OK
 [[nodiscard]] HRESULT UiaEngine::Enable() noexcept
 {
+    const std::lock_guard<std::mutex> guard{ _outputMutex };
     _isEnabled = true;
     return S_OK;
 }
@@ -45,6 +46,10 @@ UiaEngine::UiaEngine(IUiaEventDispatcher* dispatcher) :
 // - S_OK
 [[nodiscard]] HRESULT UiaEngine::Disable() noexcept
 {
+    // LostFocus calls this on the UI thread while the output thread may be
+    // inside NotifyNewText. Replacing _newOutput without this lock is an
+    // access violation in std::wstring::push_back.
+    const std::lock_guard<std::mutex> guard{ _outputMutex };
     _isEnabled = false;
 
     // If we had buffered any text from NotifyNewText, dump it. When we do come
@@ -147,6 +152,8 @@ CATCH_RETURN();
 [[nodiscard]] HRESULT UiaEngine::NotifyNewText(const std::wstring_view newText) noexcept
 try
 {
+    const std::lock_guard<std::mutex> guard{ _outputMutex };
+
     // GH#16217 - don't even buffer this text if we're disabled. We may never
     // come around to write it out.
     RETURN_HR_IF(S_FALSE, !_isEnabled);
@@ -169,6 +176,7 @@ CATCH_LOG_RETURN_HR(E_FAIL);
 // - S_OK if we started to paint. S_FALSE if we didn't need to paint.
 [[nodiscard]] HRESULT UiaEngine::StartPaint() noexcept
 {
+    const std::lock_guard<std::mutex> guard{ _outputMutex };
     RETURN_HR_IF(S_FALSE, !_isEnabled);
 
     // add more events here
@@ -189,6 +197,7 @@ CATCH_LOG_RETURN_HR(E_FAIL);
 // - S_OK, else an appropriate HRESULT for failing to allocate or write.
 [[nodiscard]] HRESULT UiaEngine::EndPaint() noexcept
 {
+    const std::lock_guard<std::mutex> guard{ _outputMutex };
     RETURN_HR_IF(S_FALSE, !_isEnabled);
     RETURN_HR_IF(E_INVALIDARG, !_isPainting); // invalid to end paint when we're not painting
 
@@ -219,7 +228,10 @@ bool UiaEngine::WaitUntilCanRender(HANDLE /*shutdownEvent*/) noexcept
 // - S_FALSE since we do nothing.
 [[nodiscard]] HRESULT UiaEngine::Present(HANDLE /*shutdownEvent*/) noexcept
 {
-    RETURN_HR_IF(S_FALSE, !_isEnabled);
+    {
+        const std::lock_guard<std::mutex> guard{ _outputMutex };
+        RETURN_HR_IF(S_FALSE, !_isEnabled);
+    }
 
     // Fire UIA Events here
     if (_selectionChanged)

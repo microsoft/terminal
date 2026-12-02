@@ -20,6 +20,8 @@ Author(s):
 #include "../../types/IUiaEventDispatcher.h"
 #include "../../types/inc/Viewport.hpp"
 
+#include <mutex>
+
 namespace Microsoft::Console::Render
 {
     class UiaEngine final : public RenderEngineBase
@@ -69,6 +71,11 @@ namespace Microsoft::Console::Render
         bool _selectionChanged;
         bool _textBufferChanged;
         bool _cursorChanged;
+
+        // NotifyNewText appends on the output thread, which already holds the
+        // terminal lock. Disable() runs on the UI thread from LostFocus and
+        // does not. This mutex is the lock those two paths share.
+        std::mutex _outputMutex;
         std::wstring _newOutput;
         std::wstring _queuedOutput;
 
