@@ -13,10 +13,9 @@
 
 SINGLE_LIST_ENTRY TrueTypeFontList::s_ttFontList;
 
-WORD ConvertStringToDec(
-    __in LPTSTR lpch)
+static WORD ConvertStringToDec(__in LPCWSTR lpch)
 {
-    TCHAR ch;
+    WCHAR ch;
     WORD val = 0;
 
     while ((ch = *lpch) != TEXT('\0'))
@@ -34,7 +33,7 @@ WORD ConvertStringToDec(
 
 // Each value under `Software\Microsoft\Windows NT\CurrentVersion\Console\TrueTypeFont` maps a code page to a TrueType font.
 // "0" and "00" both parse as code page 0, which the propsheet uses as the list of allowed non-East-Asian TrueType fonts.
-// Other code pages (932, 936, ...) name the default font for that code page (see TrueTypeFontList::s_SearchByCodePage).
+// For any other code page (e.g. 932, 936) the value is the default font for it (see TrueTypeFontList::s_SearchByCodePage).
 // A leading BOLD_MARK ('*') disables bold for that font.
 //
 // The value was originally designed to be a REG_MULTI_SZ with 2 names (FaceName1 and FaceName2),
@@ -93,7 +92,7 @@ WORD ConvertStringToDec(
 
             // The data isn't guaranteed to be null-terminated, so we must only rely on cbData.
             til::split_iterator faces{ std::wstring_view{ &data[0], cbData / sizeof(WCHAR) }, L'\0' };
-            const auto parseFaceName = [&](WCHAR (&dst)[LF_FACESIZE]) {
+            const auto parseFaceName = [&](WCHAR(&dst)[LF_FACESIZE]) {
                 auto face = faces.next();
 
                 if (!face.empty() && face.front() == BOLD_MARK)
@@ -151,7 +150,7 @@ LPTTFONTLIST TrueTypeFontList::s_SearchByName(_In_opt_ LPCWSTR pwszFace,
             auto pTTFontList = (LPTTFONTLIST)pTemp;
 
             if ((wcscmp(pwszFace, pTTFontList->FaceName1) == 0 ||
-                wcscmp(pwszFace, pTTFontList->FaceName2) == 0) &&
+                 wcscmp(pwszFace, pTTFontList->FaceName2) == 0) &&
                 (!fCodePage || pTTFontList->CodePage == CodePage))
             {
                 return pTTFontList;
