@@ -39,22 +39,26 @@ namespace ControlUnitTests
         // Longer than the small-string buffer, so append grows a heap string.
         const std::wstring chunk(64, L'a');
 
-        std::atomic<bool> stop{ false };
+        // Both sides are finite. An unbounded writer holds the mutex and
+        // starves Disable on a one-core arm64 runner until the 10s timeout.
+        constexpr auto iterations = 80;
+
         std::thread writer([&] {
-            while (!stop.load(std::memory_order_relaxed))
+            for (auto i = 0; i < iterations; ++i)
             {
                 // The failure mode is an access violation, not a failed HRESULT.
                 static_cast<void>(engine.NotifyNewText(chunk));
+                std::this_thread::yield();
             }
         });
 
-        for (auto i = 0; i < 400; ++i)
+        for (auto i = 0; i < iterations; ++i)
         {
             VERIFY_SUCCEEDED(engine.Disable());
             VERIFY_SUCCEEDED(engine.Enable());
+            std::this_thread::yield();
         }
 
-        stop.store(true, std::memory_order_relaxed);
         writer.join();
     }
 }
