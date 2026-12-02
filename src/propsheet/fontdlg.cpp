@@ -1220,9 +1220,11 @@ TryFindExactFont:
     for (i = 0; i < NumberOfFonts; i++)
     {
         /*
-         * If looking for a particular Family, skip non-matches
+         * If looking for a particular Family, skip non-matches.
+         * The requested family may come straight from settings or SetCurrentConsoleFontEx
+         * and not be a value GDI reported, so only compare whether it's a TrueType font.
          */
-        if (Family != 0 && (BYTE)Family != FontInfo[i].Family)
+        if (Family != 0 && TM_IS_TT_FONT(Family) != TM_IS_TT_FONT(FontInfo[i].Family))
         {
             continue;
         }
