@@ -32,85 +32,83 @@ WORD ConvertStringToDec(
     return val;
 }
 
+// Each value under `Software\Microsoft\Windows NT\CurrentVersion\Console\TrueTypeFont` maps a code page to a TrueType font.
+// "0" and "00" both parse as code page 0, which the propsheet uses as the list of allowed non-East-Asian TrueType fonts.
+// Other code pages (932, 936, ...) name the default font for that code page (see TrueTypeFontList::s_SearchByCodePage).
+// A leading BOLD_MARK ('*') disables bold for that font.
+//
+// The value was originally designed to be a REG_MULTI_SZ with 2 names (FaceName1 and FaceName2),
+// presumably the localized and English name of the same font, because GDI enumerates a font by
+// the name for the *system locale* (not the UI language). On an en-US system locale MS Gothic's
+// Japanese name is enumerated as "MS Gothic", and on a ja-JP system locale "NSimSun" stays "NSimSun".
+// The propsheet compares names using string comparisons, so it needed both names to find a font.
+//
+// However, at no point since Windows 2000 have REG_MULTI_SZ values been used.
+// And since Windows 10 RS2 and the introduction of this code a parsing bug meant FaceName2 was garbage anyway.
+// No one noticed, so FaceName2 is effectively dead. It's now parsed correctly again (empty for REG_SZ).
+//
+// The entire file could effectively be replaced with a hardcoded UI CP -> FaceName1 LUT.
+// Why I didn't do that? I'm wondering the same.
 [[nodiscard]] NTSTATUS TrueTypeFontList::s_Initialize()
 {
     HKEY hkRegistry;
-    WCHAR awchValue[512];
-    WCHAR awchData[512];
-    DWORD dwIndex;
-    LPWSTR pwsz;
 
     // Prevent memory leak. Delete if it's already allocated before refilling it.
     LOG_IF_FAILED(s_Destroy());
 
-    auto Status = RegistrySerialization::s_OpenKey(HKEY_LOCAL_MACHINE,
-                                                   MACHINE_REGISTRY_CONSOLE_TTFONT_WIN32_PATH,
-                                                   &hkRegistry);
+    const auto Status = RegistrySerialization::s_OpenKey(HKEY_LOCAL_MACHINE,
+                                                         MACHINE_REGISTRY_CONSOLE_TTFONT_WIN32_PATH,
+                                                         &hkRegistry);
     if (SUCCEEDED_NTSTATUS(Status))
     {
-        LPTTFONTLIST pTTFontList;
-
-        for (dwIndex = 0;; dwIndex++)
+        for (DWORD index = 0;; index++)
         {
-            Status = RegistrySerialization::s_EnumValue(hkRegistry,
-                                                        dwIndex,
-                                                        sizeof(awchValue),
-                                                        (LPWSTR)awchValue,
-                                                        sizeof(awchData),
-                                                        (PBYTE)awchData);
+            WCHAR name[512];
+            WCHAR data[512];
+            DWORD cchName = ARRAYSIZE(name);
+            DWORD cbData = sizeof(data);
+            DWORD type = 0;
 
-            if (Status == ERROR_NO_MORE_ITEMS)
+            const auto result = RegEnumValueW(hkRegistry, index, &name[0], &cchName, nullptr, &type, reinterpret_cast<BYTE*>(&data[0]), &cbData);
+            if (result == ERROR_MORE_DATA)
             {
-                Status = STATUS_SUCCESS;
-                break;
+                continue;
             }
-
-            if (FAILED_NTSTATUS(Status))
+            if (result != ERROR_SUCCESS)
             {
                 break;
             }
+            // Values are either a REG_SZ with 1 face name, or a REG_MULTI_SZ with 2.
+            if (type != REG_SZ && type != REG_MULTI_SZ)
+            {
+                continue;
+            }
 
-            pTTFontList = (TTFONTLIST*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(TTFONTLIST));
+            const auto pTTFontList = static_cast<TTFONTLIST*>(HeapAlloc(GetProcessHeap(), 0, sizeof(TTFONTLIST)));
+            memset(pTTFontList, 1, sizeof(TTFONTLIST));
             if (pTTFontList == nullptr)
             {
                 break;
             }
 
-            pTTFontList->List.Next = nullptr;
-            pTTFontList->CodePage = ConvertStringToDec(awchValue);
-            pwsz = awchData;
-            if (*pwsz == BOLD_MARK)
-            {
-                pTTFontList->fDisableBold = TRUE;
-                pwsz++;
-            }
-            else
-            {
-                pTTFontList->fDisableBold = FALSE;
-            }
+            // The data isn't guaranteed to be null-terminated, so we must only rely on cbData.
+            til::split_iterator faces{ std::wstring_view{ &data[0], cbData / sizeof(WCHAR) }, L'\0' };
+            const auto parseFaceName = [&](WCHAR (&dst)[LF_FACESIZE]) {
+                auto face = faces.next();
 
-            StringCchCopyW(pTTFontList->FaceName1,
-                           ARRAYSIZE(pTTFontList->FaceName1),
-                           pwsz);
-
-            // wcslen is only valid on non-null pointers.
-            if (pwsz != nullptr)
-            {
-                pwsz += wcslen(pwsz) + 1;
-
-                // Validate that pwsz must be pointing to a position in awchData array after the movement.
-                if (pwsz >= awchData && pwsz < (awchData + ARRAYSIZE(awchData)))
+                if (!face.empty() && face.front() == BOLD_MARK)
                 {
-                    if (*pwsz == BOLD_MARK)
-                    {
-                        pTTFontList->fDisableBold = TRUE;
-                        pwsz++;
-                    }
-                    StringCchCopyW(pTTFontList->FaceName2,
-                                   ARRAYSIZE(pTTFontList->FaceName2),
-                                   pwsz);
+                    pTTFontList->fDisableBold = TRUE;
+                    face = til::safe_slice_abs(face, 1, face.size());
                 }
-            }
+
+                StringCchCopyNW(&dst[0], ARRAYSIZE(dst), face.data(), face.size());
+            };
+
+            pTTFontList->fDisableBold = FALSE;
+            pTTFontList->CodePage = ConvertStringToDec(&name[0]);
+            parseFaceName(pTTFontList->FaceName1);
+            parseFaceName(pTTFontList->FaceName2);
 
             PushEntryList(&s_ttFontList, &(pTTFontList->List));
         }
@@ -144,22 +142,19 @@ LPTTFONTLIST TrueTypeFontList::s_SearchByName(_In_opt_ LPCWSTR pwszFace,
 {
     auto pTemp = s_ttFontList.Next;
 
-    if (pwszFace)
+    // FaceName2 is usually empty.
+    // Without this check, an empty pwszFace would match any entry.
+    if (pwszFace && *pwszFace)
     {
         while (pTemp != nullptr)
         {
             auto pTTFontList = (LPTTFONTLIST)pTemp;
 
-            if (wcscmp(pwszFace, pTTFontList->FaceName1) == 0 ||
-                wcscmp(pwszFace, pTTFontList->FaceName2) == 0)
+            if ((wcscmp(pwszFace, pTTFontList->FaceName1) == 0 ||
+                wcscmp(pwszFace, pTTFontList->FaceName2) == 0) &&
+                (!fCodePage || pTTFontList->CodePage == CodePage))
             {
-                if (fCodePage)
-                    if (pTTFontList->CodePage == CodePage)
-                        return pTTFontList;
-                    else
-                        return nullptr;
-                else
-                    return pTTFontList;
+                return pTTFontList;
             }
 
             pTemp = pTemp->Next;
