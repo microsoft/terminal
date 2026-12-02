@@ -741,6 +741,11 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             fmt::format_to(std::back_inserter(displayText), FMT_COMPILE(L"source: {}, "), source);
         }
 
+        if (displayText.empty())
+        {
+            return {};
+        }
+
         // Chop off the last ", "
         displayText.resize(displayText.size() - 2);
         return winrt::hstring{ displayText };
