@@ -409,8 +409,8 @@ namespace til
                 if (_capacity == N && other._capacity == N)
                 {
                     // With the MSVC STL this turns into a vectorized __std_swap_ranges_trivially_swappable_noalias() call.
-                    // With other STLs, memcpy() in fixed chunks of up to 64 bytes through stack temporaries instead.
-                    // GCC and clang turn that into direct register moves.
+                    // TODO: Other STLs don't vectorize this. If we ever use one, memcpy() through stack temporaries
+                    // in fixed chunks of up to 64 bytes instead; GCC and clang turn that into direct register moves.
                     const auto a = std::as_writable_bytes(std::span{ _buffer });
                     const auto b = std::as_writable_bytes(std::span{ other._buffer });
                     std::swap_ranges(a.begin(), a.end(), b.begin());
