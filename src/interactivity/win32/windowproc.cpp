@@ -495,6 +495,13 @@ static constexpr TsfDataProvider s_tsfDataProvider;
 
     case WM_WINDOWPOSCHANGED:
     {
+        // We don't forward this message to DefWindowProc, so we don't get WM_SIZE.
+        // This is the closest equivalent for detecting being minimized.
+        if (const auto renderer = g.pRender)
+        {
+            renderer->AllowPainting(Render::InhibitionSource::Host, !IsIconic(hWnd));
+        }
+
         // Only handle this if the DPI is the same as last time.
         // If the DPI is different, assume we're about to get a DPICHANGED notification
         // which will have a better suggested rectangle than this one.

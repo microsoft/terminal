@@ -2549,6 +2549,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void ControlCore::WindowVisibilityChanged(const bool showOrHide)
     {
+        // There's no point in rendering while minimized. The renderer exists from the
+        // constructor onward, so this doesn't need to wait for initialization.
+        _renderer->AllowPainting(Render::InhibitionSource::Host, showOrHide);
+
         if (_initializedTerminal.load(std::memory_order_relaxed))
         {
             // show is true, hide is false

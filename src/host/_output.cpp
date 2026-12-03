@@ -27,9 +27,7 @@ using Microsoft::Console::Interactivity::ServiceLocator;
 // - <none>
 void WriteToScreen(SCREEN_INFORMATION& screenInfo, const Viewport& region)
 {
-    const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
-    // update to screen, if we're not iconic.
-    if (!screenInfo.IsActiveScreenBuffer() || WI_IsFlagSet(gci.Flags, CONSOLE_IS_ICONIC))
+    if (!screenInfo.IsActiveScreenBuffer())
     {
         return;
     }
@@ -41,12 +39,9 @@ void WriteToScreen(SCREEN_INFORMATION& screenInfo, const Viewport& region)
         return;
     }
 
-    if (screenInfo.IsActiveScreenBuffer())
+    if (const auto pRender = ServiceLocator::LocateGlobals().pRender)
     {
-        if (ServiceLocator::LocateGlobals().pRender != nullptr)
-        {
-            ServiceLocator::LocateGlobals().pRender->TriggerRedraw(region);
-        }
+        pRender->TriggerRedraw(region);
     }
 }
 

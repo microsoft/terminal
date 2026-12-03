@@ -11,6 +11,7 @@ namespace Microsoft::Console::Render
 {
     enum class InhibitionSource
     {
+        System, // The renderer itself (e.g. not enabled yet, torn down, render failure)
         Client, // E.g. VT sequences
         Host, // E.g. because the window is out of focus
         User, // The user turned it off
@@ -33,6 +34,7 @@ namespace Microsoft::Console::Render
 
         void NotifyPaintFrame() noexcept;
         void SynchronizedOutputChanged() noexcept;
+        void AllowPainting(InhibitionSource source, bool enable) noexcept;
         void AllowCursorVisibility(InhibitionSource source, bool enable) noexcept;
         void AllowCursorBlinking(InhibitionSource source, bool enable) noexcept;
         void TriggerSystemRedraw(const til::rect* const prcDirtyClient);
@@ -115,7 +117,6 @@ namespace Microsoft::Console::Render
         [[nodiscard]] HRESULT PaintFrame();
         [[nodiscard]] HRESULT _PaintFrame(unsigned int attempt) noexcept;
         [[nodiscard]] HRESULT _PaintFrameForEngine(_In_ IRenderEngine* const pEngine) noexcept;
-        void _disablePainting() noexcept;
         void _synchronizeWithOutput() noexcept;
         bool _CheckViewportAndScroll();
         void _scheduleRenditionBlink();
@@ -146,7 +147,9 @@ namespace Microsoft::Console::Render
         wil::srwlock _threadMutex;
         wil::unique_handle _thread;
         wil::unique_event _shutdownEvent;
-        wil::slim_event_manual_reset _enable;
+        wil::srwlock _paintLock;
+        wil::slim_event_manual_reset _paintEnable;
+        til::enumset<InhibitionSource, uint8_t> _paintInhibitors{ InhibitionSource::System };
         std::atomic<bool> _redraw;
         std::atomic<bool> _threadKeepRunning{ false };
         til::small_vector<IRenderEngine*, 2> _engines;
