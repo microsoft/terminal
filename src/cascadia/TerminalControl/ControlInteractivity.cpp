@@ -793,17 +793,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         // Get the size of the font, which is in pixels
         const auto fontSize{ _core->GetFont().GetCellSizeInPhysicalPx() };
-
-        if (roundToNearestCell)
-        {
+        const auto x = static_cast<double>(pixelPosition.x) / fontSize.width;
+        const auto y = static_cast<double>(pixelPosition.y) / fontSize.height;
+        return {
             // GH#5099: round the x-value to the nearest cell
-            til::point result;
-            result.x = gsl::narrow_cast<til::CoordType>(std::round(gsl::narrow_cast<double>(pixelPosition.x) / fontSize.width));
-            result.y = pixelPosition.y / fontSize.height;
-            return result;
-        }
-        // Convert the location in pixels to characters within the current viewport.
-        return pixelPosition / fontSize;
+            gsl::narrow_cast<til::CoordType>(roundToNearestCell ? std::round(x) : std::floor(x)),
+            gsl::narrow_cast<til::CoordType>(std::floor(y)),
+        };
     }
 
     bool ControlInteractivity::_sendMouseEventHelper(const til::point terminalPosition,

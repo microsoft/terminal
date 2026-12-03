@@ -63,6 +63,17 @@ public:
     {
     };
 
+    struct HyperlinkInfo
+    {
+        // The OSC 8 hyperlink ID, or 0 if there's none.
+        uint16_t id = 0;
+        // The auto-detected URL, if any. It's viewport-relative, half-open and may span multiple rows.
+        std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> interval;
+        // The cells covered by the hyperlink on the requested row (.height == 1).
+        // Viewport-relative. Empty if there's no hyperlink.
+        til::rect rect;
+    };
+
     static constexpr bool IsInputKey(WORD vkey)
     {
         return vkey != VK_CONTROL &&
@@ -84,8 +95,7 @@ public:
 
     void Create(til::size viewportSize,
                 til::CoordType scrollbackLines,
-                Microsoft::Console::Render::Renderer& renderer,
-                bool cursorBlinking = true);
+                Microsoft::Console::Render::Renderer& renderer);
     void HardResetWithoutErase();
 
     void CreateFromSettings(winrt::Microsoft::Terminal::Core::ICoreSettings settings,
@@ -191,8 +201,7 @@ public:
 
     std::wstring GetHyperlinkAtViewportPosition(const til::point viewportPos);
     std::wstring GetHyperlinkAtBufferPosition(const til::point bufferPos);
-    uint16_t GetHyperlinkIdAtViewportPosition(const til::point viewportPos);
-    std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> GetHyperlinkIntervalFromViewportPosition(const til::point viewportPos);
+    HyperlinkInfo GetHyperlinkInfoAtViewportPosition(const til::point viewportPos);
 #pragma endregion
 
 #pragma region IRenderData

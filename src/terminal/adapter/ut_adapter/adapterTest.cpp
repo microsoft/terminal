@@ -152,7 +152,7 @@ public:
 
     std::pair<CursorType, bool> GetUserDefaultCursorStyle() const override
     {
-        return { CursorType::Legacy, _defaultCursorBlinking };
+        return { CursorType::Legacy, true };
     }
 
     void ShowWindow(bool showOrHide) override
@@ -161,9 +161,11 @@ public:
         VERIFY_ARE_EQUAL(_expectedShowWindow, showOrHide);
     }
 
-    bool ResizeWindow(const til::CoordType /*width*/, const til::CoordType /*height*/) override
+    bool ResizeWindow(const til::CoordType width, const til::CoordType height) override
     {
         Log::Comment(L"ResizeWindow MOCK called...");
+        _resizeWindowCalled = true;
+        _resizeWindowSize = { width, height };
         return true;
     }
 
@@ -394,7 +396,6 @@ public:
     TextAttribute _expectedAttribute = {};
     unsigned int _expectedCodePage = 0;
     bool _isPty = false;
-    bool _defaultCursorBlinking = true;
 
     bool _returnResponseResult = false;
 
@@ -404,6 +405,8 @@ public:
     std::wstring_view _expectedWindowTitle{};
     bool _setCodePageResult = false;
     bool _expectedShowWindow = false;
+    bool _resizeWindowCalled = false;
+    til::size _resizeWindowSize{};
 
     std::wstring _expectedMenuJson{};
     unsigned int _expectedReplaceLength = 0;
@@ -2211,7 +2214,6 @@ public:
 
         using namespace std::string_view_literals;
 
-        _testGetSet->PrepData();
         _pDispatch->SetOptionalFeatures(ITermDispatch::OptionalFeature::ChecksumReport);
 
         Log::Comment(L"Test 1: ASCII characters");
@@ -3890,6 +3892,43 @@ public:
         _testGetSet->ValidateInputEvent(expectedResponse.c_str());
     }
 
+    TEST_METHOD(ResizeWindowOmittedParameters)
+    {
+        // Omitted parameters should preserve the current dimension, as in XTerm (GH#4417).
+        // The 100 column buffer is wider than the 80 column window, as it would be
+        // with horizontal scrolling. The window size is what should be preserved.
+        _testGetSet->PrepData();
+        _testGetSet->_viewport.left = 10;
+        _testGetSet->_viewport.right = 90;
+        _testGetSet->_viewport.top = 20;
+        _testGetSet->_viewport.bottom = 45;
+        VERIFY_ARE_EQUAL(100, _testGetSet->_textBuffer->GetSize().Width());
+        const auto currentWidth = 80;
+        const auto currentHeight = 25;
+
+        const auto resize = [&](const auto& sequence) {
+            _testGetSet->_resizeWindowCalled = false;
+            _testGetSet->_resizeWindowSize = {};
+            _stateMachine->ProcessString(sequence);
+            VERIFY_IS_TRUE(_testGetSet->_resizeWindowCalled);
+            return _testGetSet->_resizeWindowSize;
+        };
+
+        Log::Comment(L"Both width and height specified");
+        VERIFY_ARE_EQUAL((til::size{ 100, 30 }), resize(L"\033[8;30;100t"));
+
+        Log::Comment(L"Width omitted (only height specified)");
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, 30 }), resize(L"\033[8;30t"));
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, 30 }), resize(L"\033[8;30;t"));
+
+        Log::Comment(L"Height omitted (only width specified)");
+        VERIFY_ARE_EQUAL((til::size{ 100, currentHeight }), resize(L"\033[8;;100t"));
+
+        Log::Comment(L"Both width and height omitted");
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, currentHeight }), resize(L"\033[8t"));
+        VERIFY_ARE_EQUAL((til::size{ currentWidth, currentHeight }), resize(L"\033[8;;t"));
+    }
+
     TEST_METHOD(MenuCompletionsTests)
     {
         _testGetSet->PrepData();
@@ -3915,44 +3954,6 @@ public:
         _testGetSet->_expectedMenuJson = LR"({ "foo": "what;ever", "bar": 2 })";
         _testGetSet->_expectedReplaceLength = 20;
         _pDispatch->DoVsCodeAction(LR"(Completions;10;20;30;{ "foo": "what;ever", "bar": 2 })");
-    }
-
-    TEST_METHOD(CursorBlinkingDisabledAcrossPages)
-    {
-        BEGIN_TEST_METHOD_PROPERTIES()
-            TEST_METHOD_PROPERTY(L"Data:DefaultBlinking", L"{false, true}")
-        END_TEST_METHOD_PROPERTIES();
-
-        bool defaultBlinking;
-        VERIFY_SUCCEEDED(TestData::TryGetValue(L"DefaultBlinking", defaultBlinking));
-        _testGetSet->PrepData();
-        _testGetSet->_defaultCursorBlinking = defaultBlinking;
-        auto& pages = _pDispatch->_pages;
-        _pDispatch->SetMode(DispatchTypes::ModeParams::ATT610_StartCursorBlink);
-        _pDispatch->ResetMode(DispatchTypes::ModeParams::DECPCCM_PageCursorCouplingMode);
-        _pDispatch->PagePositionAbsolute(2);
-        VERIFY_ARE_EQUAL(2, pages.ActivePage().Number());
-        VERIFY_ARE_EQUAL(1, pages.VisiblePage().Number());
-        VERIFY_IS_TRUE(pages.ActivePage().Cursor().IsBlinking());
-        VERIFY_IS_TRUE(pages.VisiblePage().Cursor().IsBlinking());
-
-        _pDispatch->SetOptionalFeatures({});
-        VERIFY_ARE_EQUAL(defaultBlinking, pages.ActivePage().Cursor().IsBlinking());
-        VERIFY_ARE_EQUAL(defaultBlinking, pages.VisiblePage().Cursor().IsBlinking());
-        _pDispatch->SetMode(DispatchTypes::ModeParams::ATT610_StartCursorBlink);
-        VERIFY_ARE_EQUAL(defaultBlinking, pages.ActivePage().Cursor().IsBlinking());
-        _pDispatch->ResetMode(DispatchTypes::ModeParams::ATT610_StartCursorBlink);
-        VERIFY_ARE_EQUAL(defaultBlinking, pages.ActivePage().Cursor().IsBlinking());
-
-        for (const auto page : { 3, 1, 2 })
-        {
-            _pDispatch->PagePositionAbsolute(page);
-            VERIFY_ARE_EQUAL(defaultBlinking, pages.ActivePage().Cursor().IsBlinking());
-            _pDispatch->SetMode(DispatchTypes::ModeParams::DECPCCM_PageCursorCouplingMode);
-            VERIFY_ARE_EQUAL(defaultBlinking, pages.VisiblePage().Cursor().IsBlinking());
-        }
-        _pDispatch->HardReset(false);
-        VERIFY_ARE_EQUAL(defaultBlinking, pages.ActivePage().Cursor().IsBlinking());
     }
 
     TEST_METHOD(PageMovementTests)

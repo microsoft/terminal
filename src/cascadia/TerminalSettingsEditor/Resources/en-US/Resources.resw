@@ -547,8 +547,8 @@
     <comment>Header for a toggle controlling whether applications can change cursor blinking.</comment>
   </data>
   <data name="Profile_AllowVtCursorBlinking.Description" xml:space="preserve">
-    <value>Allow applications to change cursor blinking.</value>
-    <comment>Description for the cursor blinking compatibility toggle.</comment>
+    <value>When enabled, applications can use SM/RM ?12 or DECSCUSR to control whether the cursor blinks.</value>
+    <comment>{Locked="SM/RM ?12"}{Locked="DECSCUSR"}Description for the cursor blinking compatibility toggle.</comment>
   </data>
   <data name="Profile_AllowVtChecksumReport.Header" xml:space="preserve">
     <value>Allow DECRQCRA (Request Checksum of Rectangular Area)</value>
@@ -996,11 +996,11 @@
     <comment>{Locked="‗"} An option to choose from for the "cursor shape" setting. When selected, the cursor will look like a stacked set of two underscores. The character in the parentheses is used to show what it looks like.</comment>
   </data>
   <data name="Profile_FontFace.Header" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Header for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFaceBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Font face</value>
+    <value>Font family</value>
     <comment>Name for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFace.Description" xml:space="preserve">
