@@ -6,5 +6,6 @@ Extralight
 Iosevka
 MDL
 Monofur
+NSimSun
 Segoe
 wght
