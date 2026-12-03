@@ -165,7 +165,6 @@ namespace Microsoft.Terminal.Control
         SelectionInteractionMode SelectionMode();
 
         String HoveredUriText { get; };
-        Windows.Foundation.IReference<Microsoft.Terminal.Core.Point> HoveredCell { get; };
 
         Boolean IsInReadOnlyMode { get; };
         void EnablePainting();
