@@ -622,6 +622,11 @@ void Renderer::AllowCursorVisibility(InhibitionSource source, bool enable) noexc
     const auto after = _cursorVisibilityInhibitors.any();
     if (before != after)
     {
+        // Becoming visible (e.g. focusing the window) is an interaction, so blink again.
+        if (!after)
+        {
+            _cursorBlinkingInhibitors.set(InhibitionSource::Idle, false);
+        }
         NotifyPaintFrame();
     }
 }
