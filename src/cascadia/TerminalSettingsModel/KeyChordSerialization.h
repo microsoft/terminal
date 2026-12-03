@@ -14,6 +14,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         static winrt::Microsoft::Terminal::Control::KeyChord FromString(const winrt::hstring& str);
         static winrt::hstring ToString(const winrt::Microsoft::Terminal::Control::KeyChord& chord);
+        static bool IsValidBinding(std::wstring_view text);
+        static winrt::hstring ToBindingString(const winrt::Microsoft::Terminal::Control::KeyChord& chord);
     };
 }
 

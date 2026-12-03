@@ -26,6 +26,11 @@ This spec describes a mechanism by which we could provide a common implementatio
 
 ## Details
 
+`ActionMap` retains the original shortcut definitions in the order in which they occur.
+It resolves these definitions into lookup caches for the active keyboard layout.
+Later definitions in a layer take precedence, and child layers take precedence over their parents.
+A definition stays in the map even if the current layout does not support its character.
+
 When the UX frontend is created, it should instantiate a `IKeyBindings` object with the keybindings mapped as it would like.
 
 When it's creating its platform-dependent terminal component, it can pass the `IKeyBindings` object to that component. The component will then be able to pass that object to the terminal instance.
