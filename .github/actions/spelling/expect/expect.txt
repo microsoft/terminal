@@ -12,7 +12,6 @@ acp
 actctx
 ACTCTXW
 ADDALIAS
-ADDREF
 ADDSTRING
 ADDTOOL
 adml
@@ -169,17 +168,15 @@ chshdng
 CHT
 CInput
 CLASSSTRING
-CLAUDE
 cleartype
 CLICKACTIVE
 clickdown
 CLIENTID
 clipbrd
-CLIPCHILDREN
-CLIPSIBLINGS
 closetest
 cloudconsole
 cloudvault
+clp
 CLSCTX
 clsids
 cmatrix
@@ -264,7 +261,7 @@ countof
 CPG
 cpinfo
 CPINFOEX
-CPLINFO
+cplinfo
 CPPCORECHECK
 cppcorecheckrules
 cpprestsdk
@@ -338,7 +335,6 @@ dblclk
 Dcd
 DCOMMON
 DComposition
-DDESHARE
 DDevice
 DEADCHAR
 debugtype
@@ -385,6 +381,8 @@ DECNKM
 DECNRCM
 DECOM
 decommit
+decommitted
+decommitting
 DECPCCM
 DECPCTERM
 DECPS
@@ -446,6 +444,7 @@ depersist
 deprioritized
 DESTROYCLIPBOARD
 devicecode
+devshell
 Dext
 DFF
 dialogbox
@@ -605,6 +604,7 @@ fte
 Ftm
 Fullscreens
 FUNCTIONCALL
+Furia
 fuzzmain
 fuzzmap
 fuzzwrapper
@@ -899,7 +899,6 @@ LOGBRUSH
 LOGFONT
 LOGFONTA
 LOGFONTW
-logissue
 losslessly
 loword
 lparam
@@ -1154,10 +1153,12 @@ nvidia
 NVT
 OACR
 ocolor
+OCPCH
 oemcp
 OEMFONT
 OEMFORMAT
 OEMs
+OIDTo
 OLEAUT
 OLECHAR
 onebranch
@@ -1227,7 +1228,6 @@ pcshell
 PCSHORT
 PCSR
 PCSTR
-PCWCH
 PCWCHAR
 PCWSTR
 pdbs
@@ -1345,7 +1345,6 @@ PSobject
 psp
 PSPCB
 psr
-PSTR
 psz
 ptch
 ptsz
@@ -1355,7 +1354,7 @@ pvar
 pwch
 PWDDMCONSOLECONTEXT
 pws
-pwstr
+PWSTR
 pwsz
 pythonw
 QUERYOPEN
@@ -1436,13 +1435,12 @@ rgw
 RIGHTALIGN
 RIGHTBUTTON
 riid
-ris
+RIS
 robomac
 rodata
 rosetta
 RRF
 RRRGGGBB
-rsas
 rtcore
 RTEXT
 RTLREADING
@@ -1593,7 +1591,7 @@ srvpipe
 ssa
 startdir
 STARTF
-STARTUPINFO
+startupinfo
 STARTUPINFOEX
 STARTUPINFOEXW
 STARTUPINFOW
@@ -1798,6 +1796,7 @@ uwa
 uwp
 uwu
 uxtheme
+VADs
 Vanara
 vararg
 vclib
@@ -1834,7 +1833,7 @@ VSTS
 VSTT
 vswhere
 vtapp
-VTE
+vte
 VTID
 vtmode
 vtpipeterm
@@ -1857,7 +1856,7 @@ wcs
 WCSHELPER
 wcsrev
 wcswidth
-WCT
+wct
 wddm
 wddmcon
 WDDMCONSOLECONTEXT
@@ -1983,7 +1982,6 @@ XTPOPSGR
 XTPUSHSGR
 xtr
 XTWINOPS
-xunit
 xutr
 xvalue
 XVIRTUALSCREEN
@@ -1991,7 +1989,6 @@ yact
 YCast
 YCENTER
 YCount
-yizz
 YLimit
 YPan
 YSubstantial

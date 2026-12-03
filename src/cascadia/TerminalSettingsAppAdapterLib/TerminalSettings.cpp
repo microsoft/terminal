@@ -335,6 +335,7 @@ namespace winrt::Microsoft::Terminal::Settings
 
         _ScrollState = profile.ScrollState();
 
+        _CursorBlinking = profile.CursorBlinking();
         _AntialiasingMode = profile.AntialiasingMode();
 
         if (profile.TabColor())
@@ -368,6 +369,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _ForceVTInput = profile.ForceVTInput();
         _AllowKittyKeyboardMode = profile.AllowKittyKeyboardMode();
         _AllowVtChecksumReport = profile.AllowVtChecksumReport();
+        _AllowVtCursorBlinking = profile.AllowVtCursorBlinking();
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
         _PathTranslationStyle = profile.PathTranslationStyle();
@@ -389,6 +391,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _CopyOnSelect = windowSettings.CopyOnSelect();
         _CopyFormatting = windowSettings.CopyFormatting();
         _FocusFollowMouse = windowSettings.FocusFollowMouse();
+        _ShowResizeOverlay = windowSettings.ShowResizeOverlay();
         _ScrollToZoom = windowSettings.ScrollToZoom();
         _ScrollToChangeOpacity = windowSettings.ScrollToChangeOpacity();
         _GraphicsAPI = windowSettings.GraphicsAPI();

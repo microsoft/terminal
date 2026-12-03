@@ -498,6 +498,18 @@
     <value>Usar título de terminal activo como título de la aplicación</value>
     <comment>Header for a control to toggle whether the terminal's title is shown as the application title, or not.</comment>
   </data>
+  <data name="Globals_EnableTabDragDrop.Header" xml:space="preserve">
+    <value>Reordenar y desmontar pestañas arrastrando</value>
+    <comment>Header for a control to toggle whether tabs can be dragged to reorder them or tear them out into a new window.</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Description" xml:space="preserve">
+    <value>Cuando se deshabilita, las pestañas aún se pueden mover con las acciones "mover pestaña".</value>
+    <comment>A description for what the "reorder and tear out tabs by dragging" setting does. Presented near "Globals_EnableTabDragDrop.Header".</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Unavailable" xml:space="preserve">
+    <value>Arrastrar pestañas no está disponible porque terminal se está ejecutando como administrador. En su lugar, use las acciones "mover pestaña".</value>
+    <comment>Shown in place of the description when the "reorder and tear out tabs by dragging" setting is disabled because the operating system would not allow tab dragging in this session.</comment>
+  </data>
   <data name="Globals_SnapToGridOnResize.Header" xml:space="preserve">
     <value>Ajustar el tamaño de la ventana a la cuadrícula del carácter</value>
     <comment>Header for a control to toggle whether the terminal snaps the window to the character grid when resizing, or not.</comment>
@@ -529,6 +541,14 @@
   <data name="Profile_AllowKittyKeyboardMode.Header" xml:space="preserve">
     <value>Permitir el protocolo de teclado Kitty</value>
     <comment>{Locked="Kitty"}Kitty is a moniker and its Keyboard Protocol is a protocol specification.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Header" xml:space="preserve">
+    <value>Permitir que las aplicaciones cambien el parpadeo del cursor</value>
+    <comment>Header for a toggle controlling whether applications can change cursor blinking.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Description" xml:space="preserve">
+    <value>Cuando se habilita, las aplicaciones pueden usar SM/RM ?12 o DECSCUSR para controlar si el cursor parpadea.</value>
+    <comment>{Locked="SM/RM ?12"}{Locked="DECSCUSR"}Description for the cursor blinking compatibility toggle.</comment>
   </data>
   <data name="Profile_AllowVtChecksumReport.Header" xml:space="preserve">
     <value>Permitir DECRQCRA (Request Checksum of Rectangular Area)</value>
@@ -910,6 +930,14 @@
   <data name="Profile_CommandlineBrowse.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Examinar...</value>
     <comment>Button label that opens a file picker in a new window. The "..." is standard to mean it will open a new window.</comment>
+  </data>
+  <data name="Profile_CursorBlinking.Header" xml:space="preserve">
+    <value>Parpadeo predeterminado</value>
+    <comment>Header for a toggle in the Cursor section that sets the default cursor blinking state.</comment>
+  </data>
+  <data name="Profile_CursorBlinking.Description" xml:space="preserve">
+    <value>Establezca el estado de parpadeo predeterminado del cursor. Las aplicaciones pueden cambiar si el cursor parpadea en tiempo de ejecución.</value>
+    <comment>Description for the default cursor blinking toggle.</comment>
   </data>
   <data name="Profile_CursorHeight.Header" xml:space="preserve">
     <value>Alto del cursor</value>
@@ -2245,6 +2273,10 @@
   <data name="Globals_AutoHideWindow.Description" xml:space="preserve">
     <value>Si se habilita, el terminal se ocultará en cuanto cambies a otra ventana.</value>
     <comment>A description for what the "Automatically hide window" setting does.</comment>
+  </data>
+  <data name="Globals_ShowResizeOverlay.Header" xml:space="preserve">
+    <value>Mostrar el tamaño del terminal al cambiar el tamaño</value>
+    <comment>Header for a control to toggle whether the terminal shows its size (columns × rows) while it is being resized.</comment>
   </data>
   <data name="ColorScheme_DefaultTag.Text" xml:space="preserve">
     <value>predeterminado</value>

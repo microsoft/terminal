@@ -262,7 +262,7 @@ palette, so the user can start fresh again.
 
 We'll also want to enable the command palette to be filterable, so that the user
 can type the name of a command, and the command palette will automatically
-filter the list of commands. This should be more powerful then just a simple
+filter the list of commands. This should be more powerful than just a simple
 string compare - the user should be able to type a search string, and get all
 the commands that match a "fuzzy search" for that string. This will allow users
 to find the command they're looking for without needing to type the entire

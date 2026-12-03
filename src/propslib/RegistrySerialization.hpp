@@ -35,13 +35,6 @@ public:
                                                _Out_writes_bytes_(cbValueLength) BYTE* const pbData,
                                                _Out_opt_ _Out_range_(0, cbValueLength) DWORD* const pcbDataLength);
 
-    [[nodiscard]] static NTSTATUS s_EnumValue(const HKEY hKey,
-                                              const DWORD dwIndex,
-                                              const DWORD cbValueLength,
-                                              _Out_writes_bytes_(cbValueLength) PWSTR const pwszValueName,
-                                              const DWORD cbDataLength,
-                                              _Out_writes_bytes_(cbDataLength) BYTE* const pbData);
-
     [[nodiscard]] static NTSTATUS s_OpenConsoleKey(_Out_ HKEY* phCurrentUserKey, _Out_ HKEY* phConsoleKey);
 
     [[nodiscard]] static NTSTATUS s_CreateKey(const HKEY hKey, _In_ PCWSTR const pwszSubKey, _Out_ HKEY* const phResult);
