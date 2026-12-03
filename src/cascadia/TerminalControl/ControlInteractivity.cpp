@@ -83,7 +83,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             //
             // Simply disabling the UIA engine is not enough, because it's
             // possible that it had already started presenting here.
-            LOG_IF_FAILED(_uiaEngine->Disable());
+            // DetachUiaEngine disables it under the terminal lock, which the
+            // output thread holds while appending buffered text.
             _core->DetachUiaEngine(_uiaEngine.get());
         }
         _core->Detach();
@@ -198,7 +199,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (_uiaEngine.get())
         {
-            THROW_IF_FAILED(_uiaEngine->Disable());
+            THROW_IF_FAILED(_core->DisableUiaEngine(_uiaEngine.get()));
         }
 
         _core->LostFocus();
