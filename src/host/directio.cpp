@@ -52,8 +52,8 @@ using Microsoft::Console::Interactivity::ServiceLocator;
 // block, this will be returned along with context in *ppWaiter.
 // - Or an out of memory/math/string error message in NTSTATUS format.
 [[nodiscard]] HRESULT ApiRoutines::GetConsoleInputImpl(IConsoleInputObject& inputBuffer,
-                                                       InputEventQueue& outEvents,
-                                                       const size_t eventReadCount,
+                                                       INPUT_RECORD* outEvents,
+                                                       size_t* eventReadCount,
                                                        INPUT_READ_HANDLE_DATA& readHandleState,
                                                        const bool IsUnicode,
                                                        const bool IsPeek,
@@ -62,62 +62,32 @@ using Microsoft::Console::Interactivity::ServiceLocator;
 {
     try
     {
-        if (eventReadCount == 0)
+        const auto requested = *eventReadCount;
+        if (requested == 0)
         {
-            return STATUS_SUCCESS;
+            return S_OK;
         }
 
         LockConsole();
         auto Unlock = wil::scope_exit([&] { UnlockConsole(); });
 
-        const auto Status = inputBuffer.Read(outEvents,
-                                             eventReadCount,
-                                             IsPeek,
-                                             IsWaitAllowed,
-                                             IsUnicode,
-                                             false);
+        const InputBuffer::ReadDescriptor readDesc{
+            .wide = IsUnicode,
+            .records = true,
+            .peek = IsPeek,
+        };
+        const auto count = inputBuffer.Read(readDesc, outEvents, requested * sizeof(INPUT_RECORD));
+        *eventReadCount = count / sizeof(INPUT_RECORD);
 
-        if (CONSOLE_STATUS_WAIT == Status)
+        if (count || !IsWaitAllowed)
         {
-            // If we're told to wait until later, move all of our context
-            // to the read data object and send it back up to the server.
-            std::ignore = ConsoleWaitQueue::s_CreateWait(pWaitReplyMessage, new DirectReadData(&inputBuffer, &readHandleState, eventReadCount));
-        }
-        return Status;
-    }
-    CATCH_RETURN();
-}
-
-// Routine Description:
-// - Writes events to the input buffer
-// Arguments:
-// - context - the input buffer to write to
-// - events - the events to written
-// - written  - on output, the number of events written
-// - append - true if events should be written to the end of the input
-// buffer, false if they should be written to the front
-// Return Value:
-// - HRESULT indicating success or failure
-[[nodiscard]] static HRESULT _WriteConsoleInputWImplHelper(InputBuffer& context,
-                                                           const std::span<const INPUT_RECORD>& events,
-                                                           size_t& written,
-                                                           const bool append) noexcept
-{
-    try
-    {
-        written = 0;
-
-        // add to InputBuffer
-        if (append)
-        {
-            written = context.Write(events);
-        }
-        else
-        {
-            written = context.Prepend(events);
+            return S_OK;
         }
 
-        return S_OK;
+        // If we're told to wait until later, move all of our context
+        // to the read data object and send it back up to the server.
+        std::ignore = ConsoleWaitQueue::s_CreateWait(pWaitReplyMessage, new DirectReadData(&inputBuffer, &readHandleState, requested));
+        return CONSOLE_STATUS_WAIT;
     }
     CATCH_RETURN();
 }
@@ -223,7 +193,11 @@ try
         }
     }
 
-    return _WriteConsoleInputWImplHelper(context, events, written, append);
+    // TODO: append/prepend
+    UNREFERENCED_PARAMETER(append);
+    context.Write(events);
+    written = buffer.size();
+    return S_OK;
 }
 CATCH_RETURN();
 
@@ -241,18 +215,20 @@ CATCH_RETURN();
                                                           const std::span<const INPUT_RECORD> buffer,
                                                           size_t& written,
                                                           const bool append) noexcept
+try
 {
     written = 0;
 
     LockConsole();
     auto Unlock = wil::scope_exit([&] { UnlockConsole(); });
 
-    try
-    {
-        return _WriteConsoleInputWImplHelper(context, buffer, written, append);
-    }
-    CATCH_RETURN();
+    // TODO: append/prepend
+    UNREFERENCED_PARAMETER(append);
+    context.Write(buffer);
+    written = buffer.size();
+    return S_OK;
 }
+CATCH_RETURN();
 
 // Routine Description:
 // - This is used when the app is reading output as cells and needs them converted

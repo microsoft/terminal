@@ -60,53 +60,17 @@ void InteractDispatch::WriteCtrlKey(const INPUT_RECORD& event)
 }
 
 // Call this method to write some plain text to the InputBuffer.
-//
-// Since the hosting terminal for ConPTY may not support win32-input-mode,
-// it may send an "A" key as an "A", for which we need to generate up/down events.
-// Because of this, we cannot simply call InputBuffer::WriteString directly.
+// The InputBuffer stores text as-is and only converts it to key events during retrieval.
 void InteractDispatch::WriteString(const std::wstring_view string)
 {
-    if (!string.empty())
-    {
-        const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
-#pragma warning(suppress : 26429) // Symbol 'inputBuffer' is never tested for nullness, it can be marked as not_null (f.23).
-        const auto inputBuffer = gci.GetActiveInputBuffer();
-
-        // The input *may* be keyboard input in which case we must call CharToKeyEvents.
-        //
-        // However, it could also be legitimate VT sequences (e.g. a bracketed paste sequence).
-        // If we called `InputBuffer::Write` with those, we would end up indirectly
-        // calling `TerminalInput::HandleKey` and "double encode" the sequence.
-        // The effect of this is noticeable with the German keyboard layout, for instance,
-        // where the [ key maps to AltGr+8, and we fail to map it back to [ later.
-        //
-        // It's worth noting that all of this is bad design in either case.
-        // The way it should work is that we write INPUT_RECORDs and Strings as-is into the
-        // InputBuffer, and only during retrieval they're converted into one or the other.
-        // This prevents any kinds of double-encoding issues.
-        if (inputBuffer->IsInVirtualTerminalInputMode())
-        {
-            inputBuffer->WriteString(string);
-        }
-        else
-        {
-            const auto codepage = _api.GetOutputCodePage();
-            InputEventQueue keyEvents;
-
-            for (const auto& wch : string)
-            {
-                CharToKeyEvents(wch, codepage, keyEvents);
-            }
-
-            inputBuffer->Write(keyEvents);
-        }
-    }
+    const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
+    gci.GetActiveInputBuffer()->Write(string);
 }
 
 void InteractDispatch::WriteStringRaw(std::wstring_view string)
 {
     const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
-    gci.GetActiveInputBuffer()->WriteString(string);
+    gci.GetActiveInputBuffer()->Write(string);
 }
 
 //Method Description:

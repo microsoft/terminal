@@ -160,7 +160,7 @@ constexpr T saturate(auto val)
     RETURN_IF_FAILED(m->GetOutputBuffer(&pvBuffer, &cbBufferSize));
 
     const auto rgRecords = reinterpret_cast<INPUT_RECORD*>(pvBuffer);
-    const auto cRecords = cbBufferSize / sizeof(INPUT_RECORD);
+    auto cRecords = cbBufferSize / sizeof(INPUT_RECORD);
 
     TraceConsoleAPICallWithOrigin(
         "GetConsoleInput",
@@ -173,11 +173,10 @@ constexpr T saturate(auto val)
 
     const auto pInputReadHandleData = pHandleData->GetClientInput();
 
-    InputEventQueue outEvents;
     auto hr = m->_pApiRoutines->GetConsoleInputImpl(
         *pInputBuffer,
-        outEvents,
-        cRecords,
+        rgRecords,
+        &cRecords,
         *pInputReadHandleData,
         a->Unicode,
         fIsPeek,
@@ -186,19 +185,15 @@ constexpr T saturate(auto val)
 
     // We must return the number of records in the message payload (to alert the client)
     // as well as in the message headers (below in SetReplyInformation) to alert the driver.
-    LOG_IF_FAILED(SizeTToULong(outEvents.size(), &a->NumRecords));
+    LOG_IF_FAILED(SizeTToULong(cRecords, &a->NumRecords));
 
     size_t cbWritten;
-    LOG_IF_FAILED(SizeTMult(outEvents.size(), sizeof(INPUT_RECORD), &cbWritten));
+    LOG_IF_FAILED(SizeTMult(cRecords, sizeof(INPUT_RECORD), &cbWritten));
 
     if (hr == CONSOLE_STATUS_WAIT)
     {
         hr = S_OK;
         *pbReplyPending = TRUE;
-    }
-    else
-    {
-        std::ranges::copy(outEvents, rgRecords);
     }
 
     if (SUCCEEDED(hr))

@@ -260,12 +260,7 @@ bool InputStateMachineEngine::ActionExecuteFromEscape(const wchar_t wch)
 // - true iff we successfully dispatched the sequence.
 bool InputStateMachineEngine::ActionPrint(const wchar_t wch)
 {
-    short vkey = 0;
-    DWORD modifierState = 0;
-    if (_GenerateKeyFromChar(wch, vkey, modifierState))
-    {
-        _WriteSingleKey(wch, vkey, modifierState);
-    }
+    _pDispatch->WriteString({ &wch, 1 });
     return true;
 }
 
@@ -342,7 +337,7 @@ bool InputStateMachineEngine::ActionEscDispatch(const VTID id)
         if (_GenerateKeyFromChar(wch, vk, modifierState))
         {
             // Alt is definitely pressed in the esc+key case.
-            modifierState = WI_SetFlag(modifierState, LEFT_ALT_PRESSED);
+            WI_SetFlag(modifierState, LEFT_ALT_PRESSED);
             _WriteSingleKey(wch, vk, modifierState);
         }
     }

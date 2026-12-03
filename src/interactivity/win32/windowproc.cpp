@@ -100,7 +100,7 @@ struct TsfDataProvider : Microsoft::Console::TSF::IDataProvider
         auto& gci = Microsoft::Console::Interactivity::ServiceLocator::LocateGlobals().getConsoleInformation();
         gci.LockConsole();
         const auto unlock = wil::scope_exit([&] { gci.UnlockConsole(); });
-        gci.GetActiveInputBuffer()->WriteString(text);
+        gci.GetActiveInputBuffer()->Write(text);
     }
 
     Microsoft::Console::Render::Renderer* GetRenderer() override
