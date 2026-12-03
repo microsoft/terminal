@@ -574,6 +574,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForReading();
+            _renderer->ResetCursorBlinkTimeout();
             out = _terminal->SendCharEvent(ch, scanCode, modifiers);
         }
         if (out)
@@ -619,6 +620,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             const ::Microsoft::Terminal::Core::ControlKeyStates mods)
     {
         auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
 
         if (_shouldTryUpdateSelection(vkey) && _terminal->SelectionMode() == ::Terminal::SelectionInteractionMode::Mark)
         {
@@ -701,6 +703,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForWriting();
+            _renderer->ResetCursorBlinkTimeout();
 
             // Update the selection, if it's present
             // GH#8522, GH#3758 - Only modify the selection on key _down_. If we
@@ -770,6 +773,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // This is a scroll event that wasn't initiated by the terminal
             //      itself - it was initiated by the mouse wheel, or the scrollbar.
             const auto lock = _terminal->LockForWriting();
+            _renderer->ResetCursorBlinkTimeout();
             _terminal->UserScrollViewport(viewTop);
         }
 
@@ -781,6 +785,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             (*shared->outputIdle)();
         }
+    }
+
+    void ControlCore::ResetCursorBlinkTimeout()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
     }
 
     void ControlCore::AdjustOpacity(const float adjustment)
