@@ -10,8 +10,7 @@ namespace Microsoft.Terminal.Settings.Editor
         Vertical
     };
 
-    // Unlike the toolkit, we need to derive from Button for proper UIA behavior.
-    [default_interface] runtimeclass SettingsCard : Windows.UI.Xaml.Controls.Button
+    [default_interface] runtimeclass SettingsCard : Windows.UI.Xaml.Controls.Primitives.ButtonBase
     {
         SettingsCard();
 
