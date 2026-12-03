@@ -229,6 +229,7 @@ namespace winrt::TerminalApp::implementation
         void _UpdateHeaderControlMaxWidth(const winrt::Microsoft::Terminal::Settings::Model::WindowSettings& windowSettings);
 
         void _CreateContextMenu();
+        void _DispatchPendingTabLayoutChange();
         winrt::hstring _CreateToolTipTitle();
 
         void _DetachEventHandlersFromContent(const uint32_t paneId);

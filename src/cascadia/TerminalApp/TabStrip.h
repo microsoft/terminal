@@ -106,8 +106,10 @@ namespace winrt::TerminalApp::implementation
         void CanDragTabs(bool value);
         bool CanReorderTabs() const noexcept { return _canReorderTabs && !_isRailCollapsed; }
         void CanReorderTabs(bool value);
-        static constexpr double ClampRailWidth(const int32_t width) noexcept { return std::clamp<double>(width, 180, 480); }
+        static constexpr double MinimumRailWidth = 180;
+        static constexpr double MaximumRailWidth = 480;
         static constexpr double CollapsedRailWidth = 40;
+        static constexpr double ClampRailWidth(const double width) noexcept { return std::clamp(width, MinimumRailWidth, MaximumRailWidth); }
 
         void OnListSelectionChanged(const winrt::Windows::Foundation::IInspectable&, const winrt::Windows::UI::Xaml::Controls::SelectionChangedEventArgs& args);
         void OnContainerContentChanging(const winrt::Windows::UI::Xaml::Controls::ListViewBase&, const winrt::Windows::UI::Xaml::Controls::ContainerContentChangingEventArgs& args);

@@ -292,10 +292,9 @@ namespace winrt::TerminalApp::implementation
         std::optional<Microsoft::Terminal::Settings::Model::TabLayout> _pendingTabLayout;
         Windows::Foundation::IInspectable _tabLayoutSelectedItem{ nullptr };
         winrt::weak_ref<Windows::UI::Xaml::Controls::Control> _tabLayoutReturnFocus;
-        double _verticalRailWidth{ 220 };
-        double _railStartWidth{ 220 };
+        double _verticalRailWidth{};
+        double _railStartWidth{};
         Windows::Foundation::Point _railStartPoint{};
-        Windows::UI::Xaml::Controls::Border _railSplitter{ nullptr };
         Windows::UI::Xaml::Input::Pointer _railPointer{ nullptr };
         Windows::UI::Core::CoreCursor _railPriorCursor{ nullptr };
         bool _railCursorSaved{ false };
@@ -446,6 +445,7 @@ namespace winrt::TerminalApp::implementation
         void _OnRailPointerMoved(const IInspectable&, const Windows::UI::Xaml::Input::PointerRoutedEventArgs&);
         void _OnRailPointerReleased(const IInspectable&, const Windows::UI::Xaml::Input::PointerRoutedEventArgs&);
         void _OnRailPointerCanceled(const IInspectable&, const Windows::UI::Xaml::Input::PointerRoutedEventArgs&);
+        void _OnRailUnloaded(const IInspectable&, const Windows::UI::Xaml::RoutedEventArgs&);
         void _CancelRailResize();
         void _RestoreRailCursor();
         void _SetBackgroundImage(const winrt::Microsoft::Terminal::Settings::Model::IAppearanceConfig& newAppearance);
@@ -570,6 +570,13 @@ namespace winrt::TerminalApp::implementation
         void _OnTabSelectionChanged(const IInspectable& sender, const Windows::UI::Xaml::Controls::SelectionChangedEventArgs& eventArgs);
         void _OnTabItemsChanged(const IInspectable& sender, const Windows::Foundation::Collections::IVectorChangedEventArgs& eventArgs);
         void _OnTabCloseRequested(const IInspectable& sender, const Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs& eventArgs);
+        void _OnTabStripSelectionChanged(const IInspectable&, const IInspectable&);
+        void _OnTabStripCloseRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
+        void _OnTabStripRenameRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
+        void _OnTabStripFocusRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem&);
+        void _OnTabStripHeaderTitleChangeRequested(const Microsoft::UI::Xaml::Controls::TabViewItem& item, const hstring& title);
+        void _OnTabStripCompactNewTabRequested(const IInspectable&, const IInspectable&);
+        void _OnTabStripCompactMenuRequested(const IInspectable&, const IInspectable&);
         void _OnFirstLayout(const IInspectable& sender, const IInspectable& eventArgs);
         void _UpdatedSelectedTab(const winrt::TerminalApp::Tab& tab);
         void _UpdateBackground(const winrt::Microsoft::Terminal::Settings::Model::Profile& profile);
@@ -668,6 +675,7 @@ namespace winrt::TerminalApp::implementation
         void _onTabStripDragOver(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::DragEventArgs& e);
         void _onTabStripDrop(winrt::Windows::Foundation::IInspectable sender, winrt::Windows::UI::Xaml::DragEventArgs e);
         void _onTabDroppedOutside(winrt::Windows::Foundation::IInspectable sender, winrt::Microsoft::UI::Xaml::Controls::TabViewTabDroppedOutsideEventArgs e);
+        void _OnTabStripDroppedOutside(const IInspectable& sender, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
 
         void _DetachPaneFromWindow(std::shared_ptr<Pane> pane);
         void _DetachTabFromWindow(const winrt::com_ptr<Tab>& tabImpl);

@@ -1694,16 +1694,32 @@ namespace winrt::TerminalApp::implementation
         WUX::Controls::ToolTipService::SetToolTip(_closeTabsAfterMenuItem, box_value(closeTooltip));
         Automation::AutomationProperties::SetHelpText(_closeTabsAfterMenuItem, closeTooltip);
         uint32_t previousIndex{};
-        const auto expected = vertical ? 1u : 2u;
-        if (_moveSubMenu.Items().IndexOf(_moveLeftMenuItem, previousIndex) && previousIndex != expected)
+        constexpr auto MoveUpMenuItemIndex = 1u;
+        constexpr auto MoveLeftMenuItemIndex = 2u;
+        const auto targetIndex = vertical ? MoveUpMenuItemIndex : MoveLeftMenuItemIndex;
+        if (_moveSubMenu.Items().IndexOf(_moveLeftMenuItem, previousIndex) && previousIndex != targetIndex)
         {
             _moveSubMenu.Items().RemoveAt(previousIndex);
-            _moveSubMenu.Items().InsertAt(expected, _moveLeftMenuItem);
+            _moveSubMenu.Items().InsertAt(targetIndex, _moveLeftMenuItem);
         }
         const auto switchLabel = vertical ? RS_(L"SwitchToHorizontalTabsText") : RS_(L"SwitchToVerticalTabsText");
         _switchTabLayoutMenuItem.Text(switchLabel);
         WUX::Controls::ToolTipService::SetToolTip(_switchTabLayoutMenuItem, box_value(switchLabel));
         Automation::AutomationProperties::SetHelpText(_switchTabLayoutMenuItem, switchLabel);
+    }
+
+    void Tab::_DispatchPendingTabLayoutChange()
+    {
+        if (const auto layout = std::exchange(_pendingTabLayoutRequest, std::nullopt))
+        {
+            // Finish dismissing the menu before detaching its tab's visual tree.
+            TabViewItem().Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis = get_weak(), layout = *layout]() {
+                if (const auto tab = weakThis.get())
+                {
+                    tab->TabLayoutChangeRequested.raise(*tab, layout);
+                }
+            });
+        }
     }
 
     // Method Description:
@@ -1889,21 +1905,11 @@ namespace winrt::TerminalApp::implementation
                 {
                     tab->RequestFocusActiveControl.raise();
                 }
-                if (const auto layout = std::exchange(tab->_pendingTabLayoutRequest, std::nullopt))
-                {
-                    // Finish dismissing the menu before detaching its tab's visual tree.
-                    tab->TabViewItem().Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis, layout = *layout]() {
-                        if (const auto currentTab = weakThis.get())
-                        {
-                            currentTab->TabLayoutChangeRequested.raise(*currentTab, layout);
-                        }
-                    });
-                }
+                tab->_DispatchPendingTabLayoutChange();
             }
         });
 
         TabViewItem().ContextFlyout(contextMenuFlyout);
-        SetVerticalTabLayout(false);
     }
 
     // Method Description:

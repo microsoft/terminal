@@ -264,5 +264,23 @@
                            Text="" />
             </mux:TeachingTip.Content>
         </mux:TeachingTip>
+
+        <Border x:Name="RailSplitter"
+                Grid.RowSpan="3"
+                Grid.Column="1"
+                Width="8"
+                Margin="-4,0,0,0"
+                HorizontalAlignment="Left"
+                Background="Transparent"
+                IsHitTestVisible="False"
+                PointerCanceled="_OnRailPointerCanceled"
+                PointerCaptureLost="_OnRailPointerCanceled"
+                PointerEntered="_OnRailPointerEntered"
+                PointerExited="_OnRailPointerExited"
+                PointerMoved="_OnRailPointerMoved"
+                PointerPressed="_OnRailPointerPressed"
+                PointerReleased="_OnRailPointerReleased"
+                Unloaded="_OnRailUnloaded"
+                Visibility="Collapsed" />
     </Grid>
 </Page>

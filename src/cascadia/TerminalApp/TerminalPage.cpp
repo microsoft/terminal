@@ -291,10 +291,6 @@ namespace winrt::TerminalApp::implementation
         {
             _RefreshUIForSettingsReload();
         }
-        if (_tabRow)
-        {
-            _ApplyTabLayout(_currentWindowSettings().TabLayout());
-        }
 
         // Upon settings update we reload the system settings for scrolling as well.
         // TODO: consider reloading this value periodically.
@@ -350,30 +346,6 @@ namespace winrt::TerminalApp::implementation
         Grid::SetColumn(InfoBarsPanel(), 1);
         Grid::SetColumnSpan(InfoBarsPanel(), 1);
 
-        if (!_railSplitter)
-        {
-            _railSplitter = Border{};
-            _railSplitter.Width(8);
-            _railSplitter.HorizontalAlignment(HorizontalAlignment::Left);
-            _railSplitter.Margin(Thickness{ -4, 0, 0, 0 });
-            _railSplitter.Background(Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
-            Grid::SetColumn(_railSplitter, 1);
-            Grid::SetRowSpan(_railSplitter, 3);
-            _railSplitter.PointerEntered({ get_weak(), &TerminalPage::_OnRailPointerEntered });
-            _railSplitter.PointerExited({ get_weak(), &TerminalPage::_OnRailPointerExited });
-            _railSplitter.PointerPressed({ get_weak(), &TerminalPage::_OnRailPointerPressed });
-            _railSplitter.PointerMoved({ get_weak(), &TerminalPage::_OnRailPointerMoved });
-            _railSplitter.PointerReleased({ get_weak(), &TerminalPage::_OnRailPointerReleased });
-            _railSplitter.PointerCaptureLost({ get_weak(), &TerminalPage::_OnRailPointerCanceled });
-            _railSplitter.PointerCanceled({ get_weak(), &TerminalPage::_OnRailPointerCanceled });
-            Root().Children().Append(_railSplitter);
-            Unloaded([weakThis = get_weak()](auto&&, auto&&) {
-                if (const auto page = weakThis.get())
-                {
-                    page->_CancelRailResize();
-                }
-            });
-        }
         _UpdateVerticalRail();
     }
 
@@ -387,11 +359,8 @@ namespace winrt::TerminalApp::implementation
         Grid::SetColumn(InfoBarsPanel(), 0);
         Grid::SetColumnSpan(InfoBarsPanel(), 2);
         _tabStrip.Visibility(Visibility::Collapsed);
-        if (_railSplitter)
-        {
-            _railSplitter.Visibility(Visibility::Collapsed);
-            _railSplitter.IsHitTestVisible(false);
-        }
+        RailSplitter().Visibility(Visibility::Collapsed);
+        RailSplitter().IsHitTestVisible(false);
     }
 
     void TerminalPage::_UpdateTabLayoutHost()
@@ -718,11 +687,8 @@ namespace winrt::TerminalApp::implementation
         _tabStrip.IsRailCollapsed(_isVerticalRailCollapsed);
         _UpdateTabDragDrop();
         get_self<implementation::TabRowControl>(_tabRow)->SetVerticalRailState(_isVerticalRailVisible, _isVerticalRailCollapsed, width);
-        if (_railSplitter)
-        {
-            _railSplitter.Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
-            _railSplitter.IsHitTestVisible(expanded);
-        }
+        RailSplitter().Visibility(expanded ? Visibility::Visible : Visibility::Collapsed);
+        RailSplitter().IsHitTestVisible(expanded);
     }
 
     void TerminalPage::_OnRailCollapseRequested(const IInspectable&, const IInspectable&)
@@ -784,8 +750,8 @@ namespace winrt::TerminalApp::implementation
 
     void TerminalPage::_OnRailPointerPressed(const IInspectable&, const WUX::Input::PointerRoutedEventArgs& args)
     {
-        if (_railPointer || !args.GetCurrentPoint(_railSplitter).Properties().IsLeftButtonPressed() ||
-            !_railSplitter.CapturePointer(args.Pointer()))
+        if (_railPointer || !args.GetCurrentPoint(RailSplitter()).Properties().IsLeftButtonPressed() ||
+            !RailSplitter().CapturePointer(args.Pointer()))
         {
             return;
         }
@@ -805,7 +771,7 @@ namespace winrt::TerminalApp::implementation
         const auto width = _railStartWidth + position.X - _railStartPoint.X;
         if (std::isfinite(width))
         {
-            _verticalRailWidth = std::clamp(width, 180.0, 480.0);
+            _verticalRailWidth = implementation::TabStrip::ClampRailWidth(width);
             _UpdateVerticalRail();
         }
         args.Handled(true);
@@ -816,7 +782,7 @@ namespace winrt::TerminalApp::implementation
         if (const auto pointer = std::exchange(_railPointer, nullptr))
         {
             _verticalRailWidth = _railStartWidth;
-            _railSplitter.ReleasePointerCapture(pointer);
+            RailSplitter().ReleasePointerCapture(pointer);
         }
         _RestoreRailCursor();
     }
@@ -830,6 +796,11 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalPage::_OnRailUnloaded(const IInspectable&, const RoutedEventArgs&)
+    {
+        _CancelRailResize();
+    }
+
     void TerminalPage::_OnRailPointerReleased(const IInspectable&, const WUX::Input::PointerRoutedEventArgs& args)
     {
         if (!_railPointer || _railPointer.PointerId() != args.Pointer().PointerId())
@@ -837,7 +808,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
         const auto pointer = std::exchange(_railPointer, nullptr);
-        _railSplitter.ReleasePointerCapture(pointer);
+        RailSplitter().ReleasePointerCapture(pointer);
         _RestoreRailCursor();
         const auto settings = _currentWindowSettings();
         const auto width = gsl::narrow_cast<int32_t>(std::lround(_verticalRailWidth));
@@ -1001,66 +972,16 @@ namespace winrt::TerminalApp::implementation
         _tabStrip.TabDragCompleted({ get_weak(), &TerminalPage::_TabDragCompleted });
         _tabStrip.TabStripDragOver({ get_weak(), &TerminalPage::_onTabStripDragOver });
         _tabStrip.TabStripDrop({ get_weak(), &TerminalPage::_onTabStripDrop });
-        _tabStrip.TabDroppedOutside([weakThis = get_weak()](const IInspectable& sender, const MUX::Controls::TabViewItem& item) {
-            if (const auto page = weakThis.get(); page && page->_IsActiveTabControl(sender) &&
-                                                  page->_stashed.draggedTab && page->_stashed.draggedTab->TabViewItem() == item)
-            {
-                page->_OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
-            }
-        });
+        _tabStrip.TabDroppedOutside({ get_weak(), &TerminalPage::_OnTabStripDroppedOutside });
 
-        _tabStrip.SelectionChanged([weakThis = get_weak()](auto&&, auto&&) {
-            if (const auto page = weakThis.get(); page && page->_isVerticalLayout)
-            {
-                page->_OnSelectionChangedCore();
-            }
-        });
+        _tabStrip.SelectionChanged({ get_weak(), &TerminalPage::_OnTabStripSelectionChanged });
         _tabStrip.TabItemsChanged({ get_weak(), &TerminalPage::_OnTabItemsChanged });
-        _tabStrip.TabCloseRequested([weakThis = get_weak()](auto&&, const MUX::Controls::TabViewItem& item) {
-            if (const auto page = weakThis.get())
-            {
-                if (const auto tab = page->_GetTabByTabViewItem(item))
-                {
-                    page->_HandleCloseTabRequested(tab);
-                }
-            }
-        });
-        _tabStrip.TabRenameRequested([weakThis = get_weak()](auto&&, const MUX::Controls::TabViewItem& item) {
-            if (const auto page = weakThis.get())
-            {
-                if (const auto tab = page->_GetTabByTabViewItem(item))
-                {
-                    page->_GetTabImpl(tab)->ActivateTabRenamer();
-                }
-            }
-        });
-        _tabStrip.TabFocusRequested([weakThis = get_weak()](auto&&, auto&&) {
-            if (const auto page = weakThis.get())
-            {
-                page->_FocusCurrentTab(true);
-            }
-        });
-        _tabStrip.HeaderTitleChangeRequested([weakThis = get_weak()](const MUX::Controls::TabViewItem& item, const hstring& title) {
-            if (const auto page = weakThis.get())
-            {
-                if (const auto tab = page->_GetTabByTabViewItem(item))
-                {
-                    page->_GetTabImpl(tab)->SetTabText(title);
-                }
-            }
-        });
-        _tabStrip.CompactNewTabRequested([weakThis = get_weak()](auto&&, auto&&) {
-            if (const auto page = weakThis.get())
-            {
-                page->_OpenNewTerminalViaDropdown(NewTerminalArgs{});
-            }
-        });
-        _tabStrip.CompactMenuRequested([weakThis = get_weak()](auto&&, auto&&) {
-            if (const auto page = weakThis.get())
-            {
-                page->_OpenNewTabDropdown();
-            }
-        });
+        _tabStrip.TabCloseRequested({ get_weak(), &TerminalPage::_OnTabStripCloseRequested });
+        _tabStrip.TabRenameRequested({ get_weak(), &TerminalPage::_OnTabStripRenameRequested });
+        _tabStrip.TabFocusRequested({ get_weak(), &TerminalPage::_OnTabStripFocusRequested });
+        _tabStrip.HeaderTitleChangeRequested({ get_weak(), &TerminalPage::_OnTabStripHeaderTitleChangeRequested });
+        _tabStrip.CompactNewTabRequested({ get_weak(), &TerminalPage::_OnTabStripCompactNewTabRequested });
+        _tabStrip.CompactMenuRequested({ get_weak(), &TerminalPage::_OnTabStripCompactMenuRequested });
         _tabStrip.KeyDown({ get_weak(), &TerminalPage::_KeyDownHandler });
         tabRowImpl->RailCollapseRequested({ get_weak(), &TerminalPage::_OnRailCollapseRequested });
 
@@ -4376,6 +4297,45 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
+    void TerminalPage::_OnTabStripCloseRequested(const IInspectable&, const MUX::Controls::TabViewItem& item)
+    {
+        if (const auto tab = _GetTabByTabViewItem(item))
+        {
+            _HandleCloseTabRequested(tab);
+        }
+    }
+
+    void TerminalPage::_OnTabStripRenameRequested(const IInspectable&, const MUX::Controls::TabViewItem& item)
+    {
+        if (const auto tab = _GetTabByTabViewItem(item))
+        {
+            _GetTabImpl(tab)->ActivateTabRenamer();
+        }
+    }
+
+    void TerminalPage::_OnTabStripFocusRequested(const IInspectable&, const MUX::Controls::TabViewItem&)
+    {
+        _FocusCurrentTab(true);
+    }
+
+    void TerminalPage::_OnTabStripHeaderTitleChangeRequested(const MUX::Controls::TabViewItem& item, const hstring& title)
+    {
+        if (const auto tab = _GetTabByTabViewItem(item))
+        {
+            _GetTabImpl(tab)->SetTabText(title);
+        }
+    }
+
+    void TerminalPage::_OnTabStripCompactNewTabRequested(const IInspectable&, const IInspectable&)
+    {
+        _OpenNewTerminalViaDropdown(NewTerminalArgs{});
+    }
+
+    void TerminalPage::_OnTabStripCompactMenuRequested(const IInspectable&, const IInspectable&)
+    {
+        _OpenNewTabDropdown();
+    }
+
     TermControl TerminalPage::_CreateNewControlAndContent(const Settings::TerminalSettingsCreateResult& settings, const ITerminalConnection& connection)
     {
         // Do any initialization that needs to apply to _every_ TermControl we
@@ -4816,6 +4776,7 @@ namespace winrt::TerminalApp::implementation
 
         // The user may have changed the "show title in titlebar" setting.
         TitleChanged.raise(*this, nullptr);
+        _ApplyTabLayout(_currentWindowSettings().TabLayout());
     }
 
     void TerminalPage::_updateAllTabCloseButtons()
@@ -6781,6 +6742,14 @@ namespace winrt::TerminalApp::implementation
             return;
         }
         _OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
+    }
+
+    void TerminalPage::_OnTabStripDroppedOutside(const IInspectable& sender, const MUX::Controls::TabViewItem& item)
+    {
+        if (_IsActiveTabControl(sender) && _stashed.draggedTab && _stashed.draggedTab->TabViewItem() == item)
+        {
+            _OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
+        }
     }
 
     void TerminalPage::_OnTabDroppedOutsideCore(const Windows::Foundation::Point& pointerPoint)

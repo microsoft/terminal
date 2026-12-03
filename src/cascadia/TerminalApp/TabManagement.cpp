@@ -723,7 +723,17 @@ namespace winrt::TerminalApp::implementation
 
     bool TerminalPage::_IsActiveTabControl(const IInspectable& sender) const noexcept
     {
-        return !_changingTabLayout && sender && get_abi(sender) == (_isVerticalLayout ? get_abi(_tabStrip) : get_abi(_tabView));
+        if (_changingTabLayout || !sender)
+        {
+            return false;
+        }
+        if (_isVerticalLayout)
+        {
+            const auto strip = sender.try_as<TerminalApp::TabStrip>();
+            return strip && strip == _tabStrip;
+        }
+        const auto view = sender.try_as<MUX::Controls::TabView>();
+        return view && view == _tabView;
     }
 
     // Method Description:
@@ -1273,6 +1283,14 @@ namespace winrt::TerminalApp::implementation
     void TerminalPage::_OnTabSelectionChanged(const IInspectable& sender, const WUX::Controls::SelectionChangedEventArgs& /*eventArgs*/)
     {
         if (_IsActiveTabControl(sender))
+        {
+            _OnSelectionChangedCore();
+        }
+    }
+
+    void TerminalPage::_OnTabStripSelectionChanged(const IInspectable&, const IInspectable&)
+    {
+        if (_isVerticalLayout)
         {
             _OnSelectionChangedCore();
         }

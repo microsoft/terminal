@@ -321,7 +321,7 @@ namespace winrt::TerminalApp::implementation
         }
         _isRailCollapsed = value;
         _UpdateDragState();
-        MinWidth(value ? CollapsedRailWidth : 180);
+        MinWidth(value ? CollapsedRailWidth : MinimumRailWidth);
         CompactToolbar().Visibility(value ? Visibility::Visible : Visibility::Collapsed);
         for (const auto& display : _displayItems)
         {
