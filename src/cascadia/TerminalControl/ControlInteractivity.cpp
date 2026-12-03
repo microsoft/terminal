@@ -276,6 +276,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                               const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                               const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
+
         // Un-rounded coordinates; we only round when selecting text
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
 
@@ -381,6 +383,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlInteractivity::TouchPressed(const Core::Point contactPoint)
     {
+        _core->ResetCursorBlinkTimeout();
         _touchAnchor = contactPoint;
     }
 
@@ -390,6 +393,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                             const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
+
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
         // Returning true from this function indicates that the caller should do no further processing of this movement.
         bool handledCompletely = false;
@@ -483,6 +488,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlInteractivity::TouchMoved(const Core::Point newTouchPoint)
     {
+        _core->ResetCursorBlinkTimeout();
+
         if (_focused &&
             _touchAnchor)
         {
@@ -523,6 +530,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                                const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
         _pointerPressedInBounds = false;
 
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
@@ -581,6 +589,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                           const Core::Point pixelPosition,
                                           const Control::MouseButtonState buttonState)
     {
+        _core->ResetCursorBlinkTimeout();
+
         // Short-circuit isReadOnly check to avoid warning dialog.
         //
         // GH#3321: Alternate scroll mode is a special type of mouse input mode
