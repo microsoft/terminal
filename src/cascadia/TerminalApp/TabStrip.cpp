@@ -80,10 +80,18 @@ namespace winrt::TerminalApp::implementation
 
     void TabStripDisplayItem::_UpdatePresentation()
     {
+        _headerChanged.revoke();
+        _presentationChanged.revoke();
         const auto header = _tab.Header();
         if (const auto control = header.try_as<TerminalApp::TabHeaderControl>())
         {
             Presentation(control.Presentation());
+            _headerChanged = control.PropertyChanged(auto_revoke, [weakThis = get_weak()](auto&&, const Data::PropertyChangedEventArgs& args) {
+                if (const auto self = weakThis.get(); self && args.PropertyName() == L"Presentation")
+                {
+                    self->_UpdatePresentation();
+                }
+            });
         }
         else
         {
@@ -93,12 +101,20 @@ namespace winrt::TerminalApp::implementation
             Presentation(presentation);
         }
         _presentationChanged = Presentation().PropertyChanged(auto_revoke, [weakThis = get_weak()](auto&&, const Data::PropertyChangedEventArgs& args) {
-            if (const auto self = weakThis.get(); self && args.PropertyName() == L"TabStatus")
+            if (const auto self = weakThis.get())
             {
-                self->_ObserveStatus();
+                if (args.PropertyName() == L"TabStatus")
+                {
+                    self->_ObserveStatus();
+                }
+                else if (args.PropertyName() == L"Title")
+                {
+                    self->TitleChanged.raise(*self, nullptr);
+                }
             }
         });
         _ObserveStatus();
+        TitleChanged.raise(*this, nullptr);
     }
 
     void TabStripDisplayItem::_ObserveStatus()
@@ -440,7 +456,17 @@ namespace winrt::TerminalApp::implementation
         get_self<TabStripDisplayItem>(display)->SetCloseButtonOverlayMode(_closeButtonOverlayMode);
         get_self<TabStripDisplayItem>(display)->SetRailCollapsed(_isRailCollapsed);
         get_self<TabStripDisplayItem>(display)->SetTheme(ActualTheme(), _accessibilitySettings.HighContrast());
+        get_self<TabStripDisplayItem>(display)->TitleChanged({ get_weak(), &TabStrip::_OnDisplayItemTitleChanged });
         return display;
+    }
+
+    void TabStrip::_OnDisplayItemTitleChanged(const TerminalApp::TabStripDisplayItem& display, const IInspectable&)
+    {
+        if (const auto container = ItemsList().ContainerFromItem(display).try_as<ListViewItem>();
+            container && ItemsList().ItemFromContainer(container) == display)
+        {
+            Automation::AutomationProperties::SetName(container, display.Presentation().Title());
+        }
     }
 
     void TabStrip::_OnItemsChanged(const IObservableVector<IInspectable>& sender, const IVectorChangedEventArgs& args)
@@ -514,11 +540,8 @@ namespace winrt::TerminalApp::implementation
             }
             return;
         }
-        Data::Binding name;
-        name.Source(args.Item());
-        name.Path(PropertyPath{ L"Presentation.Title" });
-        name.Mode(Data::BindingMode::OneWay);
-        Data::BindingOperations::SetBinding(container, Automation::AutomationProperties::NameProperty(), name);
+        const auto display = args.Item().as<TerminalApp::TabStripDisplayItem>();
+        Automation::AutomationProperties::SetName(container, display.Presentation().Title());
     }
 
     TerminalApp::TabStripDisplayItem TabStrip::_DisplayItemFromElement(const IInspectable& sender)

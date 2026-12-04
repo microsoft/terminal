@@ -58,6 +58,7 @@ namespace winrt::TerminalApp::implementation
         void SetRailCollapsed(bool value);
         void SetTheme(winrt::Windows::UI::Xaml::ElementTheme theme, bool highContrast);
         til::property_changed_event PropertyChanged;
+        til::typed_event<TerminalApp::TabStripDisplayItem> TitleChanged;
 
     private:
         winrt::Microsoft::UI::Xaml::Controls::TabViewItem _tab{ nullptr };
@@ -70,6 +71,7 @@ namespace winrt::TerminalApp::implementation
         bool _railCollapsed{ false };
         winrt::Windows::UI::Xaml::ElementTheme _theme{ winrt::Windows::UI::Xaml::ElementTheme::Default };
         bool _highContrast{ false };
+        winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _headerChanged;
         winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _presentationChanged;
         winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _statusChanged;
 
@@ -172,6 +174,7 @@ namespace winrt::TerminalApp::implementation
                              const winrt::Windows::Foundation::Collections::IVectorChangedEventArgs& args);
         void _OnListKeyDown(const winrt::Windows::Foundation::IInspectable&, const winrt::Windows::UI::Xaml::Input::KeyRoutedEventArgs& args);
         TerminalApp::TabStripDisplayItem _CreateDisplayItem(const winrt::Windows::Foundation::IInspectable& item);
+        void _OnDisplayItemTitleChanged(const TerminalApp::TabStripDisplayItem& display, const winrt::Windows::Foundation::IInspectable&);
         void _UnhookHeader(const TerminalApp::TabHeaderControl& header);
         void _RefreshColors();
         void _UpdateDragState();

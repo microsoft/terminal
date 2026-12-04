@@ -5,7 +5,6 @@ import "TabHeaderControl.idl";
 
 namespace TerminalApp
 {
-    [bindable]
     [default_interface] runtimeclass TabStripDisplayItem : Windows.UI.Xaml.Data.INotifyPropertyChanged
     {
         Microsoft.UI.Xaml.Controls.TabViewItem Tab { get; };

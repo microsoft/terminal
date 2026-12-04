@@ -13,6 +13,71 @@
                   Background="{ThemeResource TabViewBackground}"
                   mc:Ignorable="d">
 
+    <ContentPresenter.Resources>
+        <DataTemplate x:Key="VerticalChromeTemplate">
+            <Grid Height="40"
+                  HorizontalAlignment="Left">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="40" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Button x:Name="VerticalToggleButton"
+                        Width="40"
+                        Height="40"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Click="OnRailCollapseClick">
+                    <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                              FontSize="16"
+                              Glyph="&#xE8A5;" />
+                </Button>
+
+                <Grid x:Name="VerticalExpandedChrome"
+                      Grid.Column="1">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel x:Name="VerticalLeadingChrome"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal" />
+
+                    <Border x:Name="VerticalDragArea"
+                            Grid.Column="1" />
+
+                    <mux:SplitButton x:Name="VerticalNewTabButton"
+                                     x:Uid="NewTabSplitButton"
+                                     Grid.Column="2"
+                                     Height="24"
+                                     Margin="0,4,4,4"
+                                     Padding="0"
+                                     VerticalAlignment="Center"
+                                     AllowDrop="True"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     Content="&#xE710;"
+                                     DragOver="OnNewTabButtonDragOver"
+                                     FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                     FontSize="12">
+                        <ToolTipService.ToolTip>
+                            <ToolTip>
+                                <TextBlock TextWrapping="Wrap">
+                                    <Run x:Uid="NewTabRun" /> <LineBreak />
+                                    <Run x:Uid="NewPaneRun" /> <LineBreak />
+                                    <Run x:Uid="NewWindowRun" />
+                                </TextBlock>
+                            </ToolTip>
+                        </ToolTipService.ToolTip>
+                    </mux:SplitButton>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </ContentPresenter.Resources>
+
     <!--
         GH#13143: Make sure that the Background is actually TabViewBackground
         here, not Transparent. This is load bearing, for showTabsInTitlebar=false.
