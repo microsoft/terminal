@@ -2336,7 +2336,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::DetachUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine)
     {
         const auto lock = _terminal->LockForWriting();
+        LOG_IF_FAILED(pEngine->Disable());
         _renderer->RemoveRenderEngine(pEngine);
+    }
+
+    HRESULT ControlCore::DisableUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine)
+    {
+        const auto lock = _terminal->LockForWriting();
+        return pEngine->Disable();
     }
 
     bool ControlCore::IsInReadOnlyMode() const
