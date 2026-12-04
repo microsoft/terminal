@@ -5021,6 +5021,7 @@ namespace winrt::TerminalApp::implementation
         if (const auto coreState{ sender.try_as<winrt::Microsoft::Terminal::Control::ICoreState>() })
         {
             const auto newConnectionState = coreState.ConnectionState();
+            const auto control = sender.try_as<TermControl>();
             const auto weak = get_weak();
             co_await wil::resume_foreground(Dispatcher());
             const auto strong = weak.get();
@@ -5033,6 +5034,38 @@ namespace winrt::TerminalApp::implementation
 
             if (newConnectionState == ConnectionState::Failed && !_IsMessageDismissed(InfoBarMessage::CloseOnExitInfo))
             {
+                // GH#11608: Don't suggest configuring the termination behavior
+                // if the profile already closes the pane no matter how it exited.
+                if (control)
+                {
+                    for (const auto& tab : _tabs)
+                    {
+                        const auto tabImpl{ _GetTabImpl(tab) };
+                        const auto rootPane{ tabImpl ? tabImpl->GetRootPane() : nullptr };
+                        if (!rootPane)
+                        {
+                            continue;
+                        }
+
+                        const auto pane = rootPane->WalkTree([&](const auto& p) -> std::shared_ptr<Pane> {
+                            if (p->GetTerminalControl() == control)
+                            {
+                                return p;
+                            }
+                            return nullptr;
+                        });
+                        if (pane)
+                        {
+                            const auto profile = pane->GetProfile();
+                            if (profile && profile.CloseOnExit() == CloseOnExitMode::Always)
+                            {
+                                co_return;
+                            }
+                            break;
+                        }
+                    }
+                }
+
                 if (const auto infoBar = FindName(L"CloseOnExitInfoBar").try_as<MUX::Controls::InfoBar>())
                 {
                     infoBar.IsOpen(true);
