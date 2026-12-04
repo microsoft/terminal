@@ -196,8 +196,8 @@ bool VtIo::IsUsingVt() const
             {
                 // For compatibility with earlier versions of ConPTY, which homed the
                 // cursor and cleared the screen, we pretty much have to do that here.
-                writer.WriteED(DispatchTypes::EraseType::All);
-                writer.WriteCUP(til::point{});
+                // ED 2 (Erase in Display, All), CUP to 1;1
+                writer.WriteUTF8("\x1b[2J\x1b[H");
             }
 
             // GH#4999 - Send a sequence to the connected terminal to request
@@ -754,14 +754,6 @@ bool VtIo::Writer::WriteDSRCPR() const
     _io->_back.append("\x1b[6n");
     _io->_pVtInputThread->CaptureNextCursorPositionReport();
     return true;
-}
-
-// ED: Erase in Display
-void VtIo::Writer::WriteED(DispatchTypes::EraseType type) const
-{
-    char buf[] = "\x1b[0J";
-    buf[2] = '0' + static_cast<char>(type);
-    _io->_back.append(&buf[0], std::size(buf) - 1);
 }
 
 void VtIo::Writer::WriteWindowVisibility(bool visible) const

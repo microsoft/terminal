@@ -43,7 +43,6 @@ namespace Microsoft::Console::VirtualTerminal
             void WriteDECAWM(bool enabled) const;
             void WriteASB(bool enabled) const;
             bool WriteDSRCPR() const;
-            void WriteED(DispatchTypes::EraseType type) const;
             void WriteWindowVisibility(bool visible) const;
             void WriteWindowTitle(std::wstring_view title) const;
             void WriteAttributes(const TextAttribute& attributes) const;
