@@ -2306,7 +2306,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void ControlCore::DetachUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine)
     {
         const auto lock = _terminal->LockForWriting();
-        // NotifyNewText appends on the output thread, which already holds this lock.
         LOG_IF_FAILED(pEngine->Disable());
         _renderer->RemoveRenderEngine(pEngine);
     }
@@ -2314,7 +2313,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     HRESULT ControlCore::DisableUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine)
     {
         const auto lock = _terminal->LockForWriting();
-        // NotifyNewText appends on the output thread, which already holds this lock.
         return pEngine->Disable();
     }
 
