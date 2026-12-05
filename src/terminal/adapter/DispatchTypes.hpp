@@ -590,7 +590,9 @@ namespace Microsoft::Console::VirtualTerminal::DispatchTypes
         ResizeWindowInCharacters = 8,
         ReportTextSizeInPixels = 14,
         ReportCharacterCellSize = 16,
-        ReportTextSizeInCharacters = 18
+        ReportTextSizeInCharacters = 18,
+        PushWindowTitle = 22,
+        PopWindowTitle = 23
     };
 
     enum class CursorStyle : VTInt

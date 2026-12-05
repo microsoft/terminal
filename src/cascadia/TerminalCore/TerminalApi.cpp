@@ -100,6 +100,19 @@ void Terminal::SetWindowTitle(const std::wstring_view title)
     }
 }
 
+// Returns the title set by the application, or an empty string if there is
+// none. Setting an empty title restores the starting title, so a title that
+// is saved and later restored round-trips correctly.
+std::wstring_view Terminal::GetWindowTitle() const noexcept
+{
+    _assertLocked();
+    if (_title)
+    {
+        return *_title;
+    }
+    return {};
+}
+
 std::pair<CursorType, bool> Terminal::GetUserDefaultCursorStyle() const noexcept
 {
     _assertLocked();

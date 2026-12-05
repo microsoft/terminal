@@ -336,6 +336,10 @@ namespace Microsoft::Console::VirtualTerminal
 
         SgrStack _sgrStack;
 
+        // XTWINOPS 22/23 title stack. Like the XTPUSHSGR stack, it keeps at most 10 entries.
+        static constexpr size_t _maxTitleStackSize = 10;
+        std::vector<std::wstring> _titleStack;
+
         void _SetUnderlineStyleHelper(const VTParameter option, TextAttribute& attr) noexcept;
         size_t _SetRgbColorsHelper(const VTParameters options,
                                    TextAttribute& attr,
