@@ -5034,8 +5034,9 @@ namespace winrt::TerminalApp::implementation
 
             if (newConnectionState == ConnectionState::Failed && !_IsMessageDismissed(InfoBarMessage::CloseOnExitInfo))
             {
-                // GH#11608: Don't suggest configuring the termination behavior
-                // if the profile already closes the pane no matter how it exited.
+                // GH#11608: Don't suggest configuring the termination behavior if
+                // the user already configured it, either on this profile or in
+                // profiles.defaults.
                 if (control)
                 {
                     for (const auto& tab : _tabs)
@@ -5057,7 +5058,8 @@ namespace winrt::TerminalApp::implementation
                         if (pane)
                         {
                             const auto profile = pane->GetProfile();
-                            if (profile && profile.CloseOnExit() == CloseOnExitMode::Always)
+                            const auto source = profile ? profile.CloseOnExitOverrideSource() : nullptr;
+                            if (profile && (profile.HasCloseOnExit() || (source && source.Origin() == OriginTag::ProfilesDefaults)))
                             {
                                 co_return;
                             }
