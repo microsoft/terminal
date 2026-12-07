@@ -1372,8 +1372,8 @@ namespace winrt::TerminalApp::implementation
 
         // Since we are not setting the ContextFlyout property of the item we have to handle the ContextRequested event
         // and rely on the base class to show our menu.
-        profileMenuItem.ContextRequested([profileMenuItem](auto&&, auto&&) {
-            WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(profileMenuItem);
+        profileMenuItem.ContextRequested([](auto&& sender, auto&&) {
+            Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
         });
 
         return profileMenuItem;
@@ -5888,8 +5888,8 @@ namespace winrt::TerminalApp::implementation
 
                     deleteFlyout.Items().Append(deleteItem);
                     WUX::Controls::Primitives::FlyoutBase::SetAttachedFlyout(item, deleteFlyout);
-                    item.ContextRequested([item](auto&&, auto&&) {
-                        WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(item);
+                    item.ContextRequested([](auto&& sender, auto&&) {
+                        Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
                     });
                 }
 
