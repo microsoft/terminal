@@ -674,7 +674,7 @@ void SixelParser::_initImageBuffer()
 
 void SixelParser::_resizeImageBuffer(const til::CoordType requiredHeight)
 {
-    const auto requiredSize = gsl::narrow<size_t>((til::HugeCoordType{ _imageCursor.y } + requiredHeight) * _imageMaxWidth);
+    const auto requiredSize = gsl::narrow<size_t>((static_cast<til::HugeCoordType>(_imageCursor.y) + requiredHeight) * _imageMaxWidth);
     if (requiredSize > _imageBuffer.size())
     {
         // Limiting the buffer size does not just defend against OOM,
@@ -844,9 +844,9 @@ void SixelParser::_writeToImageBuffer(int sixelValue, int repeatCount)
 
 void SixelParser::_eraseImageBufferRows(const int rowCount, const til::CoordType rowOffset)
 {
-    const auto pixelCount = gsl::narrow<til::CoordType>(til::HugeCoordType{ rowCount } * _cellSize.height);
-    const auto bufferOffset = til::HugeCoordType{ rowOffset } * _cellSize.height * _imageMaxWidth;
-    const auto bufferOffsetEnd = bufferOffset + til::HugeCoordType{ pixelCount } * _imageMaxWidth;
+    const auto pixelCount = gsl::narrow<til::CoordType>(static_cast<til::HugeCoordType>(rowCount) * _cellSize.height);
+    const auto bufferOffset = static_cast<til::HugeCoordType>(rowOffset) * _cellSize.height * _imageMaxWidth;
+    const auto bufferOffsetEnd = bufferOffset + static_cast<til::HugeCoordType>(pixelCount) * _imageMaxWidth;
     if (bufferOffsetEnd >= gsl::narrow_cast<til::HugeCoordType>(_imageBuffer.size())) [[unlikely]]
     {
         _decreaseFilledBackgroundHeight(_imageCursor.y);
