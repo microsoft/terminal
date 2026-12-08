@@ -107,6 +107,9 @@ FontResource::operator HFONT()
 
 void FontResource::_regenerateFont()
 {
+    static constexpr auto checkDim = [](auto v) { return v > 0 && v <= 8192; };
+    THROW_HR_IF(E_INVALIDARG, !checkDim(_targetSize.width) || !checkDim(_targetSize.height));
+
     const auto targetWidth = _targetSize.narrow_width<WORD>();
     const auto targetHeight = _targetSize.narrow_height<WORD>();
     const auto charSizeInBytes = (targetWidth + 7) / 8 * targetHeight;
