@@ -164,6 +164,10 @@
   <data name="SettingsMenuItem" xml:space="preserve">
     <value>Einstellungen</value>
   </data>
+  <data name="SystemMenuSettingsItem" xml:space="preserve">
+    <value>E&amp;instellungen</value>
+    <comment>The "Settings" entry in the window's system menu (Alt+Space). The character after the &amp; is the access key, so it must not clash with the other system menu entries (Restore, Move, Size, Minimize, Maximize, Close).</comment>
+  </data>
   <data name="MultiplePanes" xml:space="preserve">
     <value>Mehrere Bereiche</value>
   </data>
