@@ -358,6 +358,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         });
 
         // Stop rendering while we're not in the UI, e.g. because we're in an inactive tab.
+        // NOTE: This has a limitation/flaw however that may be relatively annoying to users (time will tell):
+        // The Loaded event is only fired on the next tick, so for a split-second you may see stale terminal contents.
         _revokers.Loaded = Loaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
         _revokers.Unloaded = Unloaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
         _updateMounted();
