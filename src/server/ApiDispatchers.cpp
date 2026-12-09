@@ -1322,6 +1322,8 @@ constexpr T saturate(auto val)
 [[nodiscard]] HRESULT ApiDispatchers::ServerAddConsoleAlias(_Inout_ CONSOLE_API_MSG* const m,
                                                             _Inout_ BOOL* const /*pbReplyPending*/)
 {
+    RETURN_HR_IF(E_ACCESSDENIED, !m->GetProcessHandle()->GetPolicy().CanWriteInputBuffer());
+
     const auto a = &m->u.consoleMsgL3.AddConsoleAliasW;
 
     // Read the input buffer and validate the strings.
@@ -1749,6 +1751,8 @@ constexpr T saturate(auto val)
 [[nodiscard]] HRESULT ApiDispatchers::ServerGetConsoleCommandHistory(_Inout_ CONSOLE_API_MSG* const m,
                                                                      _Inout_ BOOL* const /*pbReplyPending*/)
 {
+    RETURN_HR_IF(E_ACCESSDENIED, !m->GetProcessHandle()->GetPolicy().CanReadOutputBuffer());
+
     const auto a = &m->u.consoleMsgL3.GetConsoleCommandHistoryW;
 
     PVOID pvExeName;

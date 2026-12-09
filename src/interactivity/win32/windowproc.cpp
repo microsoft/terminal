@@ -163,6 +163,14 @@ static constexpr TsfDataProvider s_tsfDataProvider;
         return Status;
     }
 
+    if ((Message >= WM_KEYFIRST && Message <= WM_KEYLAST) || (Message >= WM_MOUSEFIRST && Message <= WM_MOUSELAST))
+    {
+        if (const auto renderer = g.pRender)
+        {
+            renderer->ResetCursorBlinkTimeout();
+        }
+    }
+
     switch (Message)
     {
     case WM_CREATE:
