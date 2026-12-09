@@ -386,7 +386,6 @@ namespace TerminalAppLocalTests
             VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
             VERIFY_ARE_EQUAL(2u, countTabsWithProfile(sourceProfile));
 
-            // Keyboard and command-palette dispatch supply no tab sender.
             uint32_t focusedTabIndex{};
             VERIFY_IS_TRUE(page->_tabs.IndexOf(focusedTab, focusedTabIndex));
             VERIFY_IS_TRUE(page->_SelectTab(focusedTabIndex));
