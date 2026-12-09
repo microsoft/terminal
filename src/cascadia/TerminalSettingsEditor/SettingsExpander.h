@@ -18,6 +18,7 @@ Author(s):
 
 #include "SettingsExpander.g.h"
 #include "SettingsExpanderItemStyleSelector.g.h"
+#include "SettingsExpanderHeaderButton.g.h"
 #include "Utils.h"
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
@@ -87,10 +88,22 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         WINRT_PROPERTY(Windows::UI::Xaml::Style, DefaultStyle, nullptr);
         WINRT_PROPERTY(Windows::UI::Xaml::Style, ClickableStyle, nullptr);
     };
+
+    struct SettingsExpanderHeaderButton : SettingsExpanderHeaderButtonT<SettingsExpanderHeaderButton>
+    {
+        SettingsExpanderHeaderButton() = default;
+
+        void OnKeyDown(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
+        void OnKeyUp(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
+
+    private:
+        bool _IsOwnKeyEvent(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e);
+    };
 }
 
 namespace winrt::Microsoft::Terminal::Settings::Editor::factory_implementation
 {
     BASIC_FACTORY(SettingsExpander);
     BASIC_FACTORY(SettingsExpanderItemStyleSelector);
+    BASIC_FACTORY(SettingsExpanderHeaderButton);
 }

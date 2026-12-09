@@ -276,6 +276,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                               const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                               const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
+
         // Un-rounded coordinates; we only round when selecting text
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
 
@@ -381,6 +383,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlInteractivity::TouchPressed(const Core::Point contactPoint)
     {
+        _core->ResetCursorBlinkTimeout();
         _touchAnchor = contactPoint;
     }
 
@@ -390,6 +393,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                             const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
+
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
         // Returning true from this function indicates that the caller should do no further processing of this movement.
         bool handledCompletely = false;
@@ -483,6 +488,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlInteractivity::TouchMoved(const Core::Point newTouchPoint)
     {
+        _core->ResetCursorBlinkTimeout();
+
         if (_focused &&
             _touchAnchor)
         {
@@ -523,6 +530,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                                const Core::Point pixelPosition)
     {
+        _core->ResetCursorBlinkTimeout();
         _pointerPressedInBounds = false;
 
         const auto terminalPosition = _getTerminalPosition(til::point{ pixelPosition }, false);
@@ -581,6 +589,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                           const Core::Point pixelPosition,
                                           const Control::MouseButtonState buttonState)
     {
+        _core->ResetCursorBlinkTimeout();
+
         // Short-circuit isReadOnly check to avoid warning dialog.
         //
         // GH#3321: Alternate scroll mode is a special type of mouse input mode
@@ -793,17 +803,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         // Get the size of the font, which is in pixels
         const auto fontSize{ _core->GetFont().GetCellSizeInPhysicalPx() };
-
-        if (roundToNearestCell)
-        {
+        const auto x = static_cast<double>(pixelPosition.x) / fontSize.width;
+        const auto y = static_cast<double>(pixelPosition.y) / fontSize.height;
+        return {
             // GH#5099: round the x-value to the nearest cell
-            til::point result;
-            result.x = gsl::narrow_cast<til::CoordType>(std::round(gsl::narrow_cast<double>(pixelPosition.x) / fontSize.width));
-            result.y = pixelPosition.y / fontSize.height;
-            return result;
-        }
-        // Convert the location in pixels to characters within the current viewport.
-        return pixelPosition / fontSize;
+            gsl::narrow_cast<til::CoordType>(roundToNearestCell ? std::round(x) : std::floor(x)),
+            gsl::narrow_cast<til::CoordType>(std::floor(y)),
+        };
     }
 
     bool ControlInteractivity::_sendMouseEventHelper(const til::point terminalPosition,
