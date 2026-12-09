@@ -159,16 +159,16 @@
     <value>aşağı</value>
   </data>
   <data name="DirectionLeft" xml:space="preserve">
-    <value>sol</value>
+    <value>sola</value>
   </data>
   <data name="DirectionRight" xml:space="preserve">
-    <value>sağ</value>
+    <value>sağa</value>
   </data>
   <data name="DirectionUp" xml:space="preserve">
     <value>yukarı</value>
   </data>
   <data name="DirectionPrevious" xml:space="preserve">
-    <value>önceki</value>
+    <value>öncekine</value>
   </data>
   <data name="DuplicatePaneCommandKey" xml:space="preserve">
     <value>Bölmeyi çoğalt</value>
@@ -347,7 +347,7 @@
     <value>Kaydırma işareti ekle</value>
   </data>
   <data name="AddMarkWithColorCommandKey" xml:space="preserve">
-    <value>Kaydırma işareti ekle, renk: {0}</value>
+    <value>Kaydırma işareti ekle, color:{0}</value>
     <comment>{Locked="color"}. "color" is a literal parameter name that shouldn't be translated. {0} will be replaced with a color in hexadecimal format, like `#123456`</comment>
   </data>
   <data name="ClearMarkCommandKey" xml:space="preserve">
@@ -424,7 +424,7 @@
     <value>Tam ekranı devre dışı bırak</value>
   </data>
   <data name="EnableMaximizedCommandKey" xml:space="preserve">
-    <value>Pencereyi ekranı kapla yap</value>
+    <value>Pencereyi ekranı kaplayacak şekilde büyüt</value>
   </data>
   <data name="DisableMaximizedCommandKey" xml:space="preserve">
     <value>Ekranı kaplamış pencereyi geri yükle</value>
@@ -669,7 +669,7 @@
     <value>Önceki komutu seç</value>
   </data>
   <data name="SearchForTextCommandKey" xml:space="preserve">
-    <value>"{0}" ara</value>
+    <value>{0} adresinde ara</value>
     <comment>{0} will be replaced with a user-specified URL to a web page</comment>
   </data>
   <data name="SearchWebCommandKey" xml:space="preserve">
@@ -705,7 +705,7 @@
     <value>Tam ekranı ayarla</value>
   </data>
   <data name="SetMaximized" xml:space="preserve">
-    <value>Ekranı kapla yap</value>
+    <value>Ekranı kaplama durumunu ayarla</value>
   </data>
   <data name="SetColorScheme" xml:space="preserve">
     <value>Renk şemasını ayarla</value>
@@ -773,7 +773,7 @@
     <comment>The display name of a dynamic profile generator for SSH hosts</comment>
   </data>
   <data name="DismissSelectionActionArgumentLocalized" xml:space="preserve">
-    <value>Seçimi kapat</value>
+    <value>Seçimi kaldır</value>
   </data>
   <data name="SingleLineActionArgumentLocalized" xml:space="preserve">
     <value>Tek satır</value>

@@ -440,12 +440,24 @@
     <value>Etkin terminal başlığını uygulama başlığı olarak kullan</value>
     <comment>Header for a control to toggle whether the terminal's title is shown as the application title, or not.</comment>
   </data>
+  <data name="Globals_EnableTabDragDrop.Header" xml:space="preserve">
+    <value>Sekmeleri sürükleyerek yeniden sırala ve ayır</value>
+    <comment>Header for a control to toggle whether tabs can be dragged to reorder them or tear them out into a new window.</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Description" xml:space="preserve">
+    <value>Devre dışı bırakıldığında sekmeler "sekmeyi taşı" eylemleriyle yine de taşınabilir.</value>
+    <comment>A description for what the "reorder and tear out tabs by dragging" setting does. Presented near "Globals_EnableTabDragDrop.Header".</comment>
+  </data>
+  <data name="Globals_EnableTabDragDrop_Unavailable" xml:space="preserve">
+    <value>Terminal yönetici olarak çalıştığı için sekmeler sürüklenemez. Bunun yerine "sekmeyi taşı" eylemlerini kullanın.</value>
+    <comment>Shown in place of the description when the "reorder and tear out tabs by dragging" setting is disabled because the operating system would not allow tab dragging in this session.</comment>
+  </data>
   <data name="Globals_SnapToGridOnResize.Header" xml:space="preserve">
     <value>Pencere yeniden boyutlandırmasını karakter ızgarasına uydur</value>
     <comment>Header for a control to toggle whether the terminal snaps the window to the character grid when resizing, or not.</comment>
   </data>
   <data name="Globals_SnapToGridOnResize.Description" xml:space="preserve">
-    <value>Devre dışı bırakıldığında pencere sorunsuz ve akıcı bir şekilde yeniden boyutlandırılır.</value>
+    <value>Devre dışı bırakıldığında pencere akıcı şekilde yeniden boyutlandırılır.</value>
     <comment>A description for what the "snap to grid on resize" setting does. Presented near "Globals_SnapToGridOnResize.Header".</comment>
   </data>
   <data name="Globals_StartOnUserLogin_Checkbox.Content" xml:space="preserve">
@@ -472,16 +484,24 @@
     <value>Kitty Klavye Protokolüne izin ver</value>
     <comment>{Locked="Kitty"}Kitty is a moniker and its Keyboard Protocol is a protocol specification.</comment>
   </data>
+  <data name="Profile_AllowVtCursorBlinking.Header" xml:space="preserve">
+    <value>Uygulamaların imleç yanıp sönmesini değiştirmesine izin ver</value>
+    <comment>Header for a toggle controlling whether applications can change cursor blinking.</comment>
+  </data>
+  <data name="Profile_AllowVtCursorBlinking.Description" xml:space="preserve">
+    <value>Etkinleştirildiğinde uygulamalar, imlecin yanıp sönüp sönmeyeceğini SM/RM ?12 veya DECSCUSR ile denetleyebilir.</value>
+    <comment>{Locked="SM/RM ?12"}{Locked="DECSCUSR"}Description for the cursor blinking compatibility toggle.</comment>
+  </data>
   <data name="Profile_AllowVtChecksumReport.Header" xml:space="preserve">
-    <value>DECRQCRA'ya izin ver (Dikdörtgen Alan Sağlama Toplamı İsteği)</value>
+    <value>DECRQCRA'ya (Request Checksum of Rectangular Area) izin ver</value>
     <comment>{Locked="DECRQCRA"}{Locked="Request Checksum of Rectangular Area"}Header for a control to toggle support for the DECRQCRA control sequence.</comment>
   </data>
   <data name="Profile_AllowVtClipboardWrite.Header" xml:space="preserve">
-    <value>OSC 52'nin (Seçim Verilerini Düzenle) panoya yazmasına izin ver</value>
+    <value>OSC 52'nin (Manipulate Selection Data) panoya yazmasına izin ver</value>
     <comment>{Locked="OSC 52"}{Locked="Manipulate Selection Data"}Header for a control to toggle support for applications to change the contents of the Windows system clipboard.</comment>
   </data>
   <data name="Profile_AllowOscNotifications.Header" xml:space="preserve">
-    <value>OSC 777'nin (Masaüstü Bildirimi) bildirim göstermesine izin ver</value>
+    <value>OSC 777'nin (Desktop Notification) bildirim göstermesine izin ver</value>
     <comment>{Locked="OSC 777"}{Locked="Desktop Notification"}Header for a control to toggle support for applications to display desktop toast notifications via the OSC 777 escape sequence.</comment>
   </data>
   <data name="Profile_AllowOscNotifications.Description" xml:space="preserve">
@@ -637,7 +657,7 @@
     <comment>Header for a sub-page of profile settings focused on customizing the capabilities of the terminal.</comment>
   </data>
   <data name="Profile_AltGrAliasing.Header" xml:space="preserve">
-    <value>AltGr diğer adı</value>
+    <value>AltGr eşlemesi</value>
     <comment>Header for a control to toggle whether the app treats ctrl+alt as the AltGr (also known as the Alt Graph) modifier key found on keyboards. {Locked="AltGr"}</comment>
   </data>
   <data name="Profile_AltGrAliasing.Description" xml:space="preserve">
@@ -853,6 +873,14 @@
     <value>Gözat...</value>
     <comment>Button label that opens a file picker in a new window. The "..." is standard to mean it will open a new window.</comment>
   </data>
+  <data name="Profile_CursorBlinking.Header" xml:space="preserve">
+    <value>Varsayılan olarak yanıp sönsün</value>
+    <comment>Header for a toggle in the Cursor section that sets the default cursor blinking state.</comment>
+  </data>
+  <data name="Profile_CursorBlinking.Description" xml:space="preserve">
+    <value>Varsayılan imleç yanıp sönme durumunu ayarlayın. Uygulamalar, imlecin yanıp sönüp sönmeyeceğini çalışma sırasında değiştirebilir.</value>
+    <comment>Description for the default cursor blinking toggle.</comment>
+  </data>
   <data name="Profile_CursorHeight.Header" xml:space="preserve">
     <value>İmleç yüksekliği</value>
     <comment>Header for a control to determine the height of the text cursor.</comment>
@@ -910,11 +938,11 @@
     <comment>{Locked="‗"} An option to choose from for the "cursor shape" setting. When selected, the cursor will look like a stacked set of two underscores. The character in the parentheses is used to show what it looks like.</comment>
   </data>
   <data name="Profile_FontFace.Header" xml:space="preserve">
-    <value>Yazı tipi</value>
+    <value>Yazı tipi ailesi</value>
     <comment>Header for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFaceBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Yazı tipi</value>
+    <value>Yazı tipi ailesi</value>
     <comment>Name for a control to select the font for text in the app.</comment>
   </data>
   <data name="Profile_FontFace.Description" xml:space="preserve">
@@ -1141,7 +1169,7 @@
     <comment>A description for what the supplementary "use parent process directory" setting does. Presented near "Profile_StartingDirectoryUseParentCheckbox".</comment>
   </data>
   <data name="Profile_SuppressApplicationTitle.Header" xml:space="preserve">
-    <value>Başlık değişikliklerini gizle</value>
+    <value>Başlık değişikliklerini engelle</value>
     <comment>Header for a control to toggle changes in the app title.</comment>
   </data>
   <data name="Profile_SuppressApplicationTitle.Description" xml:space="preserve">
@@ -1185,11 +1213,11 @@
     <comment>A description for what the supplementary "use desktop image" setting does. Presented near "Profile_UseDesktopImage".</comment>
   </data>
   <data name="Settings_ResetSettingsButton.Content" xml:space="preserve">
-    <value>Değişiklikleri iptal et</value>
+    <value>Değişiklikleri at</value>
     <comment>Text label for a destructive button that discards the changes made to the settings.</comment>
   </data>
   <data name="Settings_ResetSettingsButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Tüm kaydedilmemiş ayarları iptal edin.</value>
+    <value>Kaydedilmemiş tüm ayarları atın.</value>
     <comment>A description for what the "discard changes" button does. Presented near "Settings_ResetSettingsButton".</comment>
   </data>
   <data name="Settings_SaveSettingsButton.Content" xml:space="preserve">
@@ -1297,7 +1325,7 @@
     <comment>A description for what the "Display marks on the scrollbar" setting does. Presented near "Profile_ShowMarks".</comment>
   </data>
   <data name="Profile_AutoMarkPrompts.Header" xml:space="preserve">
-    <value>Enter tuşuna basıldığında komut satırlarını otomatik olarak işaretle</value>
+    <value>Enter tuşuna basıldığında komut istemlerini otomatik olarak işaretle</value>
     <comment>"Enter" is the enter/return key on the keyboard. This will add a mark indicating the position of a shell prompt when the user presses enter.</comment>
   </data>
   <data name="Profile_AutoMarkPrompts.Description" xml:space="preserve">
@@ -1321,7 +1349,7 @@
     <comment>An option to choose from for the "bell style" setting. When selected, notifications are silenced.</comment>
   </data>
   <data name="Profile_FontWeightBlack.Content" xml:space="preserve">
-    <value>Black (Çok Kalın)</value>
+    <value>Çok Kalın (Black)</value>
     <comment>This is the formal name for a font weight.</comment>
   </data>
   <data name="Profile_FontWeightBold.Content" xml:space="preserve">
@@ -1373,7 +1401,7 @@
     <comment>This is the formal name for a font feature.</comment>
   </data>
   <data name="Profile_FontFeature_locl" xml:space="preserve">
-    <value>Yerelleştirilmiş formlar (locl)</value>
+    <value>Yerelleştirilmiş biçimler (locl)</value>
     <comment>This is the formal name for a font feature.</comment>
   </data>
   <data name="Profile_FontFeature_ccmp" xml:space="preserve">
@@ -1417,7 +1445,7 @@
     <comment>This is the formal name for a font feature.</comment>
   </data>
   <data name="Profile_FontFeature_case" xml:space="preserve">
-    <value>Büyük/küçük harfe duyarlı formlar (case)</value>
+    <value>Büyük/küçük harfe duyarlı biçimler (case)</value>
     <comment>This is the formal name for a font feature.</comment>
   </data>
   <data name="Profile_FontFeature_dnom" xml:space="preserve">
@@ -1857,7 +1885,7 @@
     <comment>Text label for a button that can be used to begin making changes to a key binding entry.</comment>
   </data>
   <data name="Actions_EditButtonNameFormat" xml:space="preserve">
-    <value>{} Düzenle</value>
+    <value>{} öğesini düzenle</value>
     <comment>{Locked="{}"} Tooltip and narrator name for the pencil button that begins editing a key binding. {} is replaced with the key chord (e.g. "Edit Ctrl+C").</comment>
   </data>
   <data name="Actions_AddNewTextBlock.Text" xml:space="preserve">
@@ -1961,11 +1989,11 @@
     <comment>An option to choose from for the "focus direction". Previous option.</comment>
   </data>
   <data name="Actions_FocusDirectionPreviousInOrder.Content" xml:space="preserve">
-    <value>Sıradaki Önceki</value>
+    <value>Sırayla Önceki</value>
     <comment>An option to choose from for the "focus direction". Previous in order option.</comment>
   </data>
   <data name="Actions_FocusDirectionNextInOrder.Content" xml:space="preserve">
-    <value>Sıradaki Sonraki</value>
+    <value>Sırayla Sonraki</value>
     <comment>An option to choose from for the "focus direction". Next in order option.</comment>
   </data>
   <data name="Actions_FocusDirectionFirst.Content" xml:space="preserve">
@@ -2187,6 +2215,10 @@
   <data name="Globals_AutoHideWindow.Description" xml:space="preserve">
     <value>Etkinleştirilirse başka bir pencereye geçtiğiniz anda terminal gizlenir.</value>
     <comment>A description for what the "Automatically hide window" setting does.</comment>
+  </data>
+  <data name="Globals_ShowResizeOverlay.Header" xml:space="preserve">
+    <value>Yeniden boyutlandırırken terminal boyutunu göster</value>
+    <comment>Header for a control to toggle whether the terminal shows its size (columns × rows) while it is being resized.</comment>
   </data>
   <data name="ColorScheme_DefaultTag.Text" xml:space="preserve">
     <value>varsayılan</value>
@@ -2574,7 +2606,7 @@
     <comment>{Locked="&lt;"}{Locked="&gt;"}Accessible name for an entry that represents a visual separator in a list. Should match "NewTabMenuEntry_Separator.Text".</comment>
   </data>
   <data name="Profile_AnswerbackMessage.Header" xml:space="preserve">
-    <value>ENQ (Terminal Durumunu İste) yanıtı</value>
+    <value>ENQ (Request Terminal Status) yanıtı</value>
     <comment>{Locked=ENQ}{Locked="Request Terminal Status"} Header for a control to determine the response to the ENQ escape sequence. This is represented using a text box.</comment>
   </data>
   <data name="Profile_AnswerbackMessage.Description" xml:space="preserve">
@@ -2655,7 +2687,7 @@
     <value>Orijinal Kaynak</value>
   </data>
   <data name="Profile_Source_Orphaned.Description" xml:space="preserve">
-    <value>Bu profili başlangıçta oluşturan yazılımı belirtir.</value>
+    <value>Bu profili ilk olarak oluşturan yazılımı belirtir.</value>
   </data>
   <data name="Globals_StartOnUserLogin_DisabledByUser" xml:space="preserve">
     <value>Windows ayarlarının Başlangıç Uygulamaları bölümünde otomatik başlatma devre dışı bırakıldı.</value>

@@ -103,6 +103,10 @@
   <data name="SettingsMenuItem" xml:space="preserve">
     <value>Ayarlar</value>
   </data>
+  <data name="SystemMenuSettingsItem" xml:space="preserve">
+    <value>A&amp;yarlar</value>
+    <comment>The "Settings" entry in the window's system menu (Alt+Space). The character after the &amp; is the access key, so it must not clash with the other system menu entries (Restore, Move, Size, Minimize, Maximize, Close).</comment>
+  </data>
   <data name="MultiplePanes" xml:space="preserve">
     <value>Birden çok bölme</value>
   </data>
@@ -218,7 +222,7 @@
     <comment>{Locked="\"colorScheme\"","\"name\"","\"schemes\""}</comment>
   </data>
   <data name="InvalidSplitSize" xml:space="preserve">
-    <value>Geçersiz "size" içeren bir "splitPane" komutu bulundu. Bu komut yoksayılacak. Boyutun hariç olmak üzere 0 ile 1 arasında olduğundan emin olun.</value>
+    <value>Geçersiz "size" içeren bir "splitPane" komutu bulundu. Bu komut yoksayılacak. Boyutun 0 ile 1 arasında (uç değerler hariç) olduğundan emin olun.</value>
     <comment>{Locked="\"splitPane\"","\"size\""}</comment>
   </data>
   <data name="FailedToParseStartupActions" xml:space="preserve">
@@ -267,7 +271,7 @@
     <comment>{Locked="\"move-pane\""}</comment>
   </data>
   <data name="CmdSplitPaneSizeArgDesc" xml:space="preserve">
-    <value>Boyutu üst bölmenin yüzdesi olarak belirtin. Geçerli değerler hariç olmak üzere (0,1) arasındadır.</value>
+    <value>Boyutu üst bölmenin yüzdesi olarak belirtin. Geçerli değerler (0,1) aralığındadır (uç değerler hariç).</value>
   </data>
   <data name="CmdNewTabDesc" xml:space="preserve">
     <value>Yeni sekme oluştur</value>
@@ -320,7 +324,7 @@
     <value>Sekmeyi #rrggbb biçiminde belirtilen renkle aç</value>
   </data>
   <data name="CmdSuppressApplicationTitleDesc" xml:space="preserve">
-    <value>Sekmeyi tabTitle varsayılan başlığı geçersiz kılacak ve uygulamadan gelen başlık değiştirme mesajlarını gizleyecek şekilde aç</value>
+    <value>Sekmeyi, tabTitle varsayılan başlığın yerine geçecek ve uygulamadan gelen başlık değiştirme iletilerini bastıracak şekilde aç</value>
     <comment>{Locked="\"tabTitle\""}</comment>
   </data>
   <data name="CmdInheritEnvDesc" xml:space="preserve">

@@ -150,11 +150,11 @@
     <comment>The name of the case sensitivity button on the search box control for accessibility.</comment>
   </data>
   <data name="SearchBox_SearchForwards.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Aşağı Ara</value>
+    <value>İleri Doğru Ara</value>
     <comment>The name of the search forward button for accessibility.</comment>
   </data>
   <data name="SearchBox_SearchBackwards.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Yukarı Ara</value>
+    <value>Geri Doğru Ara</value>
     <comment>The name of the search backward button for accessibility.</comment>
   </data>
   <data name="SearchBox_TextBox.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
