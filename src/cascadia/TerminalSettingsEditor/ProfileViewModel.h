@@ -191,7 +191,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, NotifyOnNextPromptThreshold)    \
     X(_profile, AutoDetectRunningCommand)
 
-
         // Generate the projected property accessors from the list above.
 #define PROFILE_GEN_PROJECTED(target, name) OBSERVABLE_PROJECTED_SETTING(target, name);
         PROFILE_INHERITABLE_SETTINGS(PROFILE_GEN_PROJECTED)
