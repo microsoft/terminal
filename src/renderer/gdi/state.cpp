@@ -635,6 +635,8 @@ GdiEngine::~GdiEngine()
         lf.lfWidth = FontDesired.IsTrueTypeFont() ? 0 : lroundf(FontDesired.GetCellWidth().Resolve(0, dpi, 12, 0));
         lf.lfWeight = FontDesired.GetWeight();
 
+        FontDesired.FillLegacyNameBuffer(lf.lfFaceName);
+
         // If we're searching for Terminal, our supported Raster Font, then we must use OEM_CHARSET.
         // If the System's Non-Unicode Setting is set to English (United States) which is 437
         // and we try to enumerate Terminal with the console codepage as 932, that will turn into SHIFTJIS_CHARSET.
@@ -651,15 +653,25 @@ GdiEngine::~GdiEngine()
         }
         else
         {
-            CHARSETINFO csi;
-            if (!TranslateCharsetInfo((DWORD*)IntToPtr(FontDesired.GetCodePage()), &csi, TCI_SRCCODEPAGE))
-            {
-                // if we failed to translate from codepage to charset, choose our charset depending on what kind of font we're
-                // dealing with. Raster Fonts need to be presented with the OEM charset, while TT fonts need to be ANSI.
-                csi.ciCharset = FontDesired.IsTrueTypeFont() ? ANSI_CHARSET : OEM_CHARSET;
-            }
+            // GDI penalizes a charset mismatch (65000) far more than a face name mismatch (10000).
+            // So, a code page charset like GB2312 (936) would replace Consolas, etc., with NSimSun.
+            // We can check if the font is installed and then use DEFAULT_CHARSET (penalty = 2) instead.
+            // EnumFontFamiliesExW returns 1 if it enumerated nothing and requires lfPitchAndFamily to be 0 (it's set below).
+            lf.lfCharSet = DEFAULT_CHARSET;
+            const auto installed = lf.lfFaceName[0] && !EnumFontFamiliesExW(hdcTemp.get(), &lf, [](auto...) noexcept { return 0; }, 0, 0);
 
-            lf.lfCharSet = (BYTE)csi.ciCharset;
+            if (!installed)
+            {
+                CHARSETINFO csi;
+                if (!TranslateCharsetInfo((DWORD*)IntToPtr(FontDesired.GetCodePage()), &csi, TCI_SRCCODEPAGE))
+                {
+                    // if we failed to translate from codepage to charset, choose our charset depending on what kind of font we're
+                    // dealing with. Raster Fonts need to be presented with the OEM charset, while TT fonts need to be ANSI.
+                    csi.ciCharset = FontDesired.IsTrueTypeFont() ? ANSI_CHARSET : OEM_CHARSET;
+                }
+
+                lf.lfCharSet = (BYTE)csi.ciCharset;
+            }
         }
 
         lf.lfQuality = DRAFT_QUALITY;
@@ -676,50 +688,6 @@ GdiEngine::~GdiEngine()
         // "desired font info" instead. In any case, changing this constant now without understanding the
         // entire system behind it (I certainly don't) would probably just exchange one bug with another.
         lf.lfPitchAndFamily = (FIXED_PITCH | FF_MODERN);
-
-        FontDesired.FillLegacyNameBuffer(lf.lfFaceName);
-
-        // The charset above is derived from the console code page. For East Asian code pages
-        // (e.g. 936 -> GB2312_CHARSET) GDI's font mapper weighs a charset mismatch higher than
-        // a face name match, so a font that lacks that charset (Consolas, Cascadia Mono, Nerd Fonts, ...)
-        // gets silently replaced with the code page's default font (e.g. NSimSun), at startup and
-        // whenever the font is changed. The property sheet doesn't have this problem, because it
-        // uses the charset GDI enumerated for the font, so its preview showed the requested font.
-        // If the requested face doesn't survive the font mapper, retry with DEFAULT_CHARSET,
-        // which honors the face name. The retry is only kept if it yields the requested face,
-        // so that missing fonts keep falling back exactly like they used to.
-        if (lf.lfCharSet != OEM_CHARSET && lf.lfCharSet != ANSI_CHARSET && lf.lfCharSet != DEFAULT_CHARSET)
-        {
-            const auto realizesRequestedFace = [&](const LOGFONTW& candidate) noexcept {
-                const wil::unique_hfont font{ CreateFontIndirectW(&candidate) };
-                if (!font)
-                {
-                    return false;
-                }
-
-                const auto previous = SelectFont(hdcTemp.get(), font.get());
-                if (!previous)
-                {
-                    return false;
-                }
-
-                wchar_t realizedFace[LF_FACESIZE]{};
-                const auto length = GetTextFaceW(hdcTemp.get(), LF_FACESIZE, &realizedFace[0]);
-                SelectFont(hdcTemp.get(), previous);
-
-                return length > 0 && CompareStringOrdinal(&realizedFace[0], -1, &candidate.lfFaceName[0], -1, TRUE) == CSTR_EQUAL;
-            };
-
-            if (!realizesRequestedFace(lf))
-            {
-                auto retry = lf;
-                retry.lfCharSet = DEFAULT_CHARSET;
-                if (realizesRequestedFace(retry))
-                {
-                    lf.lfCharSet = DEFAULT_CHARSET;
-                }
-            }
-        }
 
         struct FontStyle
         {
