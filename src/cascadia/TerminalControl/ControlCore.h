@@ -89,6 +89,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool Initialize(const float actualWidth,
                         const float actualHeight,
                         const float compositionScale);
+        bool InitializeWithHwnd(const float actualWidth,
+                                const float actualHeight,
+                                const float compositionScale,
+                                const uint64_t hwnd);
         void EnablePainting();
 
         void Detach();
@@ -124,8 +128,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::color ForegroundColor() const;
         til::color BackgroundColor() const;
 
-        void SendInput(std::wstring_view wstr);
-        void PasteText(const winrt::hstring& hstr);
+        void WriteInputString(const std::wstring_view& str, WriteInputStringType type);
         bool CopySelectionToClipboard(bool singleLine, bool withControlSequences, const CopyFormat formats);
         void SelectAll();
         void ClearSelection();
@@ -148,7 +151,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void ClearHoveredCell();
         std::wstring GetHyperlink(const Core::Point position) const;
         winrt::hstring HoveredUriText() const;
-        Windows::Foundation::IReference<Core::Point> HoveredCell() const;
+        til::rect HoveredHyperlinkRect() const noexcept;
 
         ::Microsoft::Console::Render::IRenderData* GetRenderData() const;
 
@@ -209,6 +212,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                             const short wheelDelta,
                             const ::Microsoft::Console::VirtualTerminal::TerminalInput::MouseButtonState state);
         void UserScrollViewport(const int viewTop);
+        void ResetCursorBlinkTimeout();
 
         void ClearBuffer(Control::ClearBufferType clearType);
 
@@ -263,6 +267,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         bool ShouldShowSelectCommand();
         bool ShouldShowSelectOutput();
+
+        winrt::Windows::Foundation::Size RenderedSize();
+        void ResizeToDimensions(uint32_t width, uint32_t height, winrt::Windows::Foundation::Size& newSizeInPixels);
 
         void PreviewInput(std::wstring_view input);
 
@@ -328,6 +335,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void _handleControlC();
         void _sendInputToConnection(std::wstring_view wstr);
+        void _sendInput(std::wstring_view wstr);
 
 #pragma region TerminalCoreCallbacks
         void _terminalWarningBell();
@@ -425,10 +433,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::point _contextMenuBufferPosition{ 0, 0 };
         Windows::Foundation::Collections::IVector<hstring> _cachedQuickFixes{ nullptr };
         ::Search _searcher;
-        std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> _lastHoveredInterval;
         std::optional<wchar_t> _leadingSurrogate;
         std::optional<til::point> _lastHoveredCell;
-        uint16_t _lastHoveredId{ 0 };
+        ::Microsoft::Terminal::Core::Terminal::HyperlinkInfo _lastHoveredLink;
         std::atomic<bool> _initializedTerminal{ false };
         bool _isReadOnly{ false };
         bool _closing{ false };

@@ -792,8 +792,13 @@ namespace winrt::TerminalApp::implementation
 
                     // But make an exception for the Toggle Command Palette action: we don't want the dispatch
                     // to make the command palette - that was just closed - visible again.
+                    // GH#17114: Unless it asks for command-line mode. Like the Tab Switcher,
+                    // that should reopen the palette in its own mode.
                     // All other actions can just be dispatched.
-                    if (command.ActionAndArgs().Action() != ShortcutAction::ToggleCommandPalette)
+                    const auto actionAndArgs{ command.ActionAndArgs() };
+                    const auto toggleArgs{ actionAndArgs.Args().try_as<ToggleCommandPaletteArgs>() };
+                    if (actionAndArgs.Action() != ShortcutAction::ToggleCommandPalette ||
+                        (toggleArgs && toggleArgs.LaunchMode() == CommandPaletteLaunchMode::CommandLine))
                     {
                         DispatchCommandRequested.raise(*this, command);
                     }

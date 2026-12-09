@@ -99,7 +99,7 @@ the coloration and styling of the tabs in the tab row.
 
 Themes will be implemented largely similar to the color schemes implementation.
 Currently, the terminal contains a list of available color schemes, and profiles
-can chose to apply a scheme from the list of schemes. We'll add a list of
+can choose to apply a scheme from the list of schemes. We'll add a list of
 `themes`, and globally, the user will be able to specify one of these themes to
 apply.
 
