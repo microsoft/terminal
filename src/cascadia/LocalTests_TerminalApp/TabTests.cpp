@@ -76,6 +76,7 @@ namespace TerminalAppLocalTests
 
         TEST_METHOD(CreateTerminalPage);
 
+        TEST_METHOD(DuplicateTabFromContextMenuUsesSourceTab);
         TEST_METHOD(TryDuplicateBadTab);
         TEST_METHOD(TryDuplicateBadPane);
 
@@ -352,6 +353,36 @@ namespace TerminalAppLocalTests
             VERIFY_ARE_EQUAL(1u, page->_tabs.Size());
         });
         VERIFY_SUCCEEDED(result);
+    }
+
+    void TabTests::DuplicateTabFromContextMenuUsesSourceTab()
+    {
+        auto page = _commonSetup();
+        TestOnUIThread([&page]() {
+            page->_OpenNewTab(NewTerminalArgs{ 1 });
+            VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
+            VERIFY_IS_TRUE(page->_SelectTab(1));
+
+            const auto sourceTab = page->_GetTabImpl(page->_tabs.GetAt(0));
+            const auto focusedTab = page->_GetFocusedTab();
+            VERIFY_IS_NOT_NULL(focusedTab);
+            const auto sourceProfile = sourceTab->GetFocusedProfile().Guid();
+            const auto focusedProfile = page->_GetTabImpl(focusedTab)->GetFocusedProfile().Guid();
+            VERIFY_IS_TRUE(sourceProfile != focusedProfile);
+
+            sourceTab->_duplicateTabClicked(nullptr, nullptr);
+            VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
+            const auto menuDuplicate = page->_GetTabImpl(page->_tabs.GetAt(1));
+            VERIFY_IS_TRUE(menuDuplicate->GetFocusedProfile().Guid() == sourceProfile);
+            VERIFY_IS_TRUE(page->_tabs.GetAt(2) == focusedTab);
+
+            // Keyboard and command-palette dispatch supply no tab sender.
+            VERIFY_IS_TRUE(page->_SelectTab(2));
+            VERIFY_IS_TRUE(page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::DuplicateTab, nullptr }));
+            VERIFY_ARE_EQUAL(4u, page->_tabs.Size());
+            const auto shortcutDuplicate = page->_GetTabImpl(page->_tabs.GetAt(3));
+            VERIFY_IS_TRUE(shortcutDuplicate->GetFocusedProfile().Guid() == focusedProfile);
+        });
     }
 
     void TabTests::TryDuplicateBadTab()

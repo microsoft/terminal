@@ -61,10 +61,13 @@ namespace winrt::TerminalApp::implementation
         args.Handled(true);
     }
 
-    void TerminalPage::_HandleDuplicateTab(const IInspectable& /*sender*/,
+    void TerminalPage::_HandleDuplicateTab(const IInspectable& sender,
                                            const ActionEventArgs& args)
     {
-        _DuplicateFocusedTab();
+        if (const auto tab{ _senderOrFocusedTab(sender) })
+        {
+            _DuplicateTab(*tab);
+        }
         args.Handled(true);
     }
 
