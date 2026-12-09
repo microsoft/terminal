@@ -16,6 +16,9 @@ static constexpr TimerRepr TimerReprMax = std::numeric_limits<TimerRepr>::max();
 static constexpr unsigned int maxRetriesForRenderEngine = 5;
 // The renderer will wait this number of milliseconds * 2^tries before trying again.
 static constexpr DWORD renderBackoffBaseTimeMilliseconds = 100;
+// The cursor stops blinking if there was no input or output for this long.
+// It saves power, since an idle terminal would otherwise render a frame every blink.
+static constexpr TimerDuration cursorBlinkTimeout = std::chrono::seconds(15);
 
 // Routine Description:
 // - Creates a new renderer controller for a console.
@@ -30,6 +33,9 @@ Renderer::Renderer(RenderSettings& renderSettings, IRenderData* pData) :
     _shutdownEvent.create(wil::EventOptions::ManualReset);
     _cursorBlinker = RegisterTimer("cursor blink", [](Renderer& renderer, TimerHandle) {
         renderer._cursorBlinkerOn = !renderer._cursorBlinkerOn;
+    });
+    _cursorBlinkTimeout = RegisterTimer("cursor blink timeout", [](Renderer& renderer, TimerHandle) {
+        renderer.AllowCursorBlinking(InhibitionSource::Idle, false);
     });
     _renditionBlinker = RegisterTimer("blink rendition", [](Renderer& renderer, TimerHandle) {
         renderer._renderSettings.ToggleBlinkRendition();
@@ -616,6 +622,11 @@ void Renderer::AllowCursorVisibility(InhibitionSource source, bool enable) noexc
     const auto after = _cursorVisibilityInhibitors.any();
     if (before != after)
     {
+        // Becoming visible (e.g. focusing the window) is an interaction, so blink again.
+        if (!after)
+        {
+            _cursorBlinkingInhibitors.set(InhibitionSource::Idle, false);
+        }
         NotifyPaintFrame();
     }
 }
@@ -628,6 +639,16 @@ void Renderer::AllowCursorBlinking(InhibitionSource source, bool enable) noexcep
     if (before != after)
     {
         NotifyPaintFrame();
+    }
+}
+
+// Call this on user input (keyboard, mouse, etc.), while holding the console lock.
+void Renderer::ResetCursorBlinkTimeout() noexcept
+{
+    AllowCursorBlinking(InhibitionSource::Idle, true);
+    if (IsTimerRunning(_cursorBlinkTimeout))
+    {
+        StartTimer(_cursorBlinkTimeout, cursorBlinkTimeout);
     }
 }
 
@@ -1593,6 +1614,9 @@ void Renderer::_updateCursorInfo()
             _cursorCursorMutationId = cursorCursorMutationId;
             _cursorBlinkerOn = true;
 
+            // Output counts as activity, so if the cursor stopped blinking, resume it.
+            _cursorBlinkingInhibitors.set(InhibitionSource::Idle, false);
+
             // We'll restart the timer below if there are no inhibitors.
             StopTimer(_cursorBlinker);
         }
@@ -1601,6 +1625,7 @@ void Renderer::_updateCursorInfo()
     if (_cursorVisibilityInhibitors.any() || _cursorBlinkingInhibitors.any())
     {
         StopTimer(_cursorBlinker);
+        StopTimer(_cursorBlinkTimeout);
     }
     else if (!IsTimerRunning(_cursorBlinker))
     {
@@ -1612,6 +1637,7 @@ void Renderer::_updateCursorInfo()
             if (expected != actual)
             {
                 StartRepeatingTimer(_cursorBlinker, expected);
+                StartTimer(_cursorBlinkTimeout, cursorBlinkTimeout);
             }
         }
         else

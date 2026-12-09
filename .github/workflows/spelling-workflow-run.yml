@@ -32,8 +32,13 @@ jobs:
     steps:
       - name: Dispatch
         id: dispatch
-        uses: check-spelling/check-spelling@4d84e1a95afe6d8ca863d45630146e7163be392d # v0.0.27
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
         with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
           task: followup
           experimental_apply_changes_via_bot: ${{ contains(github.event_name, 'pull_request') && 1 || 0 }}
           run-id: ${{ github.event.workflow_run.id }}
@@ -49,8 +54,13 @@ jobs:
     if: ${{ needs.dispatcher.outputs.followup && contains(needs.dispatcher.outputs.trigger, 'pull_request') }}
     steps:
       - name: Report
-        uses: check-spelling/check-spelling@4d84e1a95afe6d8ca863d45630146e7163be392d # v0.0.27
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
         with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
           task: ${{ needs.dispatcher.outputs.followup }}
           experimental_apply_changes_via_bot: 1
           run-id: ${{ github.event.workflow_run.id }}
@@ -66,8 +76,13 @@ jobs:
       security-events: write
     steps:
       - name: Report
-        uses: check-spelling/check-spelling@4d84e1a95afe6d8ca863d45630146e7163be392d # v0.0.27
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
         with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
           task: ${{ needs.dispatcher.outputs.followup }}
           run-id: ${{ github.event.workflow_run.id }}
           use_sarif: 1

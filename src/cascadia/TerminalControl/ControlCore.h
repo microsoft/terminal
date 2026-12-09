@@ -212,6 +212,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                             const short wheelDelta,
                             const ::Microsoft::Console::VirtualTerminal::TerminalInput::MouseButtonState state);
         void UserScrollViewport(const int viewTop);
+        void ResetCursorBlinkTimeout();
 
         void ClearBuffer(Control::ClearBufferType clearType);
 

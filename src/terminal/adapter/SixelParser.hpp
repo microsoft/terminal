@@ -114,7 +114,7 @@ namespace Microsoft::Console::VirtualTerminal
         void _fillImageBackgroundWhenScrolled();
         void _decreaseFilledBackgroundHeight(const int decreasedHeight) noexcept;
         void _writeToImageBuffer(const int sixelValue, const int repeatCount);
-        void _eraseImageBufferRows(const int rowCount, const til::CoordType startRow = 0) noexcept;
+        void _eraseImageBufferRows(const int rowCount, const til::CoordType startRow = 0);
         void _maybeFlushImageBuffer(const bool endOfSequence = false);
 
         std::vector<IndexedPixel> _imageBuffer;
