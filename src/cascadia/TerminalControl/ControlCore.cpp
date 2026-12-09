@@ -574,6 +574,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForReading();
+            _renderer->ResetCursorBlinkTimeout();
             out = _terminal->SendCharEvent(ch, scanCode, modifiers);
         }
         if (out)
@@ -619,6 +620,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                             const ::Microsoft::Terminal::Core::ControlKeyStates mods)
     {
         auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
 
         if (_shouldTryUpdateSelection(vkey) && _terminal->SelectionMode() == ::Terminal::SelectionInteractionMode::Mark)
         {
@@ -701,6 +703,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalInput::OutputType out;
         {
             const auto lock = _terminal->LockForWriting();
+            _renderer->ResetCursorBlinkTimeout();
 
             // Update the selection, if it's present
             // GH#8522, GH#3758 - Only modify the selection on key _down_. If we
@@ -770,6 +773,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // This is a scroll event that wasn't initiated by the terminal
             //      itself - it was initiated by the mouse wheel, or the scrollbar.
             const auto lock = _terminal->LockForWriting();
+            _renderer->ResetCursorBlinkTimeout();
             _terminal->UserScrollViewport(viewTop);
         }
 
@@ -781,6 +785,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             (*shared->outputIdle)();
         }
+    }
+
+    void ControlCore::ResetCursorBlinkTimeout()
+    {
+        const auto lock = _terminal->LockForWriting();
+        _renderer->ResetCursorBlinkTimeout();
     }
 
     void ControlCore::AdjustOpacity(const float adjustment)
@@ -889,20 +899,33 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // to update something, then lock again to write the terminal.
 
         _lastHoveredCell = terminalPosition;
-        uint16_t newId{ 0u };
-        // we can't use auto here because we're pre-declaring newInterval.
-        decltype(_terminal->GetHyperlinkIntervalFromViewportPosition({})) newInterval{ std::nullopt };
+        ::Microsoft::Terminal::Core::Terminal::HyperlinkInfo newLink;
+
         if (terminalPosition.has_value())
         {
             const auto lock = _terminal->LockForReading();
-            newId = _terminal->GetHyperlinkIdAtViewportPosition(*terminalPosition);
-            newInterval = _terminal->GetHyperlinkIntervalFromViewportPosition(*terminalPosition);
+            const til::rect viewport{ _terminal->GetViewport().Dimensions() };
+
+            if (viewport.contains(*terminalPosition))
+            {
+                newLink = _terminal->GetHyperlinkInfoAtViewportPosition(*terminalPosition);
+            }
+            else
+            {
+                // Clicks in the padding shouldn't open links at the edges.
+            }
         }
 
         // If the hyperlink ID changed or the interval changed, trigger a redraw all
         // (so this will happen both when we move onto a link and when we move off a link)
-        if (newId != _lastHoveredId ||
-            (newInterval != _lastHoveredInterval))
+        const auto linkChanged = newLink.id != _lastHoveredLink.id || newLink.interval != _lastHoveredLink.interval;
+        // GH#11735: The hyperlink tooltip needs to cover the hovered part of the link,
+        // which changes when moving between rows of a link that spans multiple rows.
+        const auto rectChanged = newLink.rect != _lastHoveredLink.rect;
+
+        _lastHoveredLink = newLink;
+
+        if (linkChanged)
         {
             // Introduce scope for lock - we don't want to raise the
             // HoveredHyperlinkChanged event under lock, because then handlers
@@ -911,13 +934,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 const auto lock = _terminal->LockForWriting();
 
-                _lastHoveredId = newId;
-                _lastHoveredInterval = newInterval;
-                _renderer->UpdateHyperlinkHoveredId(newId);
-                _renderer->UpdateLastHoveredInterval(newInterval);
+                _renderer->UpdateHyperlinkHoveredId(newLink.id);
+                _renderer->UpdateLastHoveredInterval(newLink.interval);
                 _renderer->TriggerRedrawAll();
             }
+        }
 
+        if (linkChanged || rectChanged)
+        {
             HoveredHyperlinkChanged.raise(*this, nullptr);
         }
     }
@@ -925,6 +949,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     std::wstring ControlCore::GetHyperlink(const Core::Point pos) const
     {
         const auto lock = _terminal->LockForReading();
+        const til::rect viewport{ _terminal->GetViewport().Dimensions() };
+        // Clicks in the padding shouldn't open links at the edges.
+        if (!viewport.contains(til::point{ pos }))
+        {
+            return {};
+        }
         return _terminal->GetHyperlinkAtViewportPosition(til::point{ pos });
     }
 
@@ -940,9 +970,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return {};
     }
 
-    Windows::Foundation::IReference<Core::Point> ControlCore::HoveredCell() const
+    til::rect ControlCore::HoveredHyperlinkRect() const noexcept
     {
-        return _lastHoveredCell.has_value() ? Windows::Foundation::IReference<Core::Point>{ _lastHoveredCell.value().to_core_point() } : nullptr;
+        return _lastHoveredLink.rect;
     }
 
     // Method Description:

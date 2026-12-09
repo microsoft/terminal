@@ -14,6 +14,7 @@ namespace Microsoft::Console::Render
         Client, // E.g. VT sequences
         Host, // E.g. because the window is out of focus
         User, // The user turned it off
+        Idle, // The cursor blinked for a while without any input or output
     };
 
     class Renderer
@@ -35,6 +36,7 @@ namespace Microsoft::Console::Render
         void SynchronizedOutputChanged() noexcept;
         void AllowCursorVisibility(InhibitionSource source, bool enable) noexcept;
         void AllowCursorBlinking(InhibitionSource source, bool enable) noexcept;
+        void ResetCursorBlinkTimeout() noexcept;
         void TriggerSystemRedraw(const til::rect* const prcDirtyClient);
         void TriggerRedraw(const Microsoft::Console::Types::Viewport& region);
         void TriggerRedraw(const til::point* const pcoord);
@@ -161,6 +163,7 @@ namespace Microsoft::Console::Render
 
         CursorOptions _currentCursorOptions{};
         TimerHandle _cursorBlinker;
+        TimerHandle _cursorBlinkTimeout;
         uint64_t _cursorBufferMutationId = 0;
         uint64_t _cursorCursorMutationId = 0; // Stupid name, but it's _cursor related and stores the cursor mutation id.
         til::enumset<InhibitionSource, uint8_t> _cursorVisibilityInhibitors{ InhibitionSource::Host };

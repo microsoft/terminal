@@ -214,7 +214,9 @@ til::CoordType ROW::GetReadableColumnCount() const noexcept
     {
         return _columnCount - _doubleBytePadded;
     }
-    return (_columnCount - (_doubleBytePadded << 1)) >> 1;
+    // NOTE: `/ 2` differs from `>> 1` in that `-1 >> 1` is -1, whereas `-1 / 2` is 0.
+    // The difference matters here, because `_columnCount` can be 1, while `_doubleBytePadded` is true.
+    return (_columnCount - 2 * _doubleBytePadded) / 2;
 }
 
 // Routine Description:
@@ -864,6 +866,9 @@ catch (...)
 {
     colEndDirty = row._adjustForward(colEndDirty);
 
+    // NOTE: For invalid inputs, chEndDirty may end up being out of bounds.
+    // However, it cannot overflow, because a `std::wstring_view` can never be larger
+    // than `SIZE_MAX / sizeof(wchar_t)` and a ROW cannot be wider than `UINT16_MAX`.
     const uint16_t trailingSpaces = colEndDirty - colEnd;
     const auto chEndDirtyOld = row._uncheckedCharOffset(colEndDirty);
     const auto chEndDirty = chBegDirty + charsConsumed + leadingSpaces + trailingSpaces;
@@ -914,6 +919,8 @@ void ROW::_resizeChars(uint16_t colEndDirty, uint16_t chBegDirty, size_t chEndDi
     const auto diff = chEndDirty - chEndDirtyOld;
     const auto currentLength = _charSize();
     const auto newLength = currentLength + diff;
+
+    THROW_HR_IF(E_INVALIDARG, newLength > CharOffsetsMask);
 
     if (newLength <= _chars.size())
     {
