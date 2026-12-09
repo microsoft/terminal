@@ -818,7 +818,6 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     bool AppearanceViewModel::HasLineHeight() const
     {
         const auto fontInfo = _appearance.SourceProfile().FontInfo();
-        // An empty override belongs to ConhostFontSize(false), not to the line height.
         return fontInfo.HasCellHeight() && !fontInfo.CellHeight().empty();
     }
 
