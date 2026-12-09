@@ -666,8 +666,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     bool ActionMap::_HasLayoutDependentBindings() const noexcept
     {
         return _layoutDependentBindingCount != 0 || std::ranges::any_of(_parents, [](const auto& parent) {
-            return parent->_HasLayoutDependentBindings();
-        });
+                   return parent->_HasLayoutDependentBindings();
+               });
     }
 
     void ActionMap::_SetKeyBinding(KeyBinding binding)
