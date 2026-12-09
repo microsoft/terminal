@@ -659,9 +659,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         fontInfo.ClearFontSize();
 
-        // ClearFontSize() may now reveal an inherited value,
-        // so ConhostFontSize() needs to be checked again.
-        if (usedCellHeight || ConhostFontSize())
+        // ClearFontSize() may now reveal an inherited conhost font size, in which case
+        // the CellHeight must be cleared as well (it may be "" from ConhostFontSize(false)).
+        if (usedCellHeight || fontInfo.FontSize() <= 0)
         {
             fontInfo.ClearCellHeight();
         }
@@ -699,16 +699,15 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        fontInfo.ClearFontSize();
+        fontInfo.ClearCellHeight();
 
-        if (value)
+        // If the parent doesn't already provide the requested mode, override it.
+        // An empty CellHeight is serialized as null and suppresses an inherited pixel height.
+        if (ConhostFontSize() != value)
         {
-            fontInfo.FontSize(0);
-            fontInfo.CellHeight(L"16px");
-        }
-        else
-        {
-            fontInfo.ClearFontSize();
-            fontInfo.ClearCellHeight();
+            fontInfo.FontSize(value ? 0.0f : 12.0f);
+            fontInfo.CellHeight(value ? L"16px" : L"");
         }
 
         _notifyFontSizeChanges();
@@ -774,14 +773,41 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     void AppearanceViewModel::LineHeight(const double value)
     {
-        if (!ConhostFontSize())
+        if (ConhostFontSize())
         {
-            CELL_SIZE_SETTER(CellHeight, LineHeight);
-            if (ConhostFontSize())
+            return;
+        }
+
+        std::wstring str;
+        if (value >= 0.1 && value <= 10.0)
+        {
+            str = fmt::format(FMT_COMPILE(L"{:.6g}"), value);
+        }
+
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        if (fontInfo.CellHeight() == str)
+        {
+            return;
+        }
+
+        if (str.empty())
+        {
+            fontInfo.ClearCellHeight();
+
+            // Clearing may reveal a pixel height inherited from a parent with conhost font sizing.
+            // It doesn't apply here, since ConhostFontSize(false) overrode the font size.
+            // This must happen before notifying, or the NumberBox will clamp and write back that height.
+            if (!ConhostFontSize() && CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str()).Reference() == CSSLengthPercentage::ReferenceFrame::Absolute)
             {
-                _notifyFontSizeChanges();
+                fontInfo.CellHeight(L"");
             }
         }
+        else
+        {
+            fontInfo.CellHeight(str);
+        }
+
+        _notifyFontSizeChanges();
     }
 
     void AppearanceViewModel::CellWidth(const double value)
@@ -792,7 +818,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     bool AppearanceViewModel::HasLineHeight() const
     {
         const auto fontInfo = _appearance.SourceProfile().FontInfo();
-        return fontInfo.HasCellHeight();
+        // An empty override belongs to ConhostFontSize(false), not to the line height.
+        return fontInfo.HasCellHeight() && !fontInfo.CellHeight().empty();
     }
 
     bool AppearanceViewModel::HasCellWidth() const
