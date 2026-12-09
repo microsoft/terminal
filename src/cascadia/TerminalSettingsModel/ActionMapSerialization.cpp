@@ -62,6 +62,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
             // if there are keys, extract them first
             winrt::hstring keyText;
+            std::optional<ParsedKeyChord> chord;
             if (withKeybindings && jsonBlock.isMember(JsonKey(KeysKey)))
             {
                 const auto keysJson{ jsonBlock[JsonKey(KeysKey)] };
@@ -72,7 +73,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 else if (JsonUtils::ConversionTrait<Control::KeyChord>{}.CanConvert(keysJson))
                 {
                     const auto text = til::u8u16(keysJson.isArray() ? keysJson[0].asString() : keysJson.asString());
-                    if (KeyChordSerialization::IsValidBinding(text))
+                    if ((chord = KeyChordSerialization::TryParseBinding(text)))
                     {
                         keyText = text;
                     }
@@ -85,10 +86,10 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 auto command = Command::FromJson(jsonBlock, warnings, origin);
                 command->LogSettingChanges(_changeLog);
                 AddAction(*command, nullptr);
-                if (!keyText.empty() && !command->IsNestedCommand() && command->IterateOn() == ExpandCommandType::None)
+                if (chord && !command->IsNestedCommand() && command->IterateOn() == ExpandCommandType::None)
                 {
                     const auto id = command->ActionAndArgs().Action() == ShortcutAction::Invalid ? hstring{} : command->ID();
-                    _SetKeyBinding(keyText, id);
+                    _SetKeyBinding({ keyText, id, *chord });
                     _changeLog.emplace(KeysKey);
                 }
 
@@ -102,7 +103,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                     _fixupsAppliedDuringLoad = true;
                 }
             }
-            else if (!keyText.empty())
+            else if (chord)
             {
                 // this is not a command block, so it is a keybinding block
 
@@ -111,7 +112,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 JsonUtils::GetValueForKey(jsonBlock, IDKey, idJson);
 
                 // Later definitions take precedence when the shortcuts are resolved.
-                _SetKeyBinding(keyText, idJson);
+                _SetKeyBinding({ keyText, idJson, *chord });
 
                 if (!_changeLog.contains(KeysKey.data()))
                 {
@@ -174,11 +175,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         Json::Value keybindingsList{ Json::ValueType::arrayValue };
 
         // Serialize all standard keybinding objects in the current layer
-        for (const auto& [keys, cmdID] : _KeyMap)
+        for (const auto& binding : _KeyMap)
         {
             Json::Value keyIDPair{ Json::ValueType::objectValue };
-            JsonUtils::SetValueForKey(keyIDPair, KeysKey, keys);
-            JsonUtils::SetValueForKey(keyIDPair, IDKey, cmdID);
+            JsonUtils::SetValueForKey(keyIDPair, KeysKey, binding.text);
+            JsonUtils::SetValueForKey(keyIDPair, IDKey, binding.cmdID);
             keybindingsList.append(keyIDPair);
         }
 

@@ -19,6 +19,7 @@ Author(s):
 #include "ActionArgFactory.g.h"
 #include "IInheritable.h"
 #include "Command.h"
+#include "KeyChordSerialization.h"
 
 // fwdecl unittest classes
 namespace SettingsModelUnitTests
@@ -107,11 +108,22 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         void ResolveMediaResourcesWithBasePath(const winrt::hstring& basePath, const Model::MediaResourceResolver& resolver);
 
     private:
+        struct KeyBinding
+        {
+            winrt::hstring text;
+            winrt::hstring cmdID;
+            ParsedKeyChord chord;
+
+            Control::KeyChord Resolve() const;
+        };
+
         Model::Command _GetActionByID(const winrt::hstring& actionID) const;
         std::optional<winrt::hstring> _GetActionIdByKeyChordInternal(const Control::KeyChord& keys);
         std::optional<Model::Command> _GetActionByKeyChordInternal(const Control::KeyChord& keys);
 
-        void _SetKeyBinding(winrt::hstring keys, winrt::hstring cmdID);
+        void _SetKeyBinding(KeyBinding binding);
+        void _SetKeyBinding(const Control::KeyChord& keys, const winrt::hstring& cmdID);
+        bool _HasLayoutDependentBindings() const noexcept;
         void _RefreshKeyBindingCaches();
         void _PopulateAvailableActionsWithStandardCommands(std::unordered_map<hstring, Model::ActionAndArgs>& availableActions, std::unordered_set<InternalActionID>& visitedActionIDs) const;
         void _PopulateNameMapWithSpecialCommands(std::unordered_map<hstring, Model::Command>& nameMap) const;
@@ -141,7 +153,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // contain layout-dependent KeyChords, with later bindings winning collisions.
         // _ActionMap is the map of action IDs -> commands defined in this layer
         // These maps are the ones that we deserialize into when parsing the user json and vice-versa
-        std::vector<std::pair<winrt::hstring, winrt::hstring>> _KeyMap;
+        std::vector<KeyBinding> _KeyMap;
+        size_t _layoutDependentBindingCount{};
         std::unordered_map<winrt::hstring, Model::Command> _ActionMap;
 
         // _CumulativeKeyMapCache is the map of key chords -> action IDs defined in all layers, with child layers overriding parent layers

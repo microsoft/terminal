@@ -41,6 +41,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TestGetKeyBindingForAction);
         TEST_METHOD(KeybindingsWithoutVkey);
         TEST_METHOD(RefreshKeyBindings);
+        TEST_METHOD(RefreshSkipsLayoutIndependentBindings);
         TEST_METHOD(EditPreservedKeyBindings);
     };
 
@@ -843,9 +844,11 @@ namespace SettingsModelUnitTests
             { "command": "copy", "id": "Test.Scan", "keys": "ctrl+sc(21)" },
             { "command": "paste", "id": "Test.Virtual", "keys": "ctrl+y" },
             { "command": "quakeMode", "id": "Test.Global", "keys": "win+sc(21)" },
-            { "command": "newTab", "id": "Test.Character", "keys": "ctrl+@" },
-            { "command": "closeTab", "id": "Test.UnavailableOnUS", "keys": "ctrl+\u00a7" }
+            { "command": "newTab", "id": "Test.Character", "keys": "ctrl+@" }
         ])!"));
+        auto characterOnly = implementation::ActionMap::FromJson(VerifyParseSucceeded(R"([
+            { "command": "closeTab", "id": "Test.UnavailableOnUS", "keys": "ctrl+\u00a7" }
+        ])"));
         auto actionMap = implementation::ActionMap::FromJson(VerifyParseSucceeded(R"([
             { "keys": "ctrl+z", "id": null }
         ])"));
@@ -862,7 +865,7 @@ namespace SettingsModelUnitTests
         VERIFY_IS_TRUE(actionMap->IsKeyChordExplicitlyUnbound(ctrlZ));
         VERIFY_ARE_EQUAL('Y', actionMap->GlobalHotkeys().First().Current().Key().Vkey());
         VERIFY_ARE_EQUAL(L"ctrl+shift+2", KeyChordSerialization::ToString(actionMap->GetKeyBindingForAction(L"Test.Character")));
-        VERIFY_IS_NULL(actionMap->GetKeyBindingForAction(L"Test.UnavailableOnUS"));
+        VERIFY_IS_NULL(characterOnly->GetKeyBindingForAction(L"Test.UnavailableOnUS"));
 
         // Copies must retain definitions hidden by collisions, not just the effective bindings.
         auto copied = actionMap->Copy();
@@ -870,13 +873,14 @@ namespace SettingsModelUnitTests
         parent->RefreshKeyBindings();
         actionMap->RefreshKeyBindings();
         copied->RefreshKeyBindings();
+        characterOnly->RefreshKeyBindings();
         VERIFY_ARE_EQUAL(scanCommand, parent->GetActionByKeyChord(ctrlZ));
         VERIFY_ARE_EQUAL(virtualCommand, actionMap->GetActionByKeyChord(ctrlY));
         VERIFY_IS_TRUE(actionMap->IsKeyChordExplicitlyUnbound(ctrlZ), L"A child's unbinding still overrides a parent's scan code.");
         VERIFY_IS_NULL(actionMap->GetKeyBindingForAction(L"Test.Scan"));
         VERIFY_ARE_EQUAL('Z', actionMap->GlobalHotkeys().First().Current().Key().Vkey());
         VERIFY_ARE_EQUAL(L"ctrl+alt+q", KeyChordSerialization::ToString(actionMap->GetKeyBindingForAction(L"Test.Character")));
-        VERIFY_ARE_EQUAL(L"Test.UnavailableOnUS", actionMap->GetActionByKeyChord(KeyChordSerialization::FromString(L"ctrl+\u00a7")).ID());
+        VERIFY_ARE_EQUAL(L"Test.UnavailableOnUS", characterOnly->GetActionByKeyChord(KeyChordSerialization::FromString(L"ctrl+\u00a7")).ID());
         VERIFY_ARE_EQUAL(L"ctrl+alt+q", KeyChordSerialization::ToString(copied->GetKeyBindingForAction(L"Test.Character")));
         VERIFY_ARE_EQUAL(L"Test.Scan", copied->Parents().front()->GetActionByKeyChord(ctrlZ).ID());
         VERIFY_IS_TRUE(parentJson == parent->KeyBindingsToJson());
@@ -885,11 +889,42 @@ namespace SettingsModelUnitTests
         VERIFY_IS_NOT_NULL(ActivateKeyboardLayout(us, 0));
         parent->RefreshKeyBindings();
         actionMap->RefreshKeyBindings();
+        characterOnly->RefreshKeyBindings();
         VERIFY_ARE_EQUAL(virtualCommand, parent->GetActionByKeyChord(ctrlY));
         VERIFY_IS_NULL(parent->GetActionByKeyChord(ctrlZ));
         VERIFY_ARE_EQUAL('Y', actionMap->GlobalHotkeys().First().Current().Key().Vkey());
         VERIFY_ARE_EQUAL(L"ctrl+shift+2", KeyChordSerialization::ToString(actionMap->GetKeyBindingForAction(L"Test.Character")));
-        VERIFY_IS_NULL(actionMap->GetKeyBindingForAction(L"Test.UnavailableOnUS"));
+        VERIFY_IS_NULL(characterOnly->GetKeyBindingForAction(L"Test.UnavailableOnUS"));
+    }
+
+    void KeyBindingsTests::RefreshSkipsLayoutIndependentBindings()
+    {
+        auto parent = implementation::ActionMap::FromJson(VerifyParseSucceeded(R"!([
+            { "command": "copy", "id": "Test.NamedKey", "keys": "ctrl+tab" },
+            { "command": "paste", "id": "Test.VirtualKey", "keys": "ctrl+vk(65)" }
+        ])!"));
+        auto actionMap = implementation::ActionMap::FromJson(VerifyParseSucceeded(R"([
+            { "command": "newTab", "id": "Test.Letter", "keys": "ctrl+y" }
+        ])"));
+        actionMap->AddLeastImportantParent(parent);
+
+        actionMap->KeyBindings();
+        const auto originalCache = actionMap->_ResolvedKeyToActionMapCache;
+        actionMap->RefreshKeyBindings();
+        VERIFY_ARE_EQUAL(originalCache, actionMap->_ResolvedKeyToActionMapCache);
+
+        const KeyChord scan{ VirtualKeyModifiers::Windows, 0, 21 };
+        parent->AddKeyBinding(scan, L"Test.NamedKey");
+        parent->AddKeyBinding(scan, L"Test.NamedKey");
+        actionMap->RefreshKeyBindings();
+        VERIFY_ARE_NOT_EQUAL(originalCache, actionMap->_ResolvedKeyToActionMapCache);
+        VERIFY_ARE_EQUAL(L"Test.NamedKey", actionMap->GetActionByKeyChord(scan).ID());
+
+        parent->DeleteKeyBinding(scan);
+        parent->KeyBindings();
+        const auto parentCache = parent->_ResolvedKeyToActionMapCache;
+        parent->RefreshKeyBindings();
+        VERIFY_ARE_EQUAL(parentCache, parent->_ResolvedKeyToActionMapCache);
     }
 
     void KeyBindingsTests::EditPreservedKeyBindings()
@@ -923,6 +958,6 @@ namespace SettingsModelUnitTests
         const KeyChord vkey{ VirtualKeyModifiers::Control, scan.Vkey(), 0 };
         actionMap->AddKeyBinding(scan, L"Test.Copy");
         VERIFY_IS_TRUE(actionMap->RebindKeys(scan, vkey), L"An equivalent virtual key may replace a scan-code definition.");
-        VERIFY_ARE_EQUAL(KeyChordSerialization::ToString(vkey), actionMap->_KeyMap.back().first);
+        VERIFY_ARE_EQUAL(KeyChordSerialization::ToString(vkey), actionMap->_KeyMap.back().text);
     }
 }

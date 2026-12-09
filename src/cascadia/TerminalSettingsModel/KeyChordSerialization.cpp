@@ -110,25 +110,6 @@ static int32_t parseNumericCode(const std::wstring_view& str, const std::wstring
     throw winrt::hresult_invalid_argument(L"Invalid numeric argument to vk() or sc()");
 }
 
-// Function Description:
-// - Deserializes the given string into a new KeyChord instance. If this
-//   fails to translate the string into a keychord, it will throw a
-//   hresult_invalid_argument exception.
-// - The string should fit the format "[ctrl+][alt+][shift+]<keyName>",
-//   where each modifier is optional, and keyName is either one of the
-//   names listed in the vkeyNamePairs vector above, or is one of 0-9a-zA-Z.
-// Arguments:
-// - hstr: the string to parse into a keychord.
-// Return Value:
-// - a newly constructed KeyChord
-struct ParsedKeyChord
-{
-    VirtualKeyModifiers modifiers{};
-    int32_t vkey{};
-    int32_t scanCode{};
-    wchar_t character{};
-};
-
 static ParsedKeyChord _parse(std::wstring_view wstr)
 {
     using nameToVkeyPair = std::pair<std::wstring_view, int32_t>;
@@ -151,7 +132,10 @@ static ParsedKeyChord _parse(std::wstring_view wstr)
     };
 
     ParsedKeyChord parsed;
-    auto& [modifiers, vkey, scanCode, character] = parsed;
+    auto& modifiers = parsed.modifiers;
+    auto& vkey = parsed.vkey;
+    auto& scanCode = parsed.scanCode;
+    auto& character = parsed.character;
 
     for (const auto& part : til::split_iterator{ wstr, L'+' })
     {
@@ -227,17 +211,14 @@ static ParsedKeyChord _parse(std::wstring_view wstr)
         throw winrt::hresult_invalid_argument(L"Invalid key binding");
     }
 
+    parsed.layoutDependent = scanCode || character;
     return parsed;
 }
 
-static KeyChord _fromString(std::wstring_view wstr)
+KeyChord ParsedKeyChord::Resolve() const
 {
-    if (wstr.empty())
-    {
-        return nullptr;
-    }
-
-    auto [modifiers, vkey, scanCode, character] = _parse(wstr);
+    auto resolvedModifiers = modifiers;
+    auto resolvedVkey = vkey;
     if (character)
     {
         const auto oemVk = VkKeyScanW(character);
@@ -246,14 +227,19 @@ static KeyChord _fromString(std::wstring_view wstr)
             throw winrt::hresult_invalid_argument(L"Invalid key binding");
         }
 
-        vkey = oemVk & 0xff;
+        resolvedVkey = oemVk & 0xff;
         const auto oemModifiers = oemVk >> 8;
-        WI_SetFlagIf(modifiers, VirtualKeyModifiers::Shift, WI_IsFlagSet(oemModifiers, 1U));
-        WI_SetFlagIf(modifiers, VirtualKeyModifiers::Control, WI_IsFlagSet(oemModifiers, 2U));
-        WI_SetFlagIf(modifiers, VirtualKeyModifiers::Menu, WI_IsFlagSet(oemModifiers, 4U));
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Shift, WI_IsFlagSet(oemModifiers, 1U));
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Control, WI_IsFlagSet(oemModifiers, 2U));
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Menu, WI_IsFlagSet(oemModifiers, 4U));
     }
 
-    return KeyChord{ modifiers, vkey, scanCode };
+    return KeyChord{ resolvedModifiers, resolvedVkey, scanCode };
+}
+
+static KeyChord _fromString(std::wstring_view wstr)
+{
+    return wstr.empty() ? nullptr : _parse(wstr).Resolve();
 }
 
 // Function Description:
@@ -355,16 +341,15 @@ winrt::hstring KeyChordSerialization::ToString(const KeyChord& chord)
     return hstring{ _toString(chord) };
 }
 
-bool KeyChordSerialization::IsValidBinding(std::wstring_view text)
+std::optional<ParsedKeyChord> KeyChordSerialization::TryParseBinding(std::wstring_view text)
 {
     try
     {
-        _parse(text);
-        return true;
+        return _parse(text);
     }
     catch (const winrt::hresult_invalid_argument&)
     {
-        return false;
+        return std::nullopt;
     }
 }
 

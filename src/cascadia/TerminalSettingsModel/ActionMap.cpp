@@ -17,11 +17,11 @@ using namespace winrt::Windows::Foundation::Collections;
 
 namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 {
-    static Control::KeyChord ResolveKeyChord(const winrt::hstring& text)
+    Control::KeyChord ActionMap::KeyBinding::Resolve() const
     {
         try
         {
-            return KeyChordSerialization::FromString(text);
+            return chord.Resolve();
         }
         catch (const winrt::hresult_invalid_argument&)
         {
@@ -342,12 +342,12 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
                 const auto userActionHash = Hash(userCmdImpl->ActionAndArgs());
                 if (const auto inboxCmd = inboxActions.find(userActionHash); inboxCmd != inboxActions.end())
                 {
-                    for (auto& [key, cmdID] : _KeyMap)
+                    for (auto& binding : _KeyMap)
                     {
                         // for any of our keys that point to the user action, point them to the inbox action instead
-                        if (cmdID == pair.first)
+                        if (binding.cmdID == pair.first)
                         {
-                            cmdID = inboxCmd->second.ID();
+                            binding.cmdID = inboxCmd->second.ID();
                         }
                     }
 
@@ -559,10 +559,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     {
         for (auto it = _KeyMap.rbegin(); it != _KeyMap.rend(); ++it)
         {
-            const auto& [text, cmdID] = *it;
-            if (const auto keys = ResolveKeyChord(text); keys && keyToActionMap.emplace(keys, cmdID).second)
+            if (const auto keys = it->Resolve(); keys && keyToActionMap.emplace(keys, it->cmdID).second)
             {
-                actionToKeyMap.try_emplace(cmdID, keys);
+                actionToKeyMap.try_emplace(it->cmdID, keys);
             }
         }
 
@@ -658,17 +657,41 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
     void ActionMap::RefreshKeyBindings()
     {
-        _RefreshKeyBindingCaches();
+        if (_HasLayoutDependentBindings())
+        {
+            _RefreshKeyBindingCaches();
+        }
     }
 
-    void ActionMap::_SetKeyBinding(winrt::hstring keys, winrt::hstring cmdID)
+    bool ActionMap::_HasLayoutDependentBindings() const noexcept
     {
-        std::erase_if(_KeyMap, [&](const auto& binding) {
-            return til::equals_insensitive_ascii(binding.first, keys);
+        return _layoutDependentBindingCount != 0 || std::ranges::any_of(_parents, [](const auto& parent) {
+            return parent->_HasLayoutDependentBindings();
         });
-        _KeyMap.emplace_back(std::move(keys), std::move(cmdID));
+    }
+
+    void ActionMap::_SetKeyBinding(KeyBinding binding)
+    {
+        std::erase_if(_KeyMap, [&](const auto& existing) {
+            if (til::equals_insensitive_ascii(existing.text, binding.text))
+            {
+                _layoutDependentBindingCount -= existing.chord.layoutDependent;
+                return true;
+            }
+            return false;
+        });
+        _KeyMap.emplace_back(std::move(binding));
+        _layoutDependentBindingCount += _KeyMap.back().chord.layoutDependent;
         _ResolvedKeyToActionMapCache = nullptr;
         _GlobalHotkeysCache = nullptr;
+    }
+
+    void ActionMap::_SetKeyBinding(const Control::KeyChord& keys, const winrt::hstring& cmdID)
+    {
+        auto text = KeyChordSerialization::ToBindingString(keys);
+        const auto chord = KeyChordSerialization::TryParseBinding(text);
+        THROW_HR_IF(E_INVALIDARG, !chord);
+        _SetKeyBinding({ std::move(text), cmdID, *chord });
     }
 
     com_ptr<ActionMap> ActionMap::Copy() const
@@ -677,6 +700,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         // Binding text --> ID
         actionMap->_KeyMap = _KeyMap;
+        actionMap->_layoutDependentBindingCount = _layoutDependentBindingCount;
 
         // ID --> Command
         actionMap->_ActionMap.reserve(_ActionMap.size());
@@ -831,7 +855,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // (empty id in the _KeyMap indicates the keychord was explicitly unbound)
         const auto action = cmd.ActionAndArgs().Action();
         const auto id = action == ShortcutAction::Invalid ? hstring{} : cmd.ID();
-        _SetKeyBinding(KeyChordSerialization::ToBindingString(keys), id);
+        _SetKeyBinding(keys, id);
         _changeLog.emplace(KeysKey);
     }
 
@@ -995,14 +1019,15 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // - <none>
     void ActionMap::DeleteKeyBinding(const KeyChord& keys)
     {
-        auto text = KeyChordSerialization::ToBindingString(keys);
+        std::optional<KeyBinding> removedBinding;
         const auto keyPair = std::find_if(_KeyMap.rbegin(), _KeyMap.rend(), [&](const auto& binding) {
-            const auto resolved = ResolveKeyChord(binding.first);
+            const auto resolved = binding.Resolve();
             return resolved && resolved.Equals(keys);
         });
         if (keyPair != _KeyMap.rend())
         {
-            text = keyPair->first;
+            removedBinding.emplace(std::move(*keyPair));
+            _layoutDependentBindingCount -= removedBinding->chord.layoutDependent;
             _KeyMap.erase(std::next(keyPair).base());
             _ResolvedKeyToActionMapCache = nullptr;
             _GlobalHotkeysCache = nullptr;
@@ -1011,13 +1036,21 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         // A previous definition or an inherited binding may still bind this chord.
         if (GetActionByKeyChord(keys))
         {
-            _SetKeyBinding(text, L"");
+            if (removedBinding)
+            {
+                removedBinding->cmdID.clear();
+                _SetKeyBinding(std::move(*removedBinding));
+            }
+            else
+            {
+                _SetKeyBinding(keys, L"");
+            }
         }
     }
 
     void ActionMap::AddKeyBinding(Control::KeyChord keys, const winrt::hstring& cmdID)
     {
-        _SetKeyBinding(KeyChordSerialization::ToBindingString(keys), cmdID);
+        _SetKeyBinding(keys, cmdID);
         _changeLog.emplace(KeysKey);
         _RefreshKeyBindingCaches();
     }
@@ -1248,11 +1281,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             _ActionMap.emplace(newID, cmd);
 
             // update _KeyMap so that all keys that pointed to the old ID now point to the new ID
-            for (auto& [keys, cmdID] : _KeyMap)
+            for (auto& binding : _KeyMap)
             {
-                if (cmdID == oldID)
+                if (binding.cmdID == oldID)
                 {
-                    cmdID = newID;
+                    binding.cmdID = newID;
                 }
             }
         }
