@@ -48,6 +48,7 @@ namespace winrt::TerminalApp::implementation
         winrt::TerminalApp::ContentManager ContentManager();
 
         til::typed_event<winrt::Windows::Foundation::IInspectable, winrt::TerminalApp::SettingsLoadEventArgs> SettingsChanged;
+        til::typed_event<winrt::Windows::Foundation::IInspectable, winrt::Windows::Foundation::IInspectable> KeyboardLayoutChanged;
 
     private:
         bool _isElevated{ false };
@@ -61,10 +62,11 @@ namespace winrt::TerminalApp::implementation
         bool _loadedInitialSettings = false;
 
         std::shared_ptr<ThrottledFunc<>> _reloadSettings;
+        std::shared_ptr<ThrottledFunc<>> _reloadKeyBindings;
 
         std::vector<Microsoft::Terminal::Settings::Model::SettingsLoadWarnings> _warnings{};
 
-        // These fields invoke _reloadSettings and must be destroyed before _reloadSettings.
+        // The notifier and file watcher must be destroyed before their throttled callbacks.
         // (C++ destroys members in reverse-declaration-order.)
         winrt::com_ptr<LanguageProfileNotifier> _languageProfileNotifier;
         wil::unique_folder_change_reader_nothrow _reader;
@@ -74,6 +76,7 @@ namespace winrt::TerminalApp::implementation
         void _ApplyLanguageSettingChange() noexcept;
 
         [[nodiscard]] HRESULT _TryLoadSettings() noexcept;
+        void _ReloadKeyBindings() noexcept;
         void _ProcessLazySettingsChanges();
         void _RegisterSettingsChange();
 

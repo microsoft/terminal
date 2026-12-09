@@ -134,13 +134,15 @@ namespace winrt::TerminalApp::implementation
         _isElevated = ::Microsoft::Console::Utils::IsRunningElevated();
         _canDragDrop = ::Microsoft::Console::Utils::CanUwpDragDrop();
 
+        const auto dispatcher = DispatcherQueue::GetForCurrentThread();
+        const til::throttled_func_options reloadOptions{
+            .delay = std::chrono::milliseconds{ 100 },
+            .debounce = true,
+            .trailing = true,
+        };
         _reloadSettings = std::make_shared<ThrottledFunc<>>(
-            DispatcherQueue::GetForCurrentThread(),
-            til::throttled_func_options{
-                .delay = std::chrono::milliseconds{ 100 },
-                .debounce = true,
-                .trailing = true,
-            },
+            dispatcher,
+            reloadOptions,
             [weakSelf = get_weak()]() {
                 if (auto self{ weakSelf.get() })
                 {
@@ -148,10 +150,18 @@ namespace winrt::TerminalApp::implementation
                 }
             });
 
+        _reloadKeyBindings = std::make_shared<ThrottledFunc<>>(
+            dispatcher,
+            reloadOptions,
+            [weakSelf = get_weak()]() {
+                if (const auto self = weakSelf.get(); self && self->_settings)
+                {
+                    self->_ReloadKeyBindings();
+                }
+            });
         _languageProfileNotifier = winrt::make_self<LanguageProfileNotifier>([this]() {
-            // TODO: This is really bad, because we reset any current user customizations.
-            // See GH#11522.
-            ReloadSettingsThrottled();
+            // Let TSF finish activating the layout before resolving any key bindings.
+            _reloadKeyBindings->Run();
         });
 
         // Do this here, rather than at the top of main. This will prevent us from
@@ -415,6 +425,14 @@ namespace winrt::TerminalApp::implementation
     {
         _reloadSettings->Run();
     }
+
+    void AppLogic::_ReloadKeyBindings() noexcept
+    try
+    {
+        _settings.ActionMap().RefreshKeyBindings();
+        KeyboardLayoutChanged.raise(*this, nullptr);
+    }
+    CATCH_LOG()
 
     // This is a continuation of AppLogic::Create() and includes the more expensive parts.
     void AppLogic::NotifyRootInitialized()
