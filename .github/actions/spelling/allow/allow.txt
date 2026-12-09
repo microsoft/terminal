@@ -67,6 +67,7 @@ Remappings
 reserialization
 reserializes
 Retargets
+ris
 rlig
 rubyw
 runtimes
