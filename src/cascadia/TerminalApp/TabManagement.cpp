@@ -275,16 +275,6 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Duplicates the current focused tab
-    void TerminalPage::_DuplicateFocusedTab()
-    {
-        if (const auto activeTab{ _GetFocusedTabImpl() })
-        {
-            _DuplicateTab(*activeTab);
-        }
-    }
-
-    // Method Description:
     // - Duplicates specified tab
     // Arguments:
     // - tab: tab to duplicate

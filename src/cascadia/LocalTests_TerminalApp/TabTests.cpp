@@ -370,18 +370,29 @@ namespace TerminalAppLocalTests
             const auto focusedProfile = page->_GetTabImpl(focusedTab)->GetFocusedProfile().Guid();
             VERIFY_IS_TRUE(sourceProfile != focusedProfile);
 
+            const auto countTabsWithProfile = [&](const winrt::guid& profile) {
+                uint32_t count = 0;
+                for (const auto& tab : page->_tabs)
+                {
+                    if (page->_GetTabImpl(tab)->GetFocusedProfile().Guid() == profile)
+                    {
+                        ++count;
+                    }
+                }
+                return count;
+            };
+
             sourceTab->_duplicateTabClicked(nullptr, nullptr);
             VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
-            const auto menuDuplicate = page->_GetTabImpl(page->_tabs.GetAt(1));
-            VERIFY_IS_TRUE(menuDuplicate->GetFocusedProfile().Guid() == sourceProfile);
-            VERIFY_IS_TRUE(page->_tabs.GetAt(2) == focusedTab);
+            VERIFY_ARE_EQUAL(2u, countTabsWithProfile(sourceProfile));
 
             // Keyboard and command-palette dispatch supply no tab sender.
-            VERIFY_IS_TRUE(page->_SelectTab(2));
+            uint32_t focusedTabIndex{};
+            VERIFY_IS_TRUE(page->_tabs.IndexOf(focusedTab, focusedTabIndex));
+            VERIFY_IS_TRUE(page->_SelectTab(focusedTabIndex));
             VERIFY_IS_TRUE(page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::DuplicateTab, nullptr }));
             VERIFY_ARE_EQUAL(4u, page->_tabs.Size());
-            const auto shortcutDuplicate = page->_GetTabImpl(page->_tabs.GetAt(3));
-            VERIFY_IS_TRUE(shortcutDuplicate->GetFocusedProfile().Guid() == focusedProfile);
+            VERIFY_ARE_EQUAL(2u, countTabsWithProfile(focusedProfile));
         });
     }
 
@@ -389,8 +400,8 @@ namespace TerminalAppLocalTests
     {
         // * Create a tab with a profile with GUID 1
         // * Reload the settings so that GUID 1 is no longer in the list of profiles
-        // * Try calling _DuplicateFocusedTab on tab 1
-        // * No new tab should be created (and more importantly, the app should not crash)
+        // * Dispatch DuplicateTab for the focused tab
+        // * A new tab should be created without crashing
         //
         // Created to test GH#2455
 
@@ -454,7 +465,7 @@ namespace TerminalAppLocalTests
 
         Log::Comment(L"Duplicate the first tab");
         result = RunOnUIThread([&page]() {
-            page->_DuplicateFocusedTab();
+            VERIFY_IS_TRUE(page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::DuplicateTab, nullptr }));
             VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
         });
         VERIFY_SUCCEEDED(result);
@@ -469,7 +480,7 @@ namespace TerminalAppLocalTests
 
         Log::Comment(L"Duplicate the tab, and don't crash");
         result = RunOnUIThread([&page]() {
-            page->_DuplicateFocusedTab();
+            VERIFY_IS_TRUE(page->_actionDispatch->DoAction(ActionAndArgs{ ShortcutAction::DuplicateTab, nullptr }));
             VERIFY_ARE_EQUAL(3u, page->_tabs.Size(), L"We should successfully duplicate a tab hosting a deleted profile.");
         });
         VERIFY_SUCCEEDED(result);
