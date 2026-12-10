@@ -703,6 +703,13 @@ namespace winrt::TerminalApp::implementation
             {
                 CreateTabFromConnection(std::move(_startupConnection));
             }
+            else if (const auto commandline = std::exchange(_startupCommandline, nullptr))
+            {
+                const auto restoreActionCount = _startupActions.size();
+                const auto& actions = winrt::get_self<CommandlineArgs>(commandline)->ParsedArgs().GetStartupActions();
+                _startupActions.insert(_startupActions.end(), actions.begin(), actions.end());
+                ProcessStartupActions(std::move(_startupActions), commandline.CurrentDirectory(), commandline.CurrentEnvironment(), restoreActionCount);
+            }
             else if (!_startupActions.empty())
             {
                 ProcessStartupActions(std::move(_startupActions));
@@ -724,9 +731,11 @@ namespace winrt::TerminalApp::implementation
     // - cwd: If not empty, we should try switching to this provided directory
     //   while processing these actions. This will allow something like `wt -w 0
     //   nt -d .` from inside another directory to work as expected.
+    // - actionsBeforeContextSwitch: number of actions to run in the original directory/environment
+    //   before applying the virtual directory/environment coming from the CLI.
     // Return Value:
     // - <none>
-    safe_void_coroutine TerminalPage::ProcessStartupActions(std::vector<ActionAndArgs> actions, const winrt::hstring cwd, const winrt::hstring env)
+    safe_void_coroutine TerminalPage::ProcessStartupActions(std::vector<ActionAndArgs> actions, const winrt::hstring cwd, const winrt::hstring env, size_t actionsBeforeContextSwitch)
     {
         const auto strong = get_strong();
 
@@ -744,11 +753,6 @@ namespace winrt::TerminalApp::implementation
                 _WindowProperties.VirtualEnvVars(originalVirtualEnv);
             }
         });
-        if (!cwd.empty())
-        {
-            _WindowProperties.VirtualWorkingDirectory(cwd);
-            _WindowProperties.VirtualEnvVars(env);
-        }
 
         // The current TerminalWindow & TerminalPage architecture is rather instable
         // and fails to start up if the first tab isn't created synchronously.
@@ -772,6 +776,12 @@ namespace winrt::TerminalApp::implementation
             if (suspend)
             {
                 co_await wil::resume_foreground(Dispatcher(), CoreDispatcherPriority::Low);
+            }
+
+            if (i == actionsBeforeContextSwitch && !cwd.empty())
+            {
+                _WindowProperties.VirtualWorkingDirectory(cwd);
+                _WindowProperties.VirtualEnvVars(env);
             }
 
             _actionDispatch->DoAction(actions[i]);
@@ -4239,9 +4249,10 @@ namespace winrt::TerminalApp::implementation
     // - actions: a list of Actions to process on startup.
     // Return Value:
     // - <none>
-    void TerminalPage::SetStartupActions(std::vector<ActionAndArgs> actions)
+    void TerminalPage::SetStartupActions(std::vector<ActionAndArgs> actions, winrt::TerminalApp::CommandlineArgs commandline)
     {
         _startupActions = std::move(actions);
+        _startupCommandline = std::move(commandline);
     }
 
     void TerminalPage::SetStartupConnection(ITerminalConnection connection)
