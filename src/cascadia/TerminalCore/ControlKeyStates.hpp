@@ -131,6 +131,11 @@ public:
         return IsAnyFlagSet(RightAltPressed | LeftAltPressed | RightCtrlPressed | LeftCtrlPressed | ShiftPressed);
     }
 
+    constexpr bool IsCapsLockOn() const noexcept
+    {
+        return IsAnyFlagSet(CapslockOn);
+    }
+
 private:
     constexpr bool AreAllFlagsSet(ControlKeyStates mask) const noexcept
     {
