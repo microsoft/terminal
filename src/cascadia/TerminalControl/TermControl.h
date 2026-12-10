@@ -422,6 +422,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _coreRaisedNotice(const IInspectable& s, const Control::NoticeEventArgs& args);
         void _coreWarningBell(const IInspectable& sender, const IInspectable& args);
         void _coreOutputIdle(const IInspectable& sender, const IInspectable& args);
+        void _updateMounted();
 
         winrt::Windows::Foundation::Point _toPosInDips(const Core::Point terminalCellPos);
         void _throttledUpdateScrollbar(const ScrollBarUpdate& update);
@@ -466,6 +467,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             til::event_revoker ShowNotification;
             til::event_revoker RefreshQuickFixUI;
             til::event_revoker WindowSizeChanged;
+            Windows::UI::Xaml::FrameworkElement::Loaded_revoker Loaded;
+            Windows::UI::Xaml::FrameworkElement::Unloaded_revoker Unloaded;
 
             // These are set up in _InitializeTerminal
             til::event_revoker RendererWarning;
