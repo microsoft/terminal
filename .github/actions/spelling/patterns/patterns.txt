@@ -299,3 +299,6 @@ equals_insensitive_ascii\("\w+", "\w+"
 
 # ignore long runs of a single character:
 \b([A-Za-z])\g{-1}{3,}\b
+
+# ignore things which are obviously GUIDs (hex, maybe with 0x, with , or - or space as separators)
+^\s*(GUID|Guid|guid).*?([A-Fa-f0-9,x-]+)
