@@ -87,5 +87,13 @@ TRACELOGGING_DECLARE_PROVIDER(g_hConhostV2EventTraceProvider);
 // TODO: MSFT 9355094 Find a better way of doing this. http://osgvsowi/9355094
 [[nodiscard]] constexpr NTSTATUS NTSTATUS_FROM_HRESULT(HRESULT hr) noexcept
 {
+    if (WI_IsFlagSet(hr, FACILITY_NT_BIT))
+    {
+        return hr & ~FACILITY_NT_BIT;
+    }
+    if (hr == E_NOTIMPL)
+    {
+        return STATUS_NOT_IMPLEMENTED;
+    }
     return NTSTATUS_FROM_WIN32(HRESULT_CODE(hr));
 }
