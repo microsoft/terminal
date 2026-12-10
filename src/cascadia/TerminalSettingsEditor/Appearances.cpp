@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "Appearances.h"
 
+#include "../../renderer/inc/CSSLengthPercentage.h"
 #include "../WinRTUtils/inc/Utils.h"
 
 #include "EnumEntry.h"
@@ -606,6 +607,122 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    float AppearanceViewModel::FontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto size = fontInfo.FontSize();
+
+        if (size > 0)
+        {
+            return size;
+        }
+        else
+        {
+            const auto height = CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str());
+            return height.Resolve(12.0f, 96.0f, 16.0f, 8.0f);
+        }
+    }
+
+    void AppearanceViewModel::FontSize(float value)
+    {
+        if (std::isnan(value))
+        {
+            ClearFontSize();
+        }
+        else if (FontSize() != value)
+        {
+            const auto fontInfo = _appearance.SourceProfile().FontInfo();
+
+            if (ConhostFontSize())
+            {
+                fontInfo.CellHeight(til::hstring_format(FMT_COMPILE(L"{:.6g}px"), value));
+            }
+            else
+            {
+                fontInfo.FontSize(value);
+            }
+
+            _notifyFontSizeChanges();
+        }
+    }
+
+    bool AppearanceViewModel::HasFontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        return fontInfo.HasFontSize() || (ConhostFontSize() && fontInfo.HasCellHeight());
+    }
+
+    void AppearanceViewModel::ClearFontSize()
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto usedCellHeight = ConhostFontSize();
+
+        fontInfo.ClearFontSize();
+
+        // ClearFontSize() may now reveal an inherited conhost font size, in which case
+        // the CellHeight must be cleared as well (it may be "" from ConhostFontSize(false)).
+        if (usedCellHeight || fontInfo.FontSize() <= 0)
+        {
+            fontInfo.ClearCellHeight();
+        }
+
+        _notifyFontSizeChanges();
+    }
+
+    Model::FontConfig AppearanceViewModel::FontSizeOverrideSource() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+
+        if (ConhostFontSize())
+        {
+            if (const auto source = fontInfo.CellHeightOverrideSource())
+            {
+                return source;
+            }
+        }
+
+        return fontInfo.FontSizeOverrideSource();
+    }
+
+    bool AppearanceViewModel::ConhostFontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto height = CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str());
+        return fontInfo.FontSize() <= 0 && height.Reference() != CSSLengthPercentage::ReferenceFrame::None;
+    }
+
+    void AppearanceViewModel::ConhostFontSize(bool value)
+    {
+        if (ConhostFontSize() == value)
+        {
+            return;
+        }
+
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        fontInfo.ClearFontSize();
+        fontInfo.ClearCellHeight();
+
+        // If the parent doesn't already provide the requested mode, override it.
+        // An empty CellHeight is serialized as null and suppresses an inherited pixel height.
+        if (ConhostFontSize() != value)
+        {
+            fontInfo.FontSize(value ? 0.0f : 12.0f);
+            fontInfo.CellHeight(value ? L"16px" : L"");
+        }
+
+        _notifyFontSizeChanges();
+    }
+
+    winrt::hstring AppearanceViewModel::FontSizeDescription() const
+    {
+        return ConhostFontSize() ? RS_(L"Profile_FontSizeInPixelsDescription") : RS_(L"Profile_FontSize/Description");
+    }
+
+    void AppearanceViewModel::_notifyFontSizeChanges()
+    {
+        _NotifyChanges(L"FontSize", L"HasFontSize", L"ConhostFontSize", L"FontSizeDescription", L"LineHeight", L"HasLineHeight");
+    }
+
     double AppearanceViewModel::_parseCellSizeValue(const hstring& val) const
     {
         const auto str = val.c_str();
@@ -656,7 +773,41 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     void AppearanceViewModel::LineHeight(const double value)
     {
-        CELL_SIZE_SETTER(CellHeight, LineHeight);
+        if (ConhostFontSize())
+        {
+            return;
+        }
+
+        std::wstring str;
+        if (value >= 0.1 && value <= 10.0)
+        {
+            str = fmt::format(FMT_COMPILE(L"{:.6g}"), value);
+        }
+
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        if (fontInfo.CellHeight() == str)
+        {
+            return;
+        }
+
+        if (str.empty())
+        {
+            fontInfo.ClearCellHeight();
+
+            // Clearing may reveal a pixel height inherited from a parent with conhost font sizing.
+            // It doesn't apply here, since ConhostFontSize(false) overrode the font size.
+            // This must happen before notifying, or the NumberBox will clamp and write back that height.
+            if (!ConhostFontSize() && CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str()).Reference() == CSSLengthPercentage::ReferenceFrame::Absolute)
+            {
+                fontInfo.CellHeight(L"");
+            }
+        }
+        else
+        {
+            fontInfo.CellHeight(str);
+        }
+
+        _notifyFontSizeChanges();
     }
 
     void AppearanceViewModel::CellWidth(const double value)
@@ -667,7 +818,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     bool AppearanceViewModel::HasLineHeight() const
     {
         const auto fontInfo = _appearance.SourceProfile().FontInfo();
-        return fontInfo.HasCellHeight();
+        return fontInfo.HasCellHeight() && !fontInfo.CellHeight().empty();
     }
 
     bool AppearanceViewModel::HasCellWidth() const
@@ -1224,6 +1375,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
 
         Automation::AutomationProperties::SetFullDescription(ShowAllFontsCheckbox(), RS_(L"Profile_FontFaceShowAllFonts/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetFullDescription(ConhostFontSize(), RS_(L"Profile_ConhostFontSizeDescription/Text"));
         Automation::AutomationProperties::SetFullDescription(UseDesktopImageCheckBox(), RS_(L"Profile_UseDesktopImage/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
         Automation::AutomationProperties::SetName(BackgroundImageBrowse(), RS_(L"Profile_BackgroundImageBrowse/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
 
