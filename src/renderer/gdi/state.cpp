@@ -635,6 +635,8 @@ GdiEngine::~GdiEngine()
         lf.lfWidth = FontDesired.IsTrueTypeFont() ? 0 : lroundf(FontDesired.GetCellWidth().Resolve(0, dpi, 12, 0));
         lf.lfWeight = FontDesired.GetWeight();
 
+        FontDesired.FillLegacyNameBuffer(lf.lfFaceName);
+
         // If we're searching for Terminal, our supported Raster Font, then we must use OEM_CHARSET.
         // If the System's Non-Unicode Setting is set to English (United States) which is 437
         // and we try to enumerate Terminal with the console codepage as 932, that will turn into SHIFTJIS_CHARSET.
@@ -651,15 +653,25 @@ GdiEngine::~GdiEngine()
         }
         else
         {
-            CHARSETINFO csi;
-            if (!TranslateCharsetInfo((DWORD*)IntToPtr(FontDesired.GetCodePage()), &csi, TCI_SRCCODEPAGE))
-            {
-                // if we failed to translate from codepage to charset, choose our charset depending on what kind of font we're
-                // dealing with. Raster Fonts need to be presented with the OEM charset, while TT fonts need to be ANSI.
-                csi.ciCharset = FontDesired.IsTrueTypeFont() ? ANSI_CHARSET : OEM_CHARSET;
-            }
+            // GDI penalizes a charset mismatch (65000) far more than a face name mismatch (10000).
+            // So, a code page charset like GB2312 (936) would replace Consolas, etc., with NSimSun.
+            // We can check if the font is installed and then use DEFAULT_CHARSET (penalty = 2) instead.
+            // EnumFontFamiliesExW returns 1 if it enumerated nothing and requires lfPitchAndFamily to be 0 (it's set below).
+            lf.lfCharSet = DEFAULT_CHARSET;
+            const auto installed = lf.lfFaceName[0] && !EnumFontFamiliesExW(hdcTemp.get(), &lf, [](auto...) noexcept { return 0; }, 0, 0);
 
-            lf.lfCharSet = (BYTE)csi.ciCharset;
+            if (!installed)
+            {
+                CHARSETINFO csi;
+                if (!TranslateCharsetInfo((DWORD*)IntToPtr(FontDesired.GetCodePage()), &csi, TCI_SRCCODEPAGE))
+                {
+                    // if we failed to translate from codepage to charset, choose our charset depending on what kind of font we're
+                    // dealing with. Raster Fonts need to be presented with the OEM charset, while TT fonts need to be ANSI.
+                    csi.ciCharset = FontDesired.IsTrueTypeFont() ? ANSI_CHARSET : OEM_CHARSET;
+                }
+
+                lf.lfCharSet = (BYTE)csi.ciCharset;
+            }
         }
 
         lf.lfQuality = DRAFT_QUALITY;
@@ -676,8 +688,6 @@ GdiEngine::~GdiEngine()
         // "desired font info" instead. In any case, changing this constant now without understanding the
         // entire system behind it (I certainly don't) would probably just exchange one bug with another.
         lf.lfPitchAndFamily = (FIXED_PITCH | FF_MODERN);
-
-        FontDesired.FillLegacyNameBuffer(lf.lfFaceName);
 
         struct FontStyle
         {
