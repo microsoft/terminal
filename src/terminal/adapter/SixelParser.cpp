@@ -90,7 +90,15 @@ std::function<bool(wchar_t)> SixelParser::DefineImage(const VTInt macroParameter
         _state = States::Normal;
         _parameters.clear();
         return [&](const auto ch) {
-            _parseCommandChar(ch);
+            try
+            {
+                _parseCommandChar(ch);
+            }
+            catch (...)
+            {
+                // Ignore all further content.
+                return false;
+            }
             return true;
         };
     }
@@ -234,10 +242,18 @@ void SixelParser::_executeNextLine()
     _executeCarriageReturn();
     _imageLineCount++;
     _maybeFlushImageBuffer();
-    _imageCursor.y += _sixelHeight;
-    _availablePixelHeight -= _sixelHeight;
-    _resizeImageBuffer(_sixelHeight);
-    _fillImageBackgroundWhenScrolled();
+    // If we don't have any available pixel height, that means the image has
+    // extended beyond the bottom of the display and we haven't triggered a
+    // a scroll (because sixel display mode is enabled). In this state, there
+    // is no point in extending the image any further, because the additional
+    // content will never be seen, so we'll just be wasting memory.
+    if (_availablePixelHeight > 0)
+    {
+        _imageCursor.y += _sixelHeight;
+        _availablePixelHeight -= _sixelHeight;
+        _resizeImageBuffer(_sixelHeight);
+        _fillImageBackgroundWhenScrolled();
+    }
 }
 
 void SixelParser::_executeMoveToHome()
@@ -387,7 +403,7 @@ void SixelParser::_updateRasterAttributes(const VTParameters& rasterAttributes)
 
     // And while not documented, we know from testing on a VT330 that the raster
     // attributes command should also trigger a carriage return. This applies
-    // regardless of whether the requested aspect ratio is valid or not.
+    // regardless of whether or not the requested aspect ratio is valid.
     _executeCarriageReturn();
 }
 
@@ -658,9 +674,12 @@ void SixelParser::_initImageBuffer()
 
 void SixelParser::_resizeImageBuffer(const til::CoordType requiredHeight)
 {
-    const auto requiredSize = (_imageCursor.y + requiredHeight) * _imageMaxWidth;
-    if (static_cast<size_t>(requiredSize) > _imageBuffer.size())
+    const auto requiredSize = gsl::narrow<size_t>((static_cast<til::HugeCoordType>(_imageCursor.y) + requiredHeight) * _imageMaxWidth);
+    if (requiredSize > _imageBuffer.size())
     {
+        // Limiting the buffer size does not just defend against OOM,
+        // it also prevents integer overflow in later parts of the code.
+        THROW_HR_IF(E_INVALIDARG, requiredSize > 128 * 1024 * 1024 / sizeof(IndexedPixel));
         static constexpr auto transparentPixel = IndexedPixel{ .transparent = true };
         _imageBuffer.resize(requiredSize, transparentPixel);
     }
@@ -823,12 +842,12 @@ void SixelParser::_writeToImageBuffer(int sixelValue, int repeatCount)
 
 #pragma warning(pop)
 
-void SixelParser::_eraseImageBufferRows(const int rowCount, const til::CoordType rowOffset) noexcept
+void SixelParser::_eraseImageBufferRows(const int rowCount, const til::CoordType rowOffset)
 {
-    const auto pixelCount = rowCount * _cellSize.height;
-    const auto bufferOffset = rowOffset * _cellSize.height * _imageMaxWidth;
-    const auto bufferOffsetEnd = bufferOffset + pixelCount * _imageMaxWidth;
-    if (static_cast<size_t>(bufferOffsetEnd) >= _imageBuffer.size()) [[unlikely]]
+    const auto pixelCount = gsl::narrow<til::CoordType>(static_cast<til::HugeCoordType>(rowCount) * _cellSize.height);
+    const auto bufferOffset = static_cast<til::HugeCoordType>(rowOffset) * _cellSize.height * _imageMaxWidth;
+    const auto bufferOffsetEnd = bufferOffset + static_cast<til::HugeCoordType>(pixelCount) * _imageMaxWidth;
+    if (bufferOffsetEnd >= gsl::narrow_cast<til::HugeCoordType>(_imageBuffer.size())) [[unlikely]]
     {
         _decreaseFilledBackgroundHeight(_imageCursor.y);
         _imageBuffer.clear();
@@ -837,9 +856,14 @@ void SixelParser::_eraseImageBufferRows(const int rowCount, const til::CoordType
     else
     {
         _decreaseFilledBackgroundHeight(pixelCount);
-        _imageBuffer.erase(_imageBuffer.begin() + bufferOffset, _imageBuffer.begin() + bufferOffsetEnd);
-        _imageCursor.y -= pixelCount;
+        const auto beg = gsl::narrow_cast<ptrdiff_t>(bufferOffset);
+        const auto end = gsl::narrow_cast<ptrdiff_t>(bufferOffsetEnd);
+        _imageBuffer.erase(_imageBuffer.begin() + beg, _imageBuffer.begin() + end);
+        _imageCursor.y = std::max(_imageCursor.y - pixelCount, 0);
     }
+
+    // Make room for the next sixel, even if we just cleared the buffer.
+    _resizeImageBuffer(_sixelHeight);
 }
 
 void SixelParser::_maybeFlushImageBuffer(const bool endOfSequence)

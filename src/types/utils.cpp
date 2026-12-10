@@ -10,6 +10,7 @@
 #include "inc/colorTable.hpp"
 
 #include <icu.h>
+#include <shlwapi.h>
 
 using namespace Microsoft::Console;
 
@@ -172,7 +173,7 @@ std::optional<til::color> Utils::ColorFromXTermColor(const std::wstring_view str
 //      spec2: a color in the following format:
 //          "#<red><green><blue>"
 //
-//   In both specs, <color> is a value contains up to 4 hex digits, upper or lower case.
+//   In both specs, <color> is a value contains up to 4 hex digits, uppercase or lowercase.
 // Arguments:
 // - string - The string containing the color spec string to parse.
 // Return Value:
@@ -544,7 +545,7 @@ bool Utils::HexToUint(const wchar_t wch,
 // - wstr - String to convert.
 // - value - receives the int value of the string
 // Return Value:
-// - true iff the string is a unsigned integer string.
+// - true iff the string is an unsigned integer string.
 bool Utils::StringToUint(const std::wstring_view wstr,
                          unsigned int& value)
 {
@@ -1200,7 +1201,7 @@ const wchar_t* Utils::FindActionableControlCharacter(const wchar_t* beg, const s
             goto plainSearch;
         }
 
-        const auto wch = vld1q_u16(it);
+        const auto wch = vld1q_u16(reinterpret_cast<const uint16_t*>(it));
         const auto a = vcleq_u16(wch, vdupq_n_u16(0x1f));
         const auto b = vcleq_u16(vsubq_u16(wch, vdupq_n_u16(0x7f)), vdupq_n_u16(0x20));
         const auto c = vorrq_u16(a, b);
@@ -1235,6 +1236,38 @@ plainSearch:
     }
 
     return it;
+}
+
+// Returns true if it's a valid path to a directory.
+bool Utils::IsValidDirectory(const wchar_t* path) noexcept
+{
+    if (path == nullptr || *path == L'\0')
+    {
+        return false;
+    }
+
+    WIN32_FILE_ATTRIBUTE_DATA data;
+    const auto ok = GetFileAttributesExW(path, GetFileExInfoStandard, &data);
+    return ok && (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+std::wstring Utils::FileUriToPath(const std::wstring_view uri)
+{
+    THROW_HR_IF(E_INVALIDARG, uri.find(L'\0') != std::wstring_view::npos);
+
+    // PathCreateFromUrlW supports writing to the input pointer,
+    // and the resulting path can never be longer than the URI.
+    std::wstring path{ uri };
+    auto length = gsl::narrow<DWORD>(path.size());
+
+    // > dwFlags: Reserved. Set this parameter to NULL.
+    // What is this? Unsanitized, undocumented flags in MY broken-by-default shell API? Unthinkable!
+    // Without URL_UNESCAPE_AS_UTF8, PathCreateFromUrlW would translate %XY percent
+    // encoded bytes 1:1 to wchar_t, i.e. the parsing would be functionally ASCII-only.
+    THROW_IF_FAILED(PathCreateFromUrlW(path.c_str(), path.data(), &length, URL_UNESCAPE_AS_UTF8));
+
+    path.resize(length);
+    return path;
 }
 
 #pragma warning(pop)

@@ -214,7 +214,9 @@ til::CoordType ROW::GetReadableColumnCount() const noexcept
     {
         return _columnCount - _doubleBytePadded;
     }
-    return (_columnCount - (_doubleBytePadded << 1)) >> 1;
+    // NOTE: `/ 2` differs from `>> 1` in that `-1 >> 1` is -1, whereas `-1 / 2` is 0.
+    // The difference matters here, because `_columnCount` can be 1, while `_doubleBytePadded` is true.
+    return (_columnCount - 2 * _doubleBytePadded) / 2;
 }
 
 // Routine Description:
@@ -336,7 +338,7 @@ void ROW::_init() noexcept
 
     do
     {
-        vst1q_u16(chars, whitespace);
+        vst1q_u16(reinterpret_cast<uint16_t*>(chars), whitespace);
         vst1q_u16(charOffsets, offsets);
         offsets = vaddq_u16(offsets, increment);
         chars += 8;
@@ -350,7 +352,7 @@ void ROW::_init() noexcept
     std::iota(_charOffsets.begin(), _charOffsets.end(), uint16_t{ 0 });
 #endif
 
-#pragma warning(push)
+#pragma warning(pop)
 }
 
 void ROW::CopyFrom(const ROW& source)
@@ -864,6 +866,9 @@ catch (...)
 {
     colEndDirty = row._adjustForward(colEndDirty);
 
+    // NOTE: For invalid inputs, chEndDirty may end up being out of bounds.
+    // However, it cannot overflow, because a `std::wstring_view` can never be larger
+    // than `SIZE_MAX / sizeof(wchar_t)` and a ROW cannot be wider than `UINT16_MAX`.
     const uint16_t trailingSpaces = colEndDirty - colEnd;
     const auto chEndDirtyOld = row._uncheckedCharOffset(colEndDirty);
     const auto chEndDirty = chBegDirty + charsConsumed + leadingSpaces + trailingSpaces;
@@ -914,6 +919,8 @@ void ROW::_resizeChars(uint16_t colEndDirty, uint16_t chBegDirty, size_t chEndDi
     const auto diff = chEndDirty - chEndDirtyOld;
     const auto currentLength = _charSize();
     const auto newLength = currentLength + diff;
+
+    THROW_HR_IF(E_INVALIDARG, newLength > CharOffsetsMask);
 
     if (newLength <= _chars.size())
     {
@@ -1143,6 +1150,13 @@ til::CoordType ROW::GetTrailingColumnAtCharOffset(const ptrdiff_t offset) const 
     return _createCharToColumnMapper(offset).GetTrailingColumnAt(offset);
 }
 
+uint16_t ROW::GetCharOffset(til::CoordType col) const noexcept
+{
+    const auto columns = GetReadableColumnCount();
+    const auto colBeg = clamp(col, 0, columns);
+    return _uncheckedCharOffset(gsl::narrow_cast<size_t>(colBeg));
+}
+
 DelimiterClass ROW::DelimiterClassAt(til::CoordType column, const std::wstring_view& wordDelimiters) const noexcept
 {
     const auto col = _clampedColumn(column);
@@ -1245,6 +1259,12 @@ const std::optional<ScrollbarData>& ROW::GetScrollbarData() const noexcept
 void ROW::SetScrollbarData(std::optional<ScrollbarData> data) noexcept
 {
     _promptData = data;
+}
+
+void ROW::SetScrollbarData(std::nullopt_t) noexcept
+{
+    // Avoid copying the unused payload of an empty optional.
+    _promptData.reset();
 }
 
 void ROW::StartPrompt() noexcept

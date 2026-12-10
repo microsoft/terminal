@@ -28,6 +28,11 @@ void Terminal::ReturnResponse(const std::wstring_view response)
     }
 }
 
+bool Terminal::IsConPTY() const noexcept
+{
+    return false;
+}
+
 Microsoft::Console::VirtualTerminal::StateMachine& Terminal::GetStateMachine() noexcept
 {
     return *_stateMachine;
@@ -86,15 +91,19 @@ void Terminal::SetWindowTitle(const std::wstring_view title)
     _assertLocked();
     if (!_suppressApplicationTitle)
     {
-        _title.emplace(title.empty() ? _startingTitle : title);
-        _pfnTitleChanged(_title.value());
+        _title.reset();
+        if (!title.empty())
+        {
+            _title.emplace(title);
+        }
+        _pfnTitleChanged(GetConsoleTitle());
     }
 }
 
-CursorType Terminal::GetUserDefaultCursorStyle() const noexcept
+std::pair<CursorType, bool> Terminal::GetUserDefaultCursorStyle() const noexcept
 {
     _assertLocked();
-    return _defaultCursorShape;
+    return { _defaultCursorShape, _defaultCursorBlinking };
 }
 
 bool Terminal::ResizeWindow(const til::CoordType width, const til::CoordType height)
@@ -103,6 +112,13 @@ bool Terminal::ResizeWindow(const til::CoordType width, const til::CoordType hei
     _assertLocked();
 
     if (width <= 0 || height <= 0 || width > SHRT_MAX || height > SHRT_MAX)
+    {
+        return false;
+    }
+
+    const auto currentDimensions = _GetMutableViewport().Dimensions();
+
+    if (width == currentDimensions.width && height == currentDimensions.height)
     {
         return false;
     }
@@ -228,7 +244,8 @@ void Terminal::UseAlternateScreenBuffer(const TextAttribute& attrs)
     _assertLocked();
 
     // the new alt buffer is exactly the size of the viewport.
-    _altBufferSize = _mutableViewport.Dimensions();
+    // Using the active viewport ensures that re-entering the alt buffer doesn't use the stale main viewport dimensions.
+    _altBufferSize = _GetMutableViewport().Dimensions();
 
     const auto cursorSize = _mainBuffer->GetCursor().GetSize();
 
@@ -364,6 +381,14 @@ void Terminal::SearchMissingCommand(const std::wstring_view command)
     }
 }
 
+void Terminal::ShowNotification(const std::wstring_view title, const std::wstring_view body)
+{
+    if (_pfnShowNotification)
+    {
+        _pfnShowNotification(title, body);
+    }
+}
+
 void Terminal::NotifyBufferRotation(const int delta)
 {
     // Update our selection, so it doesn't move as the buffer is cycled
@@ -390,7 +415,10 @@ void Terminal::NotifyBufferRotation(const int delta)
     }
 
     // manually erase our pattern intervals since the locations have changed now
-    _patternIntervalTree = {};
+    if (!_patternIntervalTree.empty())
+    {
+        _patternIntervalTree = {};
+    }
 
     const auto oldScrollOffset = _scrollOffset;
     _PreserveUserScrollOffset(delta);

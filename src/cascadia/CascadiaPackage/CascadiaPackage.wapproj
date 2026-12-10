@@ -103,7 +103,7 @@
         <!-- Blank the SourceProject here to vend all files into the root of the package. -->
         <SourceProject>
         </SourceProject>
-        <!-- Replace the filename for wt/wtd.exe with the one the manifest wants. -->
+        <!-- Replace the filename for wt/wtd.exe with the one that the manifest wants. -->
         <TargetPath Condition="'%(Filename)' == 'wt' and '%(Extension)' == '.exe'">$(OCExecutionAliasName).exe</TargetPath>
       </_FilteredNonWapProjProjectOutput>
     </ItemGroup>
@@ -169,6 +169,25 @@
       <FrameworkSdkReference Remove="@(FrameworkSdkReference)" Condition="'%(FrameworkSdkReference.SimpleName)'=='Microsoft.VCLibs.Desktop'" />
       <FrameworkSdkPackage Remove="@(FrameworkSdkPackage)" Condition="'%(FrameworkSdkPackage.Name)'=='Microsoft.VCLibs.140.00.UWPDesktop' or '%(FrameworkSdkPackage.Name)'=='Microsoft.VCLibs.140.00.Debug.UWPDesktop'" />
     </ItemGroup>
+  </Target>
+
+  <PropertyGroup>
+    <WapProjBeforeGenerateAppxManifestDependsOn Condition="'$(OpenConsoleBuildUnsignedPackage)'=='true'">
+      $(WapProjBeforeGenerateAppxManifestDependsOn);
+      _OpenConsoleRedirectWrittenAppxManifest
+    </WapProjBeforeGenerateAppxManifestDependsOn>
+  </PropertyGroup>
+
+  <Target Name="_OpenConsoleRedirectWrittenAppxManifest" DependsOnTargets="_OpenConsoleRewriteAppxManifestPublisher">
+    <ItemGroup>
+      <OcManifestsToRemove Include="@(AppxManifest)" />
+      <AppxManifest Include="$(IntDir)OcGenerated%(AppxManifest.Filename)%(Extension)" />
+      <AppxManifest Remove="@(OcManifestsToRemove)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="_OpenConsoleRewriteAppxManifestPublisher">
+    <Exec Command="pwsh.exe -NoProfile -ExecutionPolicy Unrestricted -c &quot;$(OpenConsoleDir)\build\scripts\Add-UnpackagedOIDToAppxManifest.ps1&quot; -Path &quot;@(AppxManifest)&quot; -OutputPath &quot;$(IntDir)OcGenerated%(AppxManifest.Filename)%(AppxManifest.Extension)&quot;" />
   </Target>
 
   <!-- This is required to get the package dependency in the AppXManifest. -->

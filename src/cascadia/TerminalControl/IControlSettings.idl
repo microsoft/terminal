@@ -55,6 +55,7 @@ namespace Microsoft.Terminal.Control
         Boolean CopyOnSelect { get; };
         Microsoft.Terminal.Control.CopyFormat CopyFormatting { get; };
         Boolean FocusFollowMouse { get; };
+        Boolean ShowResizeOverlay { get; };
         Boolean ScrollToZoom { get; };
         Boolean ScrollToChangeOpacity { get; };
 
@@ -76,6 +77,7 @@ namespace Microsoft.Terminal.Control
         Boolean RepositionCursorWithMouse { get; };
 
         PathTranslationStyle PathTranslationStyle { get; };
+        String DragDropDelimiter { get; };
 
         // NOTE! When adding something here, make sure to update ControlProperties.h too!
     };

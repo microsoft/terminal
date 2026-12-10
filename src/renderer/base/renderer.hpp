@@ -14,6 +14,7 @@ namespace Microsoft::Console::Render
         Client, // E.g. VT sequences
         Host, // E.g. because the window is out of focus
         User, // The user turned it off
+        Idle, // The cursor blinked for a while without any input or output
     };
 
     class Renderer
@@ -35,6 +36,7 @@ namespace Microsoft::Console::Render
         void SynchronizedOutputChanged() noexcept;
         void AllowCursorVisibility(InhibitionSource source, bool enable) noexcept;
         void AllowCursorBlinking(InhibitionSource source, bool enable) noexcept;
+        void ResetCursorBlinkTimeout() noexcept;
         void TriggerSystemRedraw(const til::rect* const prcDirtyClient);
         void TriggerRedraw(const Microsoft::Console::Types::Viewport& region);
         void TriggerRedraw(const til::point* const pcoord);
@@ -99,7 +101,7 @@ namespace Microsoft::Console::Render
         // Base rendering loop
         static DWORD WINAPI s_renderThread(void*) noexcept;
         DWORD _renderThread() noexcept;
-        void _waitUntilCanRender() noexcept;
+        [[nodiscard]] bool _waitUntilCanRender() noexcept;
 
         // Timer handling
         void _startTimer(TimerHandle handle, TimerRepr delay, TimerRepr interval);
@@ -113,7 +115,7 @@ namespace Microsoft::Console::Render
 
         // Actual rendering
         [[nodiscard]] HRESULT PaintFrame();
-        [[nodiscard]] HRESULT _PaintFrame() noexcept;
+        [[nodiscard]] HRESULT _PaintFrame(unsigned int attempt) noexcept;
         [[nodiscard]] HRESULT _PaintFrameForEngine(_In_ IRenderEngine* const pEngine) noexcept;
         void _disablePainting() noexcept;
         void _synchronizeWithOutput() noexcept;
@@ -121,6 +123,7 @@ namespace Microsoft::Console::Render
         void _scheduleRenditionBlink();
         [[nodiscard]] HRESULT _PaintBackground(_In_ IRenderEngine* const pEngine);
         void _PaintBufferOutput(_In_ IRenderEngine* const pEngine);
+        void _PaintBufferOutputComposition(const ROW& r, ROW& scratch, const Composition& activeComposition) const;
         void _PaintBufferOutputHelper(_In_ IRenderEngine* const pEngine, TextBufferCellIterator it, const til::point target);
         void _PaintBufferOutputGridLineHelper(_In_ IRenderEngine* const pEngine, const TextAttribute textAttribute, const size_t cchLine, const til::point coordTarget);
         bool _isHoveredHyperlink(const TextAttribute& textAttribute) const noexcept;
@@ -144,6 +147,7 @@ namespace Microsoft::Console::Render
         // Base render loop & timer management
         wil::srwlock _threadMutex;
         wil::unique_handle _thread;
+        wil::unique_event _shutdownEvent;
         wil::slim_event_manual_reset _enable;
         std::atomic<bool> _redraw;
         std::atomic<bool> _threadKeepRunning{ false };
@@ -159,6 +163,7 @@ namespace Microsoft::Console::Render
 
         CursorOptions _currentCursorOptions{};
         TimerHandle _cursorBlinker;
+        TimerHandle _cursorBlinkTimeout;
         uint64_t _cursorBufferMutationId = 0;
         uint64_t _cursorCursorMutationId = 0; // Stupid name, but it's _cursor related and stores the cursor mutation id.
         til::enumset<InhibitionSource, uint8_t> _cursorVisibilityInhibitors{ InhibitionSource::Host };

@@ -21,11 +21,12 @@ using namespace Microsoft::Console::Interactivity;
 {
     auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 
-    FontInfo fiFont(gci.GetFaceName(),
-                    gsl::narrow_cast<unsigned char>(gci.GetFontFamily()),
-                    gci.GetFontWeight(),
-                    gci.GetFontSize(),
-                    gci.GetCodePage());
+    FontInfoDesired fiFont;
+    fiFont.SetFaceName(gci.GetFaceName());
+    fiFont.SetFamily(gsl::narrow_cast<unsigned char>(gci.GetFontFamily()));
+    fiFont.SetWeight(gci.GetFontWeight());
+    fiFont.SetCodePage(gci.GetCodePage());
+    fiFont.SetPixelCellSize(gci.GetFontSize());
 
     // For East Asian version, we want to get the code page from the registry or shell32, so we can specify console
     // codepage by console.cpl or shell32. The default codepage is OEMCP.
@@ -38,6 +39,7 @@ using namespace Microsoft::Console::Interactivity;
 
     auto Status = SCREEN_INFORMATION::CreateInstance(gci.GetWindowSize(),
                                                      fiFont,
+                                                     FontInfo{},
                                                      gci.GetScreenBufferSize(),
                                                      TextAttribute{},
                                                      TextAttribute{ gci.GetPopupFillAttribute() },
@@ -261,6 +263,11 @@ void ScreenBufferSizeChange(const til::size coordNewSize)
 {
     const auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 
+    if (WI_IsFlagClear(gci.pInputBuffer->InputMode, ENABLE_WINDOW_INPUT))
+    {
+        return;
+    }
+
     try
     {
         gci.pInputBuffer->Write(SynthesizeWindowBufferSizeEvent(coordNewSize));
@@ -381,7 +388,7 @@ void ScrollRegion(SCREEN_INFORMATION& screenInfo,
     const auto originalTargetOrigin = target.Origin();
     target = Viewport::Intersect(clip, target);
 
-    // OK, if the target became smaller than before, we need to also adjust the source accordingly
+    // OK, if the target became smaller than before, we also need to adjust the source accordingly
     // so we don't waste time loading up/copying things that have no place to go within the target.
     {
         const auto currentTargetOrigin = target.Origin();

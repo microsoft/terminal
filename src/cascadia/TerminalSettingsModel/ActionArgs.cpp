@@ -40,6 +40,7 @@
 #include "PrevTabArgs.g.cpp"
 #include "NextTabArgs.g.cpp"
 #include "RenameWindowArgs.g.cpp"
+#include "OpenWorkspaceArgs.g.cpp"
 #include "SearchForTextArgs.g.cpp"
 #include "GlobalSummonArgs.g.cpp"
 #include "FocusPaneArgs.g.cpp"
@@ -53,6 +54,7 @@
 
 #include <WtExeUtils.h>
 #include <ScopedResourceLoader.h>
+#include <til/replace.h>
 
 namespace winrt
 {
@@ -209,7 +211,9 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         if (!Commandline().empty())
         {
-            fmt::format_to(std::back_inserter(str), FMT_COMPILE(L"-- \"{}\" "), Commandline());
+            // Escape ';' so wt's commandline parser doesn't split this into separate subcommands.
+            const auto commandline = til::replace_needle_in_haystack(std::wstring_view{ Commandline() }, L";", L"\\;");
+            fmt::format_to(std::back_inserter(str), FMT_COMPILE(L"-- {} "), commandline);
         }
 
         if (str.empty())
@@ -793,6 +797,15 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
             return winrt::hstring{ RS_switchable_fmt(L"RenameWindowCommandKey", Name()) };
         }
         return RS_switchable_(L"ResetWindowNameCommandKey");
+    }
+
+    winrt::hstring OpenWorkspaceArgs::GenerateName(const winrt::WARC::ResourceContext& context) const
+    {
+        if (!Name().empty())
+        {
+            return winrt::hstring{ RS_switchable_fmt(L"OpenWorkspaceCommandKey", Name()) };
+        }
+        return RS_switchable_(L"OpenWorkspaceDefaultCommandKey");
     }
 
     winrt::hstring SearchForTextArgs::GenerateName(const winrt::WARC::ResourceContext& context) const

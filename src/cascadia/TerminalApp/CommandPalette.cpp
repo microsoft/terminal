@@ -224,7 +224,7 @@ namespace winrt::TerminalApp::implementation
     {
         const auto selectedCommand = _filteredActionsView().SelectedItem();
         const auto filteredCommand{ selectedCommand.try_as<winrt::TerminalApp::FilteredCommand>() };
-        if (_currentMode == CommandPaletteMode::TabSwitchMode)
+        if (_currentMode == CommandPaletteMode::TabSwitchMode || _currentMode == CommandPaletteMode::TabSearchMode)
         {
             _switchToTab(filteredCommand);
         }
@@ -385,7 +385,7 @@ namespace winrt::TerminalApp::implementation
     // - Implements the Alt handler
     // Return value:
     // - whether the key was handled
-    bool CommandPalette::OnDirectKeyEvent(const uint32_t vkey, const uint8_t /*scanCode*/, const bool down)
+    bool CommandPalette::OnDirectKeyEvent(const uint32_t vkey, const uint8_t /*scanCode*/, const bool /*extended*/, const bool down)
     {
         auto handled = false;
         if (_currentMode == CommandPaletteMode::TabSwitchMode)
@@ -741,10 +741,10 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Helper method for retrieving the action from a command the user
-    //   selected, and dispatching that command. Also fires a tracelogging event
-    //   indicating that the user successfully found the action they were
-    //   looking for.
+    // - Helper method to run a command, switch to a tab, or retrieve the
+    //   action from a user selected command and dispatch that command.
+    //   Also fires a tracelogging event indicating that the user successfully
+    //   found the action they were looking for.
     // Arguments:
     // - command: the Command to dispatch. This might be null.
     // Return Value:
@@ -791,9 +791,14 @@ namespace winrt::TerminalApp::implementation
                     _close();
 
                     // But make an exception for the Toggle Command Palette action: we don't want the dispatch
-                    // make the command palette - that was just closed - visible again.
+                    // to make the command palette - that was just closed - visible again.
+                    // GH#17114: Unless it asks for command-line mode. Like the Tab Switcher,
+                    // that should reopen the palette in its own mode.
                     // All other actions can just be dispatched.
-                    if (command.ActionAndArgs().Action() != ShortcutAction::ToggleCommandPalette)
+                    const auto actionAndArgs{ command.ActionAndArgs() };
+                    const auto toggleArgs{ actionAndArgs.Args().try_as<ToggleCommandPaletteArgs>() };
+                    if (actionAndArgs.Action() != ShortcutAction::ToggleCommandPalette ||
+                        (toggleArgs && toggleArgs.LaunchMode() == CommandPaletteLaunchMode::CommandLine))
                     {
                         DispatchCommandRequested.raise(*this, command);
                     }
