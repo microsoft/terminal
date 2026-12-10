@@ -2054,8 +2054,6 @@ namespace winrt::TerminalApp::implementation
         // progress indicator on the taskbar
         term.SetTaskbarProgress({ get_weak(), &TerminalPage::_SetTaskbarProgressHandler });
 
-        term.ConnectionStateChanged({ get_weak(), &TerminalPage::_ConnectionStateChangedHandler });
-
         term.PropertyChanged([weakThis = get_weak()](auto& /*sender*/, auto& e) {
             if (auto page{ weakThis.get() })
             {
@@ -3832,6 +3830,7 @@ namespace winrt::TerminalApp::implementation
             const auto& profile = _settings.GetProfileForArgs(newTerminalArgs);
             const auto control = _AttachControlToContent(newTerminalArgs.ContentId());
             auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+            paneContent.ConnectionStateChanged({ get_weak(), &TerminalPage::_ConnectionStateChangedHandler });
             return std::make_shared<Pane>(paneContent);
         }
 
@@ -3902,6 +3901,7 @@ namespace winrt::TerminalApp::implementation
         }
 
         auto paneContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, control) };
+        paneContent.ConnectionStateChanged({ get_weak(), &TerminalPage::_ConnectionStateChangedHandler });
 
         auto resultPane = std::make_shared<Pane>(paneContent);
 
@@ -3910,6 +3910,7 @@ namespace winrt::TerminalApp::implementation
             auto newControl = _CreateNewControlAndContent(controlSettings, debugConnection);
             // Split (auto) with the debug tap.
             auto debugContent{ winrt::make<TerminalPaneContent>(profile, _terminalSettingsCache, newControl) };
+            debugContent.ConnectionStateChanged({ get_weak(), &TerminalPage::_ConnectionStateChangedHandler });
             auto debugPane = std::make_shared<Pane>(debugContent);
 
             // Since we're doing this split directly on the pane (instead of going through Tab,
@@ -5011,14 +5012,15 @@ namespace winrt::TerminalApp::implementation
     // If the connection state is failure show information bar suggesting to configure termination behavior
     // (unless user asked not to show this message again)
     // Arguments:
-    // - sender: the ICoreState instance containing the connection state
+    // - sender: the TerminalPaneContent whose connection state changed
     // Return Value:
     // - <none>
     safe_void_coroutine TerminalPage::_ConnectionStateChangedHandler(const IInspectable& sender, const IInspectable& /*args*/)
     {
-        if (const auto coreState{ sender.try_as<winrt::Microsoft::Terminal::Control::ICoreState>() })
+        const auto paneContent{ sender.try_as<winrt::TerminalApp::TerminalPaneContent>() };
+        if (const auto control{ paneContent ? paneContent.GetTermControl() : nullptr })
         {
-            const auto newConnectionState = coreState.ConnectionState();
+            const auto newConnectionState = control.ConnectionState();
             const auto weak = get_weak();
             co_await wil::resume_foreground(Dispatcher());
             const auto strong = weak.get();
@@ -5031,6 +5033,15 @@ namespace winrt::TerminalApp::implementation
 
             if (newConnectionState == ConnectionState::Failed && !_IsMessageDismissed(InfoBarMessage::CloseOnExitInfo))
             {
+                // GH#11608: Don't suggest configuring the termination behavior if
+                // the user already configured it, either on this profile or in
+                // profiles.defaults.
+                const auto profile = paneContent.GetProfile();
+                if (_settings.ProfileDefaults().HasCloseOnExit() || (profile && profile.HasCloseOnExit()))
+                {
+                    co_return;
+                }
+
                 if (const auto infoBar = FindName(L"CloseOnExitInfoBar").try_as<MUX::Controls::InfoBar>())
                 {
                     infoBar.IsOpen(true);
