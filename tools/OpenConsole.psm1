@@ -446,7 +446,9 @@ Function New-ConhostIngestionArchive() {
         [string]$Path
     )
     & git archive -o $Path HEAD (Get-Git2GitIgnoresAsExcludes)
+    If ($LASTEXITCODE -ne 0) {
+        Write-Error "git archive failed"
+        Return
+    }
     Get-Item $Path
 }
-
-Export-ModuleMember -Function Set-MsbuildDevEnvironment,Invoke-OpenConsoleTests,Invoke-OpenConsoleBuild,Start-OpenConsole,Debug-OpenConsole,Invoke-CodeFormat,Invoke-XamlFormat,Test-XamlFormat,Get-Git2GitIgnoresAsExcludes,New-ConhostIngestionArchive
