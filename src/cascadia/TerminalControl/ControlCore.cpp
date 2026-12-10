@@ -2579,6 +2579,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // - <none>
     void ControlCore::WindowVisibilityChanged(const bool showOrHide)
     {
+        // There's no point in rendering while minimized. The renderer exists from the
+        // constructor onward, so this doesn't need to wait for initialization.
+        _windowVisible = showOrHide;
+        _renderer->AllowPainting(Render::InhibitionSource::Host, _windowVisible && _contentVisible);
+
         if (_initializedTerminal.load(std::memory_order_relaxed))
         {
             // show is true, hide is false
@@ -2587,6 +2592,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 conpty.ShowHide(showOrHide);
             }
         }
+    }
+
+    // Call this when the control becomes visible/hidden (= added/removed from the UI).
+    void ControlCore::ContentVisibilityChanged(const bool visible)
+    {
+        _contentVisible = visible;
+        // TODO: Alternatively we could design it such that:
+        // - We have a 2nd "Host" type to differentiate between window and content visibility
+        // - Claims aren't flags, but actually return a handle that you use to unclaim them
+        // The latter is probably more flexible at the cost of debuggability.
+        _renderer->AllowPainting(Render::InhibitionSource::Host, _windowVisible && _contentVisible);
     }
 
     // Method Description:

@@ -81,7 +81,8 @@ void Renderer::EnablePainting()
     // This ensures that any missed invalidations are redrawn.
     TriggerRedrawAll();
 
-    _enable.SetEvent();
+    // This also undoes a previous failure, since this function doubles as the "retry" mechanism.
+    AllowPainting(InhibitionSource::System, true);
 
     if (const auto guard = _threadMutex.lock_exclusive(); !_thread)
     {
@@ -101,9 +102,25 @@ void Renderer::EnablePainting()
     }
 }
 
-void Renderer::_disablePainting() noexcept
+void Renderer::AllowPainting(InhibitionSource source, bool enable) noexcept
 {
-    _enable.ResetEvent();
+    const auto guard = _paintLock.lock_exclusive();
+
+    const auto before = _paintInhibitors.any();
+    _paintInhibitors.set(source, !enable);
+    const auto after = _paintInhibitors.any();
+
+    if (before != after)
+    {
+        if (after)
+        {
+            _paintEnable.ResetEvent();
+        }
+        else
+        {
+            _paintEnable.SetEvent();
+        }
+    }
 }
 
 // Method Description:
@@ -122,13 +139,17 @@ void Renderer::TriggerTeardown() noexcept
         _threadKeepRunning.store(false, std::memory_order_relaxed);
         _shutdownEvent.SetEvent();
         NotifyPaintFrame();
-        _enable.SetEvent();
+        _paintEnable.SetEvent();
 
         WaitForSingleObject(_thread.get(), INFINITE);
         _thread.reset();
     }
 
-    _disablePainting();
+    // Undo the _paintEnable.SetEvent() above, so that it's in sync with _paintInhibitors again.
+    // EnablePainting() will then correctly undo this.
+    const auto guard = _paintLock.lock_exclusive();
+    _paintInhibitors.set(InhibitionSource::System);
+    _paintEnable.ResetEvent();
 }
 
 void Renderer::NotifyPaintFrame() noexcept
@@ -146,7 +167,7 @@ DWORD Renderer::_renderThread() noexcept
 {
     while (_threadKeepRunning.load(std::memory_order_relaxed))
     {
-        _enable.wait();
+        _paintEnable.wait();
         if (!_waitUntilCanRender())
         {
             break;
@@ -391,7 +412,7 @@ DWORD Renderer::_timerToMillis(TimerRepr t) noexcept
     if (FAILED(hr))
     {
         // Stop trying.
-        _disablePainting();
+        AllowPainting(InhibitionSource::System, false);
         if (_pfnRendererEnteredErrorState)
         {
             _pfnRendererEnteredErrorState();
