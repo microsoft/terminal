@@ -2,17 +2,18 @@
 // Licensed under the MIT license.
 import "ShortcutActionDispatch.idl";
 import "TerminalTabStatus.idl";
+import "TabHeaderControl.idl";
 
 namespace TerminalApp
 {
     runtimeclass Tab : Windows.UI.Xaml.Data.INotifyPropertyChanged
     {
         String Title { get; };
+        TabHeaderPresentation Presentation { get; };
         String Icon { get; };
         Boolean ReadOnly { get; };
         Microsoft.Terminal.Settings.Model.TabCloseButtonVisibility CloseButtonVisibility { get; set; };
 
-        Microsoft.UI.Xaml.Controls.TabViewItem TabViewItem { get; };
         Windows.UI.Xaml.FrameworkElement Content { get; };
 
         // May be Null

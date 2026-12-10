@@ -147,16 +147,12 @@ namespace winrt::TerminalApp::implementation
             {
                 return nullptr;
             }
-            if (!page->_isVerticalLayout)
-            {
-                return tab->TabViewItem().Header().try_as<TerminalApp::TabHeaderControl>();
-            }
-            if (realize && page->_isVerticalRailCollapsed)
+            if (realize && page->_isVerticalLayout && page->_isVerticalRailCollapsed)
             {
                 page->_isVerticalRailCollapsed = false;
                 page->_UpdateVerticalRail();
             }
-            return get_self<implementation::TabStrip>(page->_tabStrip)->HeaderForTab(tab->TabViewItem(), realize);
+            return get_self<implementation::TabStrip>(page->_tabStrip)->HeaderForTab(*tab, realize);
         });
 
         // When the tab's active pane changes, we'll want to lookup a new icon
@@ -189,16 +185,10 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        auto tabViewItem = newTabImpl->TabViewItem();
-        if (!_changingTabLayout)
-        {
-            _tabItems().InsertAt(insertPosition, tabViewItem);
-        }
+        _tabItems().InsertAt(insertPosition, newTabImpl.as<TerminalApp::Tab>());
 
         // Set this tab's icon to the icon from the content
         _UpdateTabIcon(*newTabImpl);
-
-        tabViewItem.PointerPressed({ this, &TerminalPage::_OnTabPointerPressed });
 
         // When the tab requests close, try to close it (prompt for approval, if required)
         newTabImpl->CloseRequested([weakTab, weakThis{ get_weak() }](auto&& /*s*/, auto&& /*e*/) {
@@ -237,9 +227,9 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        // This kicks off TabView::SelectionChanged, in response to which
+        // This kicks off the tab strip's SelectionChanged, in response to which
         // we'll attach the terminal's Xaml control to the Xaml root.
-        _selectedTabItem(tabViewItem);
+        _selectedTabItem(*newTabImpl);
     }
 
     // Method Description:
@@ -279,21 +269,16 @@ namespace winrt::TerminalApp::implementation
     // - Handle changes to the tab width set by the user
     void TerminalPage::_UpdateTabWidthMode()
     {
-        _tabView.TabWidthMode(_currentWindowSettings().TabWidthMode());
+        _tabStrip.TabWidthMode(_currentWindowSettings().TabWidthMode());
     }
 
     // Method Description:
     // - Handle changes in tab layout.
     void TerminalPage::_UpdateTabView()
     {
-        if (_changingTabLayout)
-        {
-            return;
-        }
-        _UpdateTabDragDrop();
+        _UpdateVerticalRail();
         if (_isVerticalLayout)
         {
-            _UpdateVerticalRail();
             return;
         }
         // The tab row should only be visible if:
@@ -306,11 +291,7 @@ namespace winrt::TerminalApp::implementation
                                 (_tabs.Size() > 1) ||
                                 _currentWindowSettings().AlwaysShowTabs());
 
-        if (_tabView)
-        {
-            // collapse/show the tabs themselves
-            _tabView.Visibility(isVisible ? Visibility::Visible : Visibility::Collapsed);
-        }
+        _tabStrip.Visibility(isVisible ? Visibility::Visible : Visibility::Collapsed);
         if (_tabRow)
         {
             // collapse/show the row that the tabs are in.
@@ -534,7 +515,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
 
-        // We use _removing flag to suppress _OnTabSelectionChanged events
+        // We use _removing flag to suppress selection changed events
         // that might get triggered while removing
         _removing = true;
         auto unsetRemoving = wil::scope_exit([&]() {
@@ -573,7 +554,7 @@ namespace winrt::TerminalApp::implementation
 
         _tabs.RemoveAt(tabIndex);
         uint32_t itemIndex{};
-        if (_tabItems().IndexOf(tab.TabViewItem(), itemIndex))
+        if (_tabItems().IndexOf(tab, itemIndex))
         {
             _tabItems().RemoveAt(itemIndex);
         }
@@ -597,7 +578,7 @@ namespace winrt::TerminalApp::implementation
 
             const auto newSelectedTab = _mruTabs.GetAt(0);
             _UpdatedSelectedTab(newSelectedTab);
-            _selectedTabItem(newSelectedTab.TabViewItem());
+            _selectedTabItem(newSelectedTab);
         }
 
         // GH#5559 - If we were in the middle of a drag/drop, end it by clearing
@@ -645,9 +626,7 @@ namespace winrt::TerminalApp::implementation
     //   is greater than the number of tabs we have.
     // - During startup, we'll immediately set the selected tab as focused.
     // - After startup, we'll dispatch an async method to set the selected
-    //   item of the TabView, which will then also trigger a
-    //   TabView::SelectionChanged, handled in
-    //   TerminalPage::_OnTabSelectionChanged
+    //   tab on the UI thread, triggering the strip's SelectionChanged event.
     // Return Value:
     // true iff we were able to select that tab index, false otherwise
     bool TerminalPage::_SelectTab(uint32_t tabIndex)
@@ -661,7 +640,7 @@ namespace winrt::TerminalApp::implementation
         // GH#11107 - Always just set the item directly first so that if
         // tab movement is done as part of multiple actions following calls
         // to _GetFocusedTab will return the correct tab.
-        _selectedTabItem(tab.TabViewItem());
+        _selectedTabItem(tab);
 
         if (_startupState == StartupState::InStartup)
         {
@@ -693,32 +672,17 @@ namespace winrt::TerminalApp::implementation
 
     IVector<IInspectable> TerminalPage::_tabItems() const
     {
-        return _isVerticalLayout ? _tabStrip.TabItems().as<IVector<IInspectable>>() : _tabView.TabItems();
+        return _tabStrip.TabItems().as<IVector<IInspectable>>();
     }
 
-    IInspectable TerminalPage::_selectedTabItem() const
+    TerminalApp::Tab TerminalPage::_selectedTabItem() const
     {
-        if (_changingTabLayout)
-        {
-            return _tabLayoutSelectedItem;
-        }
-        return _isVerticalLayout ? _tabStrip.SelectedItem() : _tabView.SelectedItem();
+        return _tabStrip.SelectedItem();
     }
 
-    void TerminalPage::_selectedTabItem(const IInspectable& item)
+    void TerminalPage::_selectedTabItem(const TerminalApp::Tab& tab)
     {
-        if (_changingTabLayout)
-        {
-            _tabLayoutSelectedItem = item;
-        }
-        else if (_isVerticalLayout)
-        {
-            _tabStrip.SelectedItem(item);
-        }
-        else
-        {
-            _tabView.SelectedItem(item);
-        }
+        _tabStrip.SelectedItem(tab);
     }
 
     bool TerminalPage::_IsActiveTabControl(const IInspectable& sender) const noexcept
@@ -727,13 +691,8 @@ namespace winrt::TerminalApp::implementation
         {
             return false;
         }
-        if (_isVerticalLayout)
-        {
-            const auto strip = sender.try_as<TerminalApp::TabStrip>();
-            return strip && strip == _tabStrip;
-        }
-        const auto view = sender.try_as<MUX::Controls::TabView>();
-        return view && view == _tabView;
+        const auto strip = sender.try_as<TerminalApp::TabStrip>();
+        return strip && strip == _tabStrip;
     }
 
     // Method Description:
@@ -743,25 +702,7 @@ namespace winrt::TerminalApp::implementation
     // - the index of the currently focused tab if there is one, else nullopt
     std::optional<uint32_t> TerminalPage::_GetFocusedTabIndex() const noexcept
     {
-        if (_changingTabLayout)
-        {
-            for (uint32_t index = 0; index < _tabs.Size(); ++index)
-            {
-                if (_tabs.GetAt(index).TabViewItem() == _tabLayoutSelectedItem)
-                {
-                    return index;
-                }
-            }
-            return std::nullopt;
-        }
-        // GH#1117: This is a workaround because _tabView.SelectedIndex()
-        //          sometimes return incorrect result after removing some tabs
-        uint32_t focusedIndex;
-        if (_tabItems().IndexOf(_selectedTabItem(), focusedIndex))
-        {
-            return focusedIndex;
-        }
-        return std::nullopt;
+        return _GetTabIndex(_selectedTabItem());
     }
 
     // Method Description:
@@ -804,36 +745,9 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - returns a tab corresponding to a view item. This might return null,
-    //   so make sure to check the result!
-    winrt::TerminalApp::Tab TerminalPage::_GetTabByTabViewItem(const IInspectable& tabViewItem) const noexcept
-    {
-        if (_changingTabLayout)
-        {
-            for (const auto& tab : _tabs)
-            {
-                if (tab.TabViewItem() == tabViewItem)
-                {
-                    return tab;
-                }
-            }
-            return nullptr;
-        }
-        uint32_t tabIndexFromControl{};
-        const auto items{ _tabItems() };
-        if (items.IndexOf(tabViewItem, tabIndexFromControl) && tabIndexFromControl < _tabs.Size())
-        {
-            // If IndexOf returns true, we've actually got an index
-            return _tabs.GetAt(tabIndexFromControl);
-        }
-        return nullptr;
-    }
-
-    // Method Description:
     // - An async method for changing the focused tab on the UI thread. This
-    //   method will _only_ set the selected item of the TabView, which will
-    //   then also trigger a TabView::SelectionChanged event, which we'll handle
-    //   in TerminalPage::_OnTabSelectionChanged, where we'll mark the new tab
+    //   method will _only_ set the selected item of the tab strip, which will
+    //   trigger its SelectionChanged event, where we'll mark the new tab
     //   as focused.
     // Arguments:
     // - tab: tab to focus.
@@ -841,13 +755,11 @@ namespace winrt::TerminalApp::implementation
     // - <none>
     safe_void_coroutine TerminalPage::_SetFocusedTab(const winrt::TerminalApp::Tab tab)
     {
-        // GH#1117: This is a workaround because _tabView.SelectedIndex(tabIndex)
-        //          sometimes set focus to an incorrect tab after removing some tabs
         auto weakThis{ get_weak() };
 
-        if (!_tabView.Dispatcher().HasThreadAccess())
+        if (!Dispatcher().HasThreadAccess())
         {
-            co_await winrt::resume_foreground(_tabView.Dispatcher());
+            co_await winrt::resume_foreground(Dispatcher());
         }
 
         if (auto page{ weakThis.get() })
@@ -856,7 +768,7 @@ namespace winrt::TerminalApp::implementation
             uint32_t tabIndex{};
             if (_tabs.IndexOf(tab, tabIndex))
             {
-                _selectedTabItem(tab.TabViewItem());
+                _selectedTabItem(tab);
             }
         }
     }
@@ -1134,81 +1046,6 @@ namespace winrt::TerminalApp::implementation
         _UpdateTabView();
     }
 
-    void TerminalPage::_OnTabPointerPressed(const IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e)
-    {
-        if (_changingTabLayout || !_tabItemMiddleClickHookEnabled || !e.GetCurrentPoint(nullptr).Properties().IsMiddleButtonPressed())
-        {
-            return;
-        }
-
-        const auto tabViewItem = sender.try_as<MUX::Controls::TabViewItem>();
-        if (!tabViewItem || !tabViewItem.CapturePointer(e.Pointer()))
-        {
-            return;
-        }
-
-        _tabItemMiddleClickExited = false;
-
-        _tabItemMiddleClickPointerEntered = tabViewItem.PointerEntered(winrt::auto_revoke, [this](auto&&, auto&& e) {
-            _tabItemMiddleClickExited = false;
-            e.Handled(true);
-        });
-        _tabItemMiddleClickPointerExited = tabViewItem.PointerExited(winrt::auto_revoke, [this](auto&&, auto&& e) {
-            _tabItemMiddleClickExited = true;
-            e.Handled(true);
-        });
-        _tabItemMiddleClickPointerCaptureLost = tabViewItem.PointerCaptureLost(winrt::auto_revoke, [this](auto&& sender, auto&& e) {
-            // The WinUI TabView calls CapturePointer() internally and it's not reference counted,
-            // so when it calls ReleasePointerCapture() in its PointerReleased handler,
-            // we get a PointerCaptureLost before we receive the PointerReleased event.
-            // This makes typical handling of PointerReleased events on our side difficult.
-            // Well, whatever, now we just hook PointerCaptureLost because we know WinUI will trigger it.
-
-            _tabItemMiddleClickPointerEntered.revoke();
-            _tabItemMiddleClickPointerExited.revoke();
-            _tabItemMiddleClickPointerCaptureLost.revoke();
-
-            if (!_tabItemMiddleClickExited && !e.GetCurrentPoint(nullptr).Properties().IsMiddleButtonPressed())
-            {
-                _OnTabPointerReleasedCloseTab(std::move(sender));
-            }
-
-            e.Handled(true);
-        });
-        e.Handled(true);
-    }
-
-    safe_void_coroutine TerminalPage::_OnTabPointerReleasedCloseTab(IInspectable sender)
-    {
-        // WinUI asynchronously updates its tab view items, so it may happen that we're given a
-        // `TabViewItem` that still contains a `Tab` which has actually already been removed.
-        // First we must yield once, to flush out whatever TabView is currently doing.
-        const auto weak = get_weak();
-        const auto generation = _tabLayoutGeneration;
-        co_await wil::resume_foreground(Dispatcher());
-        const auto strong = weak.get();
-        if (!strong)
-        {
-            co_return;
-        }
-        if (strong->_changingTabLayout || generation != strong->_tabLayoutGeneration)
-        {
-            co_return;
-        }
-
-        const auto tab = _GetTabByTabViewItem(sender);
-        if (!tab)
-        {
-            co_return;
-        }
-
-        // `tab.Shutdown()` in `_RemoveTab()` sets the content to null = This checks if the tab is closed.
-        if (tab.Content())
-        {
-            _HandleCloseTabRequested(tab);
-        }
-    }
-
     void TerminalPage::_UpdatedSelectedTab(const winrt::TerminalApp::Tab& tab)
     {
         // Unfocus all the tabs.
@@ -1240,14 +1077,7 @@ namespace winrt::TerminalApp::implementation
                 _updateAllTabCloseButtons();
             }
 
-            if (_isVerticalLayout)
-            {
-                get_self<implementation::TabStrip>(_tabStrip)->ScrollTabIntoView(tab.TabViewItem());
-            }
-            else
-            {
-                tab.TabViewItem().StartBringIntoView();
-            }
+            get_self<implementation::TabStrip>(_tabStrip)->ScrollTabIntoView(tab);
 
             // Raise an event that our title changed
             TitleChanged.raise(*this, nullptr);
@@ -1275,22 +1105,14 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Responds to the TabView control's Selection Changed event (to move a
+    // - Responds to the tab strip's SelectionChanged event (to move a
     //      new terminal control into focus) when not in in the middle of a tab rearrangement.
     // Arguments:
     // - sender: the control that originated this event
     // - eventArgs: the event's constituent arguments
-    void TerminalPage::_OnTabSelectionChanged(const IInspectable& sender, const WUX::Controls::SelectionChangedEventArgs& /*eventArgs*/)
+    void TerminalPage::_OnTabStripSelectionChanged(const IInspectable& sender, const IInspectable&)
     {
         if (_IsActiveTabControl(sender))
-        {
-            _OnSelectionChangedCore();
-        }
-    }
-
-    void TerminalPage::_OnTabStripSelectionChanged(const IInspectable&, const IInspectable&)
-    {
-        if (_isVerticalLayout)
         {
             _OnSelectionChangedCore();
         }
@@ -1360,27 +1182,15 @@ namespace winrt::TerminalApp::implementation
             _mutatingTabCollections = true;
             auto endMutation = wil::scope_exit([&]() { _mutatingTabCollections = false; });
             auto tab = _tabs.GetAt(currentTabIndex);
-            auto tabViewItem = tab.TabViewItem();
             _tabs.RemoveAt(currentTabIndex);
             _tabs.InsertAt(newTabIndex, tab);
             _UpdateTabIndices();
 
-            if (!_changingTabLayout)
-            {
-                if (_isVerticalLayout)
-                {
-                    get_self<implementation::TabStrip>(_tabStrip)->MoveTabItem(currentTabIndex, newTabIndex);
-                }
-                else
-                {
-                    _tabItems().RemoveAt(currentTabIndex);
-                    _tabItems().InsertAt(newTabIndex, tabViewItem);
-                }
-            }
-            _selectedTabItem(tabViewItem);
+            get_self<implementation::TabStrip>(_tabStrip)->MoveTabItem(currentTabIndex, newTabIndex);
+            _selectedTabItem(tab);
             _mutatingTabCollections = false;
             endMutation.release();
-            if (previousSelection != tabViewItem)
+            if (previousSelection != tab)
             {
                 _OnSelectionChangedCore();
             }
@@ -1402,7 +1212,7 @@ namespace winrt::TerminalApp::implementation
                                        const IInspectable& /*eventArgs*/)
     {
         if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
-            (_isVerticalLayout && !_tabStrip.CanDragTabs()))
+            !_tabStrip.CanDragTabs())
         {
             return;
         }
@@ -1437,7 +1247,7 @@ namespace winrt::TerminalApp::implementation
                                   *from < gsl::narrow_cast<int32_t>(_tabs.Size()) &&
                                   *to < gsl::narrow_cast<int32_t>(_tabs.Size()) &&
                                   _tabItems().Size() == _tabs.Size() && _tabDragDropEnabled() &&
-                                  (!_isVerticalLayout || _tabStrip.CanReorderTabs());
+                                  _tabStrip.CanReorderTabs();
 
         if (validReorder && to != from)
         {
@@ -1456,7 +1266,7 @@ namespace winrt::TerminalApp::implementation
             bool outOfSync = _tabItems().Size() != _tabs.Size();
             for (uint32_t index = 0; !outOfSync && index < _tabs.Size(); ++index)
             {
-                outOfSync = _tabItems().GetAt(index) != _tabs.GetAt(index).TabViewItem();
+                outOfSync = _tabItems().GetAt(index) != _tabs.GetAt(index);
             }
             if (outOfSync)
             {
@@ -1466,16 +1276,9 @@ namespace winrt::TerminalApp::implementation
                 items.reserve(_tabs.Size());
                 for (const auto& tab : _tabs)
                 {
-                    items.emplace_back(tab.TabViewItem());
+                    items.emplace_back(tab);
                 }
-                if (_isVerticalLayout)
-                {
-                    get_self<implementation::TabStrip>(_tabStrip)->RestoreTabOrder(items);
-                }
-                else
-                {
-                    _tabItems().ReplaceAll(items);
-                }
+                get_self<implementation::TabStrip>(_tabStrip)->RestoreTabOrder(items);
             }
         }
 
@@ -1483,12 +1286,12 @@ namespace winrt::TerminalApp::implementation
 
         if (validReorder)
         {
-            _selectedTabItem(_tabs.GetAt(gsl::narrow_cast<uint32_t>(*to)).TabViewItem());
+            _selectedTabItem(_tabs.GetAt(gsl::narrow_cast<uint32_t>(*to)));
         }
         else
         {
             uint32_t index{};
-            if (_tabDragSelectedItem && _tabItems().IndexOf(_tabDragSelectedItem, index))
+            if (_tabDragSelectedItem && _tabs.IndexOf(_tabDragSelectedItem, index))
             {
                 _selectedTabItem(_tabDragSelectedItem);
             }
@@ -1509,9 +1312,9 @@ namespace winrt::TerminalApp::implementation
     {
         for (const auto& tab : _tabs)
         {
-            if (tab.TabViewItem().ContextFlyout())
+            if (const auto flyout = tab.Presentation().ContextFlyout())
             {
-                tab.TabViewItem().ContextFlyout().Hide();
+                flyout.Hide();
             }
         }
     }

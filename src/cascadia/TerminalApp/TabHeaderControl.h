@@ -16,6 +16,12 @@ namespace winrt::TerminalApp::implementation
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, Title, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(double, RenamerMaxWidth, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(winrt::TerminalApp::TerminalTabStatus, TabStatus, PropertyChanged.raise);
+        WINRT_OBSERVABLE_PROPERTY(winrt::Microsoft::UI::Xaml::Controls::IconSource, IconSource, PropertyChanged.raise, nullptr);
+        WINRT_OBSERVABLE_PROPERTY(winrt::hstring, ToolTipText, PropertyChanged.raise);
+        WINRT_OBSERVABLE_PROPERTY(bool, IsClosable, PropertyChanged.raise, true);
+        WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Controls::Primitives::FlyoutBase, ContextFlyout, PropertyChanged.raise, nullptr);
+        WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Media::Brush, Background, PropertyChanged.raise, nullptr);
+        WINRT_PROPERTY(winrt::Windows::UI::Xaml::ResourceDictionary, ColorResources);
     };
 
     struct TabHeaderControl : TabHeaderControlT<TabHeaderControl>

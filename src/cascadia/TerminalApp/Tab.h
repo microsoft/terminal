@@ -3,6 +3,7 @@
 
 #pragma once
 #include <functional>
+#include <winrt/Windows.UI.Core.h>
 #include "Pane.h"
 #include "ColorPickupFlyout.h"
 #include "Tab.h"
@@ -102,6 +103,10 @@ namespace winrt::TerminalApp::implementation
             return _tabStatus;
         }
 
+        winrt::TerminalApp::TabHeaderPresentation Presentation() const noexcept { return _presentation; }
+        winrt::hstring Title() const { return _presentation.Title(); }
+        void Title(const winrt::hstring& value) { _presentation.Title(value); }
+
         void SetDispatch(const winrt::TerminalApp::ShortcutActionDispatch& dispatch);
 
         void UpdateTabViewIndex(const uint32_t idx, const uint32_t numTabs);
@@ -134,11 +139,8 @@ namespace winrt::TerminalApp::implementation
         // The TabViewNumTabs is the number of Tab objects in TerminalPage's _tabs vector.
         WINRT_PROPERTY(uint32_t, TabViewNumTabs, 0);
 
-        WINRT_OBSERVABLE_PROPERTY(winrt::hstring, Title, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(winrt::hstring, Icon, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(bool, ReadOnly, PropertyChanged.raise, false);
-        WINRT_PROPERTY(winrt::Microsoft::UI::Xaml::Controls::TabViewItem, TabViewItem, nullptr);
-
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::FrameworkElement, Content, PropertyChanged.raise, nullptr);
 
     private:
@@ -178,7 +180,9 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle;
         winrt::hstring _lastIconPath{};
         std::optional<winrt::Windows::UI::Color> _runtimeTabColor{};
-        winrt::TerminalApp::TabHeaderControl _headerControl{};
+        winrt::Windows::UI::Core::CoreDispatcher _dispatcher{ nullptr };
+        winrt::TerminalApp::TabHeaderPresentation _presentation{ nullptr };
+        winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _presentationChanged;
         std::function<winrt::TerminalApp::TabHeaderControl(bool)> _headerResolver;
         winrt::TerminalApp::TabHeaderControl _HeaderControl(bool realize = false);
         winrt::TerminalApp::TerminalTabStatus _tabStatus{};
@@ -250,18 +254,16 @@ namespace winrt::TerminalApp::implementation
 
         winrt::Windows::UI::Xaml::Media::Brush _BackgroundBrush();
 
-        void _MakeTabViewItem();
-
         void _AppendMoveMenuItems(winrt::Windows::UI::Xaml::Controls::MenuFlyout flyout);
         winrt::Windows::UI::Xaml::Controls::MenuFlyoutSubItem _AppendCloseMenuItems(winrt::Windows::UI::Xaml::Controls::MenuFlyout flyout);
         void _EnableMenuItems();
         void _UpdateSwitchToTabKeyChord();
         void _UpdateToolTip();
+        void _OnPresentationChanged(const Windows::Foundation::IInspectable&, const Windows::UI::Xaml::Data::PropertyChangedEventArgs& args);
 
         void _RecalculateAndApplyTabColor();
         void _ApplyTabColorOnUIThread(const winrt::Windows::UI::Color& color);
         void _ClearTabBackgroundColor();
-        void _RefreshVisualState();
 
         bool _focused() const noexcept;
         void _updateIsClosable();

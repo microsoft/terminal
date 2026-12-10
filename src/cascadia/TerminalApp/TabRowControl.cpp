@@ -53,6 +53,37 @@ namespace winrt::TerminalApp::implementation
         RailCollapseRequested.raise(*this, nullptr);
     }
 
+    void TabRowControl::OnNewTabButtonLoaded(const IInspectable& sender, const WUX::RoutedEventArgs&)
+    {
+        const auto button = sender.as<MUX::Controls::SplitButton>();
+        button.ApplyTemplate();
+        if (WUX::Media::VisualTreeHelper::GetChildrenCount(button) > 0)
+        {
+            if (const auto root = WUX::Media::VisualTreeHelper::GetChild(button, 0).try_as<WUX::Controls::Grid>())
+            {
+                for (const auto name : { L"PrimaryBackgroundGrid", L"SecondaryBackgroundGrid" })
+                {
+                    if (const auto background = root.FindName(name).try_as<WUX::Controls::Grid>())
+                    {
+                        background.CornerRadius(button.CornerRadius());
+                    }
+                }
+                if (button == _verticalNewTabButton)
+                {
+                    if (const auto secondary = root.FindName(L"SecondaryButton").try_as<WUX::Controls::Button>())
+                    {
+                        secondary.Padding(WUX::Thickness{});
+                        secondary.HorizontalContentAlignment(WUX::HorizontalAlignment::Center);
+                        if (const auto icon = secondary.Content().try_as<WUX::FrameworkElement>())
+                        {
+                            icon.HorizontalAlignment(WUX::HorizontalAlignment::Center);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     void TabRowControl::SetVerticalLayout(const bool vertical)
     {
         if (_isVerticalLayout == vertical)
@@ -76,7 +107,7 @@ namespace winrt::TerminalApp::implementation
         {
             _UpdateVerticalLeadingChrome();
         }
-        TabView().Visibility(vertical ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
+        HorizontalChromeRoot().Visibility(vertical ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
     }
 
     MUX::Controls::SplitButton TabRowControl::VerticalNewTabButton()

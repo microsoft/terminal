@@ -7,7 +7,6 @@ namespace TerminalApp
                                                      Windows.UI.Xaml.Data.INotifyPropertyChanged
     {
         TabRowControl();
-        Microsoft.UI.Xaml.Controls.TabView TabView { get; };
         Boolean ShowElevationShield;
         Boolean ShowWorkspacesButton;
         String WorkspaceName;

@@ -29,8 +29,10 @@
                         Background="Transparent"
                         BorderThickness="0"
                         Click="OnRailCollapseClick">
-                    <FontIcon FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                              FontSize="16"
+                    <FontIcon Width="14"
+                              Height="14"
+                              FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                              FontSize="14"
                               Glyph="&#xE8A5;" />
                 </Button>
 
@@ -52,17 +54,20 @@
                     <mux:SplitButton x:Name="VerticalNewTabButton"
                                      x:Uid="NewTabSplitButton"
                                      Grid.Column="2"
-                                     Height="24"
-                                     Margin="0,4,4,4"
+                                     Width="71"
+                                     Height="32"
                                      Padding="0"
+                                     HorizontalAlignment="Stretch"
                                      VerticalAlignment="Center"
                                      AllowDrop="True"
+                                     AutomationProperties.AccessibilityView="Control"
                                      Background="Transparent"
                                      BorderThickness="0"
                                      Content="&#xE710;"
                                      DragOver="OnNewTabButtonDragOver"
                                      FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                     FontSize="12">
+                                     FontSize="12"
+                                     Loaded="OnNewTabButtonLoaded">
                         <ToolTipService.ToolTip>
                             <ToolTip>
                                 <TextBlock TextWrapping="Wrap">
@@ -83,157 +88,150 @@
         here, not Transparent. This is load bearing, for showTabsInTitlebar=false.
     -->
 
-    <!--
-        Set the padding to -1 on the bottom. This prevents a small 1px gap that
-        can appear on 150% scale displays between the tab item and the content.
-        The 1 on top helps keep the tab the correct relative height within the
-        tab row.
-    -->
+    <Grid x:Name="HorizontalChromeRoot"
+          HorizontalAlignment="Left"
+          VerticalAlignment="Bottom">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
 
-    <mux:TabView x:Name="TabView"
-                 VerticalAlignment="Bottom"
-                 HorizontalContentAlignment="Stretch"
-                 AllowDropTabs="True"
-                 Background="Transparent"
-                 CanDragTabs="True"
-                 CanReorderTabs="True"
-                 IsAddTabButtonVisible="false"
-                 TabWidthMode="Equal">
+        <StackPanel x:Name="HorizontalChromeHeader"
+                    Orientation="Horizontal">
+            <!--  EA18 is the "Shield" glyph  -->
+            <FontIcon x:Name="ElevationShieldIcon"
+                      x:Uid="ElevationShield"
+                      Margin="9,4,0,4"
+                      FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                      FontSize="16"
+                      Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
+                      Glyph="&#xEA18;"
+                      Visibility="{x:Bind ShowElevationShield, Mode=OneWay}" />
 
-        <mux:TabView.TabStripHeader>
-            <StackPanel x:Name="HorizontalChromeHeader"
-                        Orientation="Horizontal">
-                <!--  EA18 is the "Shield" glyph  -->
-                <FontIcon x:Name="ElevationShieldIcon"
-                          x:Uid="ElevationShield"
-                          Margin="9,4,0,4"
-                          FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                          FontSize="16"
-                          Foreground="{ThemeResource SystemControlForegroundBaseMediumBrush}"
-                          Glyph="&#xEA18;"
-                          Visibility="{x:Bind ShowElevationShield, Mode=OneWay}" />
+            <!--  Workspace/windows button  -->
+            <Button x:Name="WorkspaceDropdown"
+                    x:Uid="WorkspaceDropdown"
+                    Margin="4,0,0,4"
+                    Padding="8,0,0,0"
+                    VerticalAlignment="Stretch"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Visibility="{x:Bind ShowWorkspacesButton, Mode=OneWay}">
+                <Button.Content>
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="8">
+                        <!--  EE40 is the "TaskViewSettings" glyph  -->
+                        <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                                  FontSize="12"
+                                  Glyph="&#xEE40;" />
+                        <TextBlock x:Name="WorkspaceNameText"
+                                   Padding="0,0,8,0"
+                                   VerticalAlignment="Center"
+                                   FontSize="12"
+                                   Text="{x:Bind WorkspaceName, Mode=OneWay}"
+                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(WorkspaceName), Mode=OneWay}" />
+                    </StackPanel>
+                </Button.Content>
+                <Button.Flyout>
+                    <MenuFlyout x:Name="WorkspaceFlyout" />
+                </Button.Flyout>
+            </Button>
+        </StackPanel>
 
-                <!--  Workspace/windows button  -->
-                <Button x:Name="WorkspaceDropdown"
-                        x:Uid="WorkspaceDropdown"
-                        Margin="4,0,0,4"
-                        Padding="8,0,0,0"
-                        VerticalAlignment="Stretch"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        Visibility="{x:Bind ShowWorkspacesButton, Mode=OneWay}">
-                    <Button.Content>
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="8">
-                            <!--  EE40 is the "TaskViewSettings" glyph  -->
-                            <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                      FontSize="12"
-                                      Glyph="&#xEE40;" />
-                            <TextBlock x:Name="WorkspaceNameText"
-                                       Padding="0,0,8,0"
-                                       VerticalAlignment="Center"
-                                       FontSize="12"
-                                       Text="{x:Bind WorkspaceName, Mode=OneWay}"
-                                       Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(WorkspaceName), Mode=OneWay}" />
-                        </StackPanel>
-                    </Button.Content>
-                    <Button.Flyout>
-                        <MenuFlyout x:Name="WorkspaceFlyout" />
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
-        </mux:TabView.TabStripHeader>
+        <ContentPresenter x:Name="TabStripPresenter"
+                          Grid.Column="1"
+                          HorizontalContentAlignment="Stretch"
+                          VerticalContentAlignment="Stretch" />
 
-        <mux:TabView.TabStripFooter>
-            <Grid>
-                <!--  Remove this border after WinUI 2.8  -->
-                <Border Height="1"
-                        VerticalAlignment="Bottom"
-                        Background="{ThemeResource CardStrokeColorDefaultBrush}" />
+        <Grid Grid.Column="2">
+            <!--  Remove this border after WinUI 2.8  -->
+            <Border Height="1"
+                    VerticalAlignment="Bottom"
+                    Background="{ThemeResource CardStrokeColorDefaultBrush}" />
 
-                <mux:SplitButton x:Name="NewTabButton"
-                                 x:Uid="NewTabSplitButton"
-                                 Height="24"
-                                 Margin="0,4"
-                                 Padding="0"
-                                 HorizontalAlignment="Left"
-                                 VerticalAlignment="Stretch"
-                                 AllowDrop="True"
-                                 AutomationProperties.AccessibilityView="Control"
-                                 BorderThickness="0"
-                                 Click="OnNewTabButtonClick"
-                                 Content="&#xE710;"
-                                 DragOver="OnNewTabButtonDragOver"
-                                 Drop="OnNewTabButtonDrop"
-                                 FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                 FontSize="12">
-                    <ToolTipService.ToolTip>
-                        <ToolTip Placement="Mouse">
-                            <TextBlock TextWrapping="Wrap">
-                                <Run x:Uid="NewTabRun" /> <LineBreak />
-                                <Run x:Uid="NewPaneRun"
-                                     FontStyle="Italic" /> <LineBreak />
-                                <Run x:Uid="NewWindowRun"
-                                     FontStyle="Italic" />
-                            </TextBlock>
-                        </ToolTip>
-                    </ToolTipService.ToolTip>
-                    <!--  U+E710 is the fancy plus icon.  -->
-                    <mux:SplitButton.Resources>
-                        <!--  Override the SplitButton* resources to match the tab view's button's styles.  -->
-                        <ResourceDictionary>
-                            <ResourceDictionary.ThemeDictionaries>
-                                <ResourceDictionary x:Key="Light">
-                                    <StaticResource x:Key="SplitButtonBackground"
-                                                    ResourceKey="TabViewButtonBackground" />
-                                    <StaticResource x:Key="SplitButtonForeground"
-                                                    ResourceKey="TabViewButtonForeground" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPressed"
-                                                    ResourceKey="TabViewButtonBackgroundPressed" />
-                                    <StaticResource x:Key="SplitButtonForegroundPressed"
-                                                    ResourceKey="TabViewButtonForegroundPressed" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPointerOver"
-                                                    ResourceKey="TabViewButtonBackgroundPointerOver" />
-                                    <StaticResource x:Key="SplitButtonForegroundPointerOver"
-                                                    ResourceKey="TabViewButtonForegroundPointerOver" />
-                                </ResourceDictionary>
-                                <ResourceDictionary x:Key="Dark">
-                                    <StaticResource x:Key="SplitButtonBackground"
-                                                    ResourceKey="TabViewButtonBackground" />
-                                    <StaticResource x:Key="SplitButtonForeground"
-                                                    ResourceKey="TabViewButtonForeground" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPressed"
-                                                    ResourceKey="TabViewButtonBackgroundPressed" />
-                                    <StaticResource x:Key="SplitButtonForegroundPressed"
-                                                    ResourceKey="TabViewButtonForegroundPressed" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPointerOver"
-                                                    ResourceKey="TabViewButtonBackgroundPointerOver" />
-                                    <StaticResource x:Key="SplitButtonForegroundPointerOver"
-                                                    ResourceKey="TabViewButtonForegroundPointerOver" />
-                                </ResourceDictionary>
-                                <ResourceDictionary x:Key="HighContrast">
-                                    <StaticResource x:Key="SplitButtonBackground"
-                                                    ResourceKey="TabViewButtonBackground" />
-                                    <StaticResource x:Key="SplitButtonForeground"
-                                                    ResourceKey="TabViewButtonForeground" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPressed"
-                                                    ResourceKey="TabViewButtonBackgroundPressed" />
-                                    <StaticResource x:Key="SplitButtonForegroundPressed"
-                                                    ResourceKey="TabViewButtonForegroundPressed" />
-                                    <StaticResource x:Key="SplitButtonBackgroundPointerOver"
-                                                    ResourceKey="TabViewButtonBackgroundPointerOver" />
-                                    <StaticResource x:Key="SplitButtonForegroundPointerOver"
-                                                    ResourceKey="TabViewButtonForegroundPointerOver" />
-                                </ResourceDictionary>
-                            </ResourceDictionary.ThemeDictionaries>
-                            <x:Double x:Key="SplitButtonPrimaryButtonSize">31</x:Double>
-                            <x:Double x:Key="SplitButtonSecondaryButtonSize">31</x:Double>
-                        </ResourceDictionary>
-                    </mux:SplitButton.Resources>
-                </mux:SplitButton>
-            </Grid>
-        </mux:TabView.TabStripFooter>
-
-    </mux:TabView>
+            <mux:SplitButton x:Name="NewTabButton"
+                             x:Uid="NewTabSplitButton"
+                             Height="24"
+                             Margin="4,4,0,4"
+                             Padding="0"
+                             HorizontalAlignment="Left"
+                             VerticalAlignment="Stretch"
+                             AllowDrop="True"
+                             AutomationProperties.AccessibilityView="Control"
+                             BorderThickness="0"
+                             Click="OnNewTabButtonClick"
+                             Content="&#xE710;"
+                             DragOver="OnNewTabButtonDragOver"
+                             Drop="OnNewTabButtonDrop"
+                             FontFamily="{ThemeResource SymbolThemeFontFamily}"
+                             FontSize="12"
+                             Loaded="OnNewTabButtonLoaded">
+                <ToolTipService.ToolTip>
+                    <ToolTip Placement="Mouse">
+                        <TextBlock TextWrapping="Wrap">
+                            <Run x:Uid="NewTabRun" /> <LineBreak />
+                            <Run x:Uid="NewPaneRun"
+                                 FontStyle="Italic" /> <LineBreak />
+                            <Run x:Uid="NewWindowRun"
+                                 FontStyle="Italic" />
+                        </TextBlock>
+                    </ToolTip>
+                </ToolTipService.ToolTip>
+                <!--  U+E710 is the fancy plus icon.  -->
+                <mux:SplitButton.Resources>
+                    <!--  Override the SplitButton* resources to match the tab view's button's styles.  -->
+                    <ResourceDictionary>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Light">
+                                <StaticResource x:Key="SplitButtonBackground"
+                                                ResourceKey="TabViewButtonBackground" />
+                                <StaticResource x:Key="SplitButtonForeground"
+                                                ResourceKey="TabViewButtonForeground" />
+                                <StaticResource x:Key="SplitButtonBackgroundPressed"
+                                                ResourceKey="TabViewButtonBackgroundPressed" />
+                                <StaticResource x:Key="SplitButtonForegroundPressed"
+                                                ResourceKey="TabViewButtonForegroundPressed" />
+                                <StaticResource x:Key="SplitButtonBackgroundPointerOver"
+                                                ResourceKey="TabViewButtonBackgroundPointerOver" />
+                                <StaticResource x:Key="SplitButtonForegroundPointerOver"
+                                                ResourceKey="TabViewButtonForegroundPointerOver" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="Dark">
+                                <StaticResource x:Key="SplitButtonBackground"
+                                                ResourceKey="TabViewButtonBackground" />
+                                <StaticResource x:Key="SplitButtonForeground"
+                                                ResourceKey="TabViewButtonForeground" />
+                                <StaticResource x:Key="SplitButtonBackgroundPressed"
+                                                ResourceKey="TabViewButtonBackgroundPressed" />
+                                <StaticResource x:Key="SplitButtonForegroundPressed"
+                                                ResourceKey="TabViewButtonForegroundPressed" />
+                                <StaticResource x:Key="SplitButtonBackgroundPointerOver"
+                                                ResourceKey="TabViewButtonBackgroundPointerOver" />
+                                <StaticResource x:Key="SplitButtonForegroundPointerOver"
+                                                ResourceKey="TabViewButtonForegroundPointerOver" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="HighContrast">
+                                <StaticResource x:Key="SplitButtonBackground"
+                                                ResourceKey="TabViewButtonBackground" />
+                                <StaticResource x:Key="SplitButtonForeground"
+                                                ResourceKey="TabViewButtonForeground" />
+                                <StaticResource x:Key="SplitButtonBackgroundPressed"
+                                                ResourceKey="TabViewButtonBackgroundPressed" />
+                                <StaticResource x:Key="SplitButtonForegroundPressed"
+                                                ResourceKey="TabViewButtonForegroundPressed" />
+                                <StaticResource x:Key="SplitButtonBackgroundPointerOver"
+                                                ResourceKey="TabViewButtonBackgroundPointerOver" />
+                                <StaticResource x:Key="SplitButtonForegroundPointerOver"
+                                                ResourceKey="TabViewButtonForegroundPointerOver" />
+                            </ResourceDictionary>
+                        </ResourceDictionary.ThemeDictionaries>
+                        <x:Double x:Key="SplitButtonPrimaryButtonSize">31</x:Double>
+                        <x:Double x:Key="SplitButtonSecondaryButtonSize">31</x:Double>
+                    </ResourceDictionary>
+                </mux:SplitButton.Resources>
+            </mux:SplitButton>
+        </Grid>
+    </Grid>
 
 </ContentPresenter>

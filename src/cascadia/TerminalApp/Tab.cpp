@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "ColorPickupFlyout.h"
 #include "Tab.h"
+#include "TabHeaderControl.h"
 #include "SettingsPaneContent.h"
 #include "Tab.g.cpp"
 #include "Utils.h"
@@ -26,7 +27,7 @@ namespace winrt
     namespace WUX = Windows::UI::Xaml;
 }
 
-#define ASSERT_UI_THREAD() assert(TabViewItem().Dispatcher().HasThreadAccess())
+#define ASSERT_UI_THREAD() assert(_dispatcher.HasThreadAccess())
 
 namespace winrt::TerminalApp::implementation
 {
@@ -83,32 +84,15 @@ namespace winrt::TerminalApp::implementation
         });
 
         Content(_rootPane->GetRootElement());
+        _dispatcher = Content().Dispatcher();
 
-        _MakeTabViewItem();
+        _presentation = winrt::make<TabHeaderPresentation>();
+        _presentation.TabStatus(_tabStatus);
+        _presentationChanged = _presentation.PropertyChanged(winrt::auto_revoke, { get_weak(), &Tab::_OnPresentationChanged });
+        UpdateTitle();
+        _RecalculateAndApplyTabColor();
         _CreateContextMenu();
         _UpdateMenuItemStates();
-
-        _headerControl.TabStatus(_tabStatus);
-
-        // Add an event handler for the header control to tell us when they want their title to change
-        _headerControl.TitleChangeRequested([weakThis = get_weak()](auto&& title) {
-            if (auto tab{ weakThis.get() })
-            {
-                tab->SetTabText(title);
-            }
-        });
-
-        // GH#9162 - when the header is done renaming, ask for focus to be
-        // tossed back to the control, rather into ourselves.
-        _headerControl.RenameEnded([weakThis = get_weak()](auto&&, auto&&) {
-            if (auto tab{ weakThis.get() })
-            {
-                tab->RequestFocusActiveControl.raise();
-            }
-        });
-
-        // Use our header control as the TabViewItem's header
-        TabViewItem().Header(_headerControl);
     }
 
     // Method Description:
@@ -122,81 +106,12 @@ namespace winrt::TerminalApp::implementation
         _bellIndicatorTimer.Stop();
     }
 
-    // Method Description:
-    // - Initializes a TabViewItem for this Tab instance.
-    // Arguments:
-    // - <none>
-    // Return Value:
-    // - <none>
-    void Tab::_MakeTabViewItem()
+    void Tab::_OnPresentationChanged(const Windows::Foundation::IInspectable&, const WUX::Data::PropertyChangedEventArgs& args)
     {
-        TabViewItem(::winrt::MUX::Controls::TabViewItem{});
-
-        // GH#3609 If the tab was tapped, and no one else was around to handle
-        // it, then ask our parent to toss focus into the active control.
-        TabViewItem().Tapped([weakThis{ get_weak() }](auto&&, auto&&) {
-            if (auto tab{ weakThis.get() })
-            {
-                tab->RequestFocusActiveControl.raise();
-            }
-        });
-
-        // BODGY: When the tab is drag/dropped, the TabView gets a
-        // TabDragStarting. However, the way it is implemented[^1], the
-        // TabViewItem needs either an Item or a Content for the event to
-        // include the correct TabViewItem. Otherwise, it will just return the
-        // first TabViewItem in the TabView with the same Content as the dragged
-        // tab (which, if the Content is null, will be the _first_ tab).
-        //
-        // So here, we'll stick an empty border in, just so that every tab has a
-        // Content which is not equal to the others.
-        //
-        // [^1]: microsoft-ui-xaml/blob/92fbfcd55f05c92ac65569f5d284c5b36492091e/dev/TabView/TabView.cpp#L751-L758
-        TabViewItem().Content(winrt::WUX::Controls::Border{});
-
-        TabViewItem().DoubleTapped([weakThis = get_weak()](auto&& /*s*/, auto&& /*e*/) {
-            if (auto tab{ weakThis.get() })
-            {
-                tab->ActivateTabRenamer();
-            }
-        });
-
-        // BODGY: Work around a fail-fast crash in WinUI 2's TabView. When a
-        // game controller (e.g. an XBOX controller's d-pad/stick) moves focus
-        // Up or Down between two TabViewItems, MUX's TabView::OnListViewGettingFocus
-        // runs a GameController-only code path that calls
-        // DispatcherQueue.TryEnqueue, which fails with E_INVALIDARG. That
-        // unhandled error inside a GettingFocus callback makes XAML fail-fast,
-        // and the whole window vanishes. See
-        // microsoft-ui-xaml/blob/840c6cd4ac9d16d9aa99b24f0bd43997fe21bef8/dev/TabView/TabView.cpp#L246
-        //
-        // This GettingFocus handler is on the TabViewItem, which is closer to
-        // the focus source than the TabViewListView that MUX's handler lives
-        // on, so it runs first. Marking the event Handled - and cancelling the
-        // focus move, which is exactly what MUX itself does for the keyboard
-        // case - preempts MUX's broken handler. Keyboard navigation is left
-        // untouched; MUX handles that path safely.
-        TabViewItem().GettingFocus([](auto&&, const winrt::WUX::Input::GettingFocusEventArgs& args) {
-            const auto direction{ args.Direction() };
-            if (direction != winrt::WUX::Input::FocusNavigationDirection::Up &&
-                direction != winrt::WUX::Input::FocusNavigationDirection::Down)
-            {
-                return;
-            }
-            if (args.InputDevice() != winrt::WUX::Input::FocusInputDeviceKind::GameController)
-            {
-                return;
-            }
-            if (args.OldFocusedElement().try_as<winrt::MUX::Controls::TabViewItem>() &&
-                args.NewFocusedElement().try_as<winrt::MUX::Controls::TabViewItem>())
-            {
-                args.Cancel(true);
-                args.Handled(true);
-            }
-        });
-
-        UpdateTitle();
-        _RecalculateAndApplyTabColor();
+        if (args.PropertyName() == L"Title")
+        {
+            PropertyChanged.raise(*this, args);
+        }
     }
 
     void Tab::_UpdateHeaderControlMaxWidth(const WindowSettings& windowSettings)
@@ -207,11 +122,11 @@ namespace winrt::TerminalApp::implementation
             // able to use this helper.
             if (windowSettings.TabWidthMode() == MUX::Controls::TabViewWidthMode::SizeToContent)
             {
-                _headerControl.RenamerMaxWidth(HeaderRenameBoxWidthTitleLength);
+                _presentation.RenamerMaxWidth(HeaderRenameBoxWidthTitleLength);
             }
             else
             {
-                _headerControl.RenamerMaxWidth(HeaderRenameBoxWidthDefault);
+                _presentation.RenamerMaxWidth(HeaderRenameBoxWidthDefault);
             }
         }
         CATCH_LOG()
@@ -263,27 +178,7 @@ namespace winrt::TerminalApp::implementation
     void Tab::_UpdateToolTip()
     {
         const auto title = _CreateToolTipTitle();
-        auto titleRun = WUX::Documents::Run();
-        titleRun.Text(title);
-
-        auto textBlock = WUX::Controls::TextBlock{};
-        textBlock.TextWrapping(WUX::TextWrapping::Wrap);
-        textBlock.TextAlignment(WUX::TextAlignment::Center);
-        textBlock.Inlines().Append(titleRun);
-
-        if (!_keyChord.empty())
-        {
-            auto keyChordRun = WUX::Documents::Run();
-            keyChordRun.Text(_keyChord);
-            keyChordRun.FontStyle(winrt::Windows::UI::Text::FontStyle::Italic);
-            textBlock.Inlines().Append(WUX::Documents::LineBreak{});
-            textBlock.Inlines().Append(keyChordRun);
-        }
-
-        WUX::Controls::ToolTip toolTip{};
-        toolTip.Content(textBlock);
-        WUX::Controls::ToolTipService::SetToolTip(TabViewItem(), toolTip);
-        Automation::AutomationProperties::SetHelpText(TabViewItem(), _keyChord.empty() ? title : title + L"\n" + _keyChord);
+        _presentation.ToolTipText(_keyChord.empty() ? title : title + L"\n" + _keyChord);
     }
 
     // Method Description:
@@ -431,13 +326,13 @@ namespace winrt::TerminalApp::implementation
         {
             // The TabViewItem Icon needs MUX while the IconSourceElement in the CommandPalette needs WUX...
             Icon({});
-            TabViewItem().IconSource(IconSource{ nullptr });
+            _presentation.IconSource(nullptr);
         }
         else
         {
             Icon(_lastIconPath);
             bool isMonochrome = iconStyle == IconStyle::Monochrome;
-            TabViewItem().IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, isMonochrome));
+            _presentation.IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, isMonochrome));
         }
     }
 
@@ -455,12 +350,12 @@ namespace winrt::TerminalApp::implementation
             if (hide)
             {
                 Icon({});
-                TabViewItem().IconSource(IconSource{ nullptr });
+                _presentation.IconSource(nullptr);
             }
             else
             {
                 Icon(_lastIconPath);
-                TabViewItem().IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, _lastIconStyle == IconStyle::Monochrome));
+                _presentation.IconSource(Microsoft::Terminal::UI::IconPathConverter::IconSourceMUX(_lastIconPath, _lastIconStyle == IconStyle::Monochrome));
             }
             _iconHidden = hide;
         }
@@ -530,9 +425,6 @@ namespace winrt::TerminalApp::implementation
         // Bubble our current tab text to anyone who's listening for changes.
         Title(activeTitle);
 
-        // Update the control to reflect the changed title
-        _headerControl.Title(activeTitle);
-        Automation::AutomationProperties::SetName(TabViewItem(), activeTitle);
         _UpdateToolTip();
     }
 
@@ -822,6 +714,9 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
+        const FrameworkElement anchor{ _HeaderControl(true) };
+        THROW_HR_IF(E_UNEXPECTED, !anchor);
+
         auto weakThis{ get_weak() };
 
         _tabColorPickup = colorPicker;
@@ -850,7 +745,7 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        _tabColorPickup.ShowAt(TabViewItem());
+        _tabColorPickup.ShowAt(anchor);
     }
 
     // Method Description:
@@ -1053,7 +948,7 @@ namespace winrt::TerminalApp::implementation
 
     TerminalApp::TabHeaderControl Tab::_HeaderControl(const bool realize)
     {
-        return _headerResolver ? _headerResolver(realize) : _headerControl;
+        return _headerResolver ? _headerResolver(realize) : nullptr;
     }
 
     // Method Description:
@@ -1713,7 +1608,7 @@ namespace winrt::TerminalApp::implementation
         if (const auto layout = std::exchange(_pendingTabLayoutRequest, std::nullopt))
         {
             // Finish dismissing the menu before detaching its tab's visual tree.
-            TabViewItem().Dispatcher().RunAsync(CoreDispatcherPriority::Low, [weakThis = get_weak(), layout = *layout]() {
+            _dispatcher.RunAsync(CoreDispatcherPriority::Low, [weakThis = get_weak(), layout = *layout]() {
                 if (const auto tab = weakThis.get())
                 {
                     tab->TabLayoutChangeRequested.raise(*tab, layout);
@@ -1909,7 +1804,7 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        TabViewItem().ContextFlyout(contextMenuFlyout);
+        _presentation.ContextFlyout(contextMenuFlyout);
     }
 
     // Method Description:
@@ -2403,7 +2298,7 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Applies the given color to the background of this tab's TabViewItem.
+    // - Evaluates the background and contrast palette for this tab's presentation.
     // - Sets the tab foreground color depending on the luminance of
     // the background color
     // - This method should only be called on the UI thread.
@@ -2520,16 +2415,13 @@ namespace winrt::TerminalApp::implementation
         }
 
         // Add the empty theme dictionaries
-        const auto& tabItemThemeResources{ TabViewItem().Resources().ThemeDictionaries() };
+        const auto& tabItemThemeResources{ _presentation.ColorResources().ThemeDictionaries() };
         ResourceDictionary lightThemeDictionary;
         ResourceDictionary darkThemeDictionary;
         ResourceDictionary highContrastThemeDictionary;
         tabItemThemeResources.Insert(winrt::box_value(L"Light"), lightThemeDictionary);
         tabItemThemeResources.Insert(winrt::box_value(L"Dark"), darkThemeDictionary);
         tabItemThemeResources.Insert(winrt::box_value(L"HighContrast"), highContrastThemeDictionary);
-
-        // Apply the color to the tab
-        TabViewItem().Background(deselectedTabBrush);
 
         // Now actually set the resources we want in them.
         // Before, we used to put these on the ResourceDictionary directly.
@@ -2583,11 +2475,11 @@ namespace winrt::TerminalApp::implementation
             }
         }
 
-        _RefreshVisualState();
+        _presentation.Background(deselectedTabBrush);
     }
 
     // Method Description:
-    // - Clear out any color we've set for the TabViewItem.
+    // - Clear the evaluated color overrides from this tab's presentation.
     // - This method should only be called on the UI thread.
     // Arguments:
     // - <none>
@@ -2635,7 +2527,7 @@ namespace winrt::TerminalApp::implementation
             L"TabViewItemHeaderCloseButtonBorderBrushSelected"
         };
 
-        const auto& tabItemThemeResources{ TabViewItem().Resources().ThemeDictionaries() };
+        const auto& tabItemThemeResources{ _presentation.ColorResources().ThemeDictionaries() };
 
         // simply clear any of the colors in the tab's dict
         for (const auto& keyString : keys)
@@ -2651,45 +2543,7 @@ namespace winrt::TerminalApp::implementation
         // GH#11382 DON'T set the background to null. If you do that, then the
         // tab won't be hit testable at all. Transparent, however, is a totally
         // valid hit test target. That makes sense.
-        TabViewItem().Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
-
-        _RefreshVisualState();
-    }
-
-    // Method Description:
-    // BODGY
-    // - Toggles the requested theme of the tab view item,
-    //   so that changes to the tab color are reflected immediately
-    // - Prior to MUX 2.8, we only toggled the visual state here, but that seemingly
-    //   doesn't work in 2.8.
-    // - Just changing the Theme also doesn't seem to work by itself - there
-    //   seems to be a way for the tab to set the deselected foreground onto
-    //   itself as it becomes selected. If the mouse isn't over the tab, that
-    //   can result in mismatched fg/bg's (see GH#15184). So that's right, we
-    //   need to do both.
-    // Arguments:
-    // - <none>
-    // Return Value:
-    // - <none>
-    void Tab::_RefreshVisualState()
-    {
-        const auto& item{ TabViewItem() };
-
-        const auto& reqTheme = TabViewItem().RequestedTheme();
-        item.RequestedTheme(ElementTheme::Light);
-        item.RequestedTheme(ElementTheme::Dark);
-        item.RequestedTheme(reqTheme);
-
-        if (TabViewItem().IsSelected())
-        {
-            VisualStateManager::GoToState(item, L"Normal", true);
-            VisualStateManager::GoToState(item, L"Selected", true);
-        }
-        else
-        {
-            VisualStateManager::GoToState(item, L"Selected", true);
-            VisualStateManager::GoToState(item, L"Normal", true);
-        }
+        _presentation.Background(WUX::Media::SolidColorBrush{ Windows::UI::Colors::Transparent() });
     }
 
     TabCloseButtonVisibility Tab::CloseButtonVisibility()
@@ -2742,7 +2596,7 @@ namespace winrt::TerminalApp::implementation
                 break;
             }
         }
-        TabViewItem().IsClosable(isClosable);
+        _presentation.IsClosable(isClosable);
     }
 
     bool Tab::_focused() const noexcept

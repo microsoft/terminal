@@ -9,6 +9,12 @@ namespace TerminalApp
         String Title;
         Double RenamerMaxWidth;
         TerminalTabStatus TabStatus;
+        Microsoft.UI.Xaml.Controls.IconSource IconSource;
+        String ToolTipText;
+        Boolean IsClosable;
+        Windows.UI.Xaml.Controls.Primitives.FlyoutBase ContextFlyout;
+        Windows.UI.Xaml.Media.Brush Background;
+        Windows.UI.Xaml.ResourceDictionary ColorResources { get; };
     };
 
     delegate void TitleChangeRequestedArgs(String title);

@@ -8,9 +8,36 @@
              xmlns:local="using:TerminalApp"
              xmlns:mux="using:Microsoft.UI.Xaml.Controls"
              MinWidth="180"
-             Background="{ThemeResource TabViewBackground}">
+             Background="{ThemeResource TabViewBackground}"
+             IsTabStop="False"
+             PointerEntered="OnStripPointerEntered"
+             PointerExited="OnStripPointerExited">
     <UserControl.Resources>
         <CornerRadius x:Key="SidebarTabCornerRadius">6</CornerRadius>
+        <!--  TabView's private scroll-button style is not an application resource.  -->
+        <Style x:Key="TabStripScrollButtonStyle"
+               TargetType="RepeatButton">
+            <Setter Property="Width" Value="{ThemeResource TabViewItemScrollButtonWidth}" />
+            <Setter Property="Height" Value="{ThemeResource TabViewItemScrollButtonHeight}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="{ThemeResource TabViewButtonBackground}" />
+            <Setter Property="Foreground" Value="{ThemeResource TabViewButtonForeground}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        </Style>
+        <ItemsPanelTemplate x:Key="VerticalTabItemsPanel">
+            <ItemsStackPanel ItemsUpdatingScrollMode="KeepScrollOffset"
+                             Orientation="Vertical" />
+        </ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="HorizontalTabItemsPanel">
+            <ItemsStackPanel ItemsUpdatingScrollMode="KeepScrollOffset"
+                             Orientation="Horizontal"
+                             SizeChanged="OnItemsPanelSizeChanged" />
+        </ItemsPanelTemplate>
     </UserControl.Resources>
     <!--  UserControl.Background needs an explicit painted surface in XAML Islands.  -->
     <Grid x:Name="ContentGrid"
@@ -20,18 +47,27 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <ContentPresenter x:Name="TopChromePresenter"
+                          Grid.ColumnSpan="3"
                           HorizontalContentAlignment="Stretch" />
         <StackPanel x:Name="CompactToolbar"
                     Grid.Row="1"
+                    Grid.ColumnSpan="3"
                     Visibility="Collapsed">
-            <Button x:Uid="CompactNewTabButton"
+            <Button x:Name="CompactNewTabButton"
+                    x:Uid="CompactNewTabButton"
                     Width="40"
                     Height="32"
                     Padding="0"
                     Background="Transparent"
                     BorderThickness="0"
-                    Click="OnCompactNewTabClick">
+                    Click="OnCompactNewTabClick"
+                    KeyDown="OnChromeKeyDown">
                 <FontIcon FontSize="12"
                           Glyph="&#xE710;" />
             </Button>
@@ -42,40 +78,44 @@
                     Padding="0"
                     Background="Transparent"
                     BorderThickness="0"
-                    Click="OnCompactMenuClick">
+                    Click="OnCompactMenuClick"
+                    KeyDown="OnChromeKeyDown">
                 <FontIcon FontSize="10"
                           Glyph="&#xE70D;" />
             </Button>
         </StackPanel>
-        <ListView x:Name="ItemsList"
-                  Grid.Row="2"
-                  Padding="0"
-                  AllowDrop="False"
-                  CanDragItems="False"
-                  CanReorderItems="False"
-                  ContainerContentChanging="OnContainerContentChanging"
-                  DragItemsCompleted="OnDragItemsCompleted"
-                  DragItemsStarting="OnDragItemsStarting"
-                  DragOver="OnListDragOver"
-                  Drop="OnListDrop"
-                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                  ScrollViewer.VerticalScrollBarVisibility="Auto"
-                  SelectionChanged="OnListSelectionChanged"
-                  SelectionMode="Single"
-                  SingleSelectionFollowsFocus="False">
-            <ListView.ItemTemplate>
+        <local:TabStripListView x:Name="ItemsList"
+                                Grid.Row="2"
+                                Grid.Column="1"
+                                MinHeight="0"
+                                Padding="0"
+                                AllowDrop="False"
+                                CanDragItems="False"
+                                CanReorderItems="False"
+                                ContainerContentChanging="OnContainerContentChanging"
+                                DragItemsCompleted="OnDragItemsCompleted"
+                                DragItemsStarting="OnDragItemsStarting"
+                                DragOver="OnListDragOver"
+                                Drop="OnListDrop"
+                                IsTabStop="False"
+                                ItemsPanel="{StaticResource VerticalTabItemsPanel}"
+                                Loaded="OnItemsListLoaded"
+                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                SelectionChanged="OnListSelectionChanged"
+                                SelectionMode="Single"
+                                SingleSelectionFollowsFocus="False"
+                                TabNavigation="Once">
+            <local:TabStripListView.ItemTemplate>
                 <DataTemplate x:DataType="local:TabStripDisplayItem">
                     <Grid x:Name="HeaderRoot"
-                          MinHeight="40"
+                          Width="{x:Bind ItemWidth, Mode=OneWay}"
+                          MinHeight="{x:Bind ItemMinHeight, Mode=OneWay}"
                           Background="{x:Bind RowBackground, Mode=OneWay}"
-                          ContextFlyout="{x:Bind Tab.ContextFlyout, Mode=OneWay}"
-                          CornerRadius="{StaticResource SidebarTabCornerRadius}"
+                          CornerRadius="{x:Bind ItemCornerRadius, Mode=OneWay}"
                           DoubleTapped="OnRowDoubleTapped"
-                          GotFocus="OnRowGotFocus"
-                          LostFocus="OnRowLostFocus"
                           PointerEntered="OnRowPointerEntered"
                           PointerExited="OnRowPointerExited"
-                          PointerPressed="OnRowPointerPressed"
                           Tapped="OnRowTapped">
                         <ToolTipService.ToolTip>
                             <ToolTip AutomationProperties.Name="{x:Bind ToolTipText, Mode=OneWay}"
@@ -86,30 +126,41 @@
                             </ToolTip>
                         </ToolTipService.ToolTip>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto"
+                                              MinWidth="{x:Bind LeadingMinWidth, Mode=OneWay}" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ContentPresenter x:Name="IconPresenter"
-                                          Width="16"
+                                          Grid.ColumnSpan="{x:Bind LeadingColumnSpan, Mode=OneWay}"
+                                          Width="{x:Bind LeadingWidth, Mode=OneWay}"
                                           Height="16"
-                                          Margin="8,0"
+                                          Margin="{x:Bind LeadingMargin, Mode=OneWay}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
+                                          HorizontalContentAlignment="Center"
+                                          VerticalContentAlignment="Center"
                                           Content="{x:Bind CreateIcon(IconSource), Mode=OneWay}"
                                           Foreground="{x:Bind RowForeground, Mode=OneWay}"
                                           Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
-                        <mux:ProgressRing Width="15"
+                        <mux:ProgressRing Grid.ColumnSpan="{x:Bind LeadingColumnSpan, Mode=OneWay}"
+                                          Width="15"
                                           Height="15"
                                           MinWidth="0"
                                           MinHeight="0"
-                                          Margin="8,0"
+                                          Margin="{x:Bind LeadingMargin, Mode=OneWay}"
+                                          HorizontalAlignment="Center"
                                           VerticalAlignment="Center"
                                           Foreground="{x:Bind RowForeground, Mode=OneWay}"
                                           IsActive="{x:Bind Presentation.TabStatus.IsProgressRingActive, Mode=OneWay}"
                                           IsIndeterminate="{x:Bind Presentation.TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
                                           Visibility="{x:Bind CompactProgressVisibility, Mode=OneWay}"
                                           Value="{x:Bind Presentation.TabStatus.ProgressValue, Mode=OneWay}" />
-                        <FontIcon Margin="8,0"
+                        <FontIcon Grid.ColumnSpan="{x:Bind LeadingColumnSpan, Mode=OneWay}"
+                                  Width="16"
+                                  Height="16"
+                                  Margin="{x:Bind LeadingMargin, Mode=OneWay}"
+                                  HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
                                   FontSize="12"
                                   Foreground="{x:Bind RowForeground, Mode=OneWay}"
@@ -117,8 +168,9 @@
                                   Visibility="{x:Bind CompactBellVisibility, Mode=OneWay}" />
                         <local:TabHeaderControl x:Name="HeaderPresenter"
                                                 Grid.Column="1"
-                                                Margin="0,4"
+                                                Margin="0,3"
                                                 VerticalAlignment="Center"
+                                                FontSize="{x:Bind HeaderFontSize, Mode=OneWay}"
                                                 Foreground="{x:Bind RowForeground, Mode=OneWay}"
                                                 Loaded="OnRowHeaderLoaded"
                                                 Presentation="{x:Bind Presentation, Mode=OneWay}"
@@ -127,33 +179,38 @@
                         <Button x:Name="CloseButton"
                                 x:Uid="TabStripCloseButton"
                                 Grid.Column="2"
-                                Width="28"
-                                Height="28"
+                                Width="{x:Bind CloseButtonWidth, Mode=OneWay}"
+                                Height="{x:Bind CloseButtonHeight, Mode=OneWay}"
                                 MinWidth="0"
                                 MinHeight="0"
-                                Margin="4"
+                                Margin="{x:Bind CloseButtonMargin, Mode=OneWay}"
                                 Padding="0"
-                                VerticalAlignment="Center"
+                                VerticalAlignment="{x:Bind CloseButtonAlignment, Mode=OneWay}"
                                 Background="Transparent"
                                 BorderThickness="0"
                                 Click="OnCloseClick"
+                                CornerRadius="4"
                                 Foreground="{x:Bind RowForeground, Mode=OneWay}"
+                                IsTabStop="False"
                                 Visibility="{x:Bind CloseVisibility, Mode=OneWay}">
-                            <FontIcon FontSize="10"
+                            <FontIcon FontSize="{x:Bind CloseButtonFontSize, Mode=OneWay}"
                                       Glyph="&#xE711;" />
                         </Button>
                     </Grid>
                 </DataTemplate>
-            </ListView.ItemTemplate>
-            <ListView.ItemContainerStyle>
+            </local:TabStripListView.ItemTemplate>
+            <local:TabStripListView.ItemContainerStyle>
                 <Style BasedOn="{StaticResource DefaultListViewItemStyle}"
                        TargetType="ListViewItem">
                     <Setter Property="Padding" Value="0" />
-                    <Setter Property="Margin" Value="4,2" />
+                    <Setter Property="Margin" Value="6,2" />
                     <Setter Property="MinWidth" Value="0" />
-                    <Setter Property="MinHeight" Value="40" />
+                    <Setter Property="MinHeight" Value="32" />
+                    <Setter Property="HorizontalAlignment" Value="Stretch" />
                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                     <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="0" />
                     <Setter Property="CornerRadius" Value="{StaticResource SidebarTabCornerRadius}" />
                     <Setter Property="UseSystemFocusVisuals" Value="True" />
                     <!--  Forward the radius to the native selection and pointer-state backgrounds.  -->
@@ -197,12 +254,42 @@
                         </Setter.Value>
                     </Setter>
                 </Style>
-            </ListView.ItemContainerStyle>
-            <ListView.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <ItemsStackPanel Orientation="Vertical" />
-                </ItemsPanelTemplate>
-            </ListView.ItemsPanel>
-        </ListView>
+            </local:TabStripListView.ItemContainerStyle>
+        </local:TabStripListView>
+        <Border x:Name="ScrollDecreaseContainer"
+                Grid.Row="2"
+                Padding="{ThemeResource TabViewItemLeftScrollButtonContainerPadding}"
+                VerticalAlignment="Bottom"
+                Visibility="Collapsed">
+            <RepeatButton x:Name="ScrollDecreaseButton"
+                          x:Uid="TabStripScrollDecreaseButton"
+                          Click="OnScrollDecreaseClick"
+                          Delay="50"
+                          Interval="100"
+                          IsTabStop="False"
+                          Style="{StaticResource TabStripScrollButtonStyle}">
+                <FontIcon FontSize="{ThemeResource TabViewItemScrollButonFontSize}"
+                          Glyph="&#xEDD9;"
+                          MirroredWhenRightToLeft="True" />
+            </RepeatButton>
+        </Border>
+        <Border x:Name="ScrollIncreaseContainer"
+                Grid.Row="2"
+                Grid.Column="2"
+                Padding="{ThemeResource TabViewItemRightScrollButtonContainerPadding}"
+                VerticalAlignment="Bottom"
+                Visibility="Collapsed">
+            <RepeatButton x:Name="ScrollIncreaseButton"
+                          x:Uid="TabStripScrollIncreaseButton"
+                          Click="OnScrollIncreaseClick"
+                          Delay="50"
+                          Interval="100"
+                          IsTabStop="False"
+                          Style="{StaticResource TabStripScrollButtonStyle}">
+                <FontIcon FontSize="{ThemeResource TabViewItemScrollButonFontSize}"
+                          Glyph="&#xEDDA;"
+                          MirroredWhenRightToLeft="True" />
+            </RepeatButton>
+        </Border>
     </Grid>
 </UserControl>

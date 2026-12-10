@@ -26,14 +26,14 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <local:TabStrip x:Name="VerticalTabStrip"
+        <local:TabStrip x:Name="TabStripControl"
                         Grid.RowSpan="3"
                         Visibility="Collapsed" />
 
         <local:TabRowControl x:Name="TabRow"
                              Grid.Row="0"
                              Grid.ColumnSpan="2"
-                             KeyUp="_KeyDownHandler" />
+                             KeyDown="_KeyDownHandler" />
 
         <StackPanel x:Name="InfoBarsPanel"
                     Grid.Row="1"

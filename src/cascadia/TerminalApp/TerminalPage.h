@@ -275,7 +275,6 @@ namespace winrt::TerminalApp::implementation
         // ALSO: If you add any UIElements as roots here, make sure they're
         // updated in App::_ApplyTheme. The roots currently is _tabRow
         // (which is a root when the tabs are in the titlebar.)
-        Microsoft::UI::Xaml::Controls::TabView _tabView{ nullptr };
         TerminalApp::TabRowControl _tabRow{ nullptr };
         TerminalApp::TabStrip _tabStrip{ nullptr };
         bool _isVerticalLayout{ false };
@@ -285,13 +284,7 @@ namespace winrt::TerminalApp::implementation
         bool _mutatingTabCollections{ false };
         bool _changingTabLayout{ false };
         bool _receivingContent{ false };
-        bool _verticalTitlebarKeyHandlerInstalled{ false };
-        bool _tabLayoutPreviousVertical{ false };
-        uint64_t _tabLayoutGeneration{ 0 };
-        Microsoft::Terminal::Settings::Model::TabLayout _tabLayoutTarget{};
         std::optional<Microsoft::Terminal::Settings::Model::TabLayout> _pendingTabLayout;
-        Windows::Foundation::IInspectable _tabLayoutSelectedItem{ nullptr };
-        winrt::weak_ref<Windows::UI::Xaml::Controls::Control> _tabLayoutReturnFocus;
         double _verticalRailWidth{};
         double _railStartWidth{};
         Windows::Foundation::Point _railStartPoint{};
@@ -323,7 +316,7 @@ namespace winrt::TerminalApp::implementation
         std::optional<uint32_t> _loadFromPersistedLayoutIdx{};
 
         bool _rearranging{ false };
-        Windows::Foundation::IInspectable _tabDragSelectedItem{ nullptr };
+        TerminalApp::Tab _tabDragSelectedItem{ nullptr };
         std::optional<int> _rearrangeFrom{};
         std::optional<int> _rearrangeTo{};
         bool _removing{ false };
@@ -423,18 +416,16 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTabView();
         void _UpdateTabWidthMode();
         Windows::Foundation::Collections::IVector<Windows::Foundation::IInspectable> _tabItems() const;
-        Windows::Foundation::IInspectable _selectedTabItem() const;
-        void _selectedTabItem(const Windows::Foundation::IInspectable& item);
+        TerminalApp::Tab _selectedTabItem() const;
+        void _selectedTabItem(const TerminalApp::Tab& tab);
         bool _IsActiveTabControl(const Windows::Foundation::IInspectable& sender) const noexcept;
         void _OnSelectionChangedCore();
-        void _InitializeVerticalLayout();
-        void _ApplyHorizontalLayout();
+        void _UpdateTabLayout();
         void _UpdateTabLayoutHost();
         void _RequestTabLayoutChange(Microsoft::Terminal::Settings::Model::TabLayout layout);
         bool _ApplyTabLayout(Microsoft::Terminal::Settings::Model::TabLayout layout);
-        void _RebuildTabLayout(bool vertical);
-        void _CompleteTabLayoutChange(uint64_t generation);
-        void _FinishTabLayoutChange(bool succeeded);
+        void _SetTabLayout(bool vertical);
+        void _FinishTabLayoutChange(bool succeeded, const Windows::UI::Xaml::Controls::Control& returnFocus);
         void _ApplyPendingTabLayout();
         void _ShowTabLayoutChangeFailure(bool failed);
         void _UpdateVerticalRail();
@@ -504,7 +495,6 @@ namespace winrt::TerminalApp::implementation
         std::optional<uint32_t> _GetTabIndex(const TerminalApp::Tab& tab) const noexcept;
         TerminalApp::Tab _GetFocusedTab() const noexcept;
         winrt::com_ptr<Tab> _GetFocusedTabImpl() const noexcept;
-        TerminalApp::Tab _GetTabByTabViewItem(const IInspectable& tabViewItem) const noexcept;
 
         void _HandleClosePaneRequested(std::shared_ptr<Pane> pane);
         bool _ShouldWarnOnClose() const;
@@ -554,27 +544,12 @@ namespace winrt::TerminalApp::implementation
         void _TabDragStarted(const IInspectable& sender, const IInspectable& eventArgs);
         void _TabDragCompleted(const IInspectable& sender, const IInspectable& eventArgs);
 
-        // BODGY: WinUI's TabView has a broken close event handler:
-        // If the close button is disabled, middle-clicking the tab raises no close
-        // event. Because that's dumb, we implement our own middle-click handling.
-        // `_tabItemMiddleClickHookEnabled` is true whenever the close button is hidden,
-        // and that enables all of the rest of this machinery (and this workaround).
-        bool _tabItemMiddleClickHookEnabled = false;
-        bool _tabItemMiddleClickExited = false;
-        PointerEntered_revoker _tabItemMiddleClickPointerEntered;
-        PointerExited_revoker _tabItemMiddleClickPointerExited;
-        PointerCaptureLost_revoker _tabItemMiddleClickPointerCaptureLost;
-        void _OnTabPointerPressed(const IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& eventArgs);
-        safe_void_coroutine _OnTabPointerReleasedCloseTab(IInspectable sender);
-
-        void _OnTabSelectionChanged(const IInspectable& sender, const Windows::UI::Xaml::Controls::SelectionChangedEventArgs& eventArgs);
         void _OnTabItemsChanged(const IInspectable& sender, const Windows::Foundation::Collections::IVectorChangedEventArgs& eventArgs);
-        void _OnTabCloseRequested(const IInspectable& sender, const Microsoft::UI::Xaml::Controls::TabViewTabCloseRequestedEventArgs& eventArgs);
         void _OnTabStripSelectionChanged(const IInspectable&, const IInspectable&);
-        void _OnTabStripCloseRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
-        void _OnTabStripRenameRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
-        void _OnTabStripFocusRequested(const IInspectable&, const Microsoft::UI::Xaml::Controls::TabViewItem&);
-        void _OnTabStripHeaderTitleChangeRequested(const Microsoft::UI::Xaml::Controls::TabViewItem& item, const hstring& title);
+        void _OnTabStripCloseRequested(const IInspectable&, const TerminalApp::Tab& tab);
+        void _OnTabStripRenameRequested(const IInspectable&, const TerminalApp::Tab& tab);
+        void _OnTabStripFocusRequested(const IInspectable&, const TerminalApp::Tab&);
+        void _OnTabStripHeaderTitleChangeRequested(const TerminalApp::Tab& tab, const hstring& title);
         void _OnTabStripCompactNewTabRequested(const IInspectable&, const IInspectable&);
         void _OnTabStripCompactMenuRequested(const IInspectable&, const IInspectable&);
         void _OnFirstLayout(const IInspectable& sender, const IInspectable& eventArgs);
@@ -666,16 +641,14 @@ namespace winrt::TerminalApp::implementation
         void _WindowSizeChanged(const IInspectable sender, const winrt::Microsoft::Terminal::Control::WindowSizeChangedEventArgs args);
         void _windowPropertyChanged(const IInspectable& sender, const winrt::Windows::UI::Xaml::Data::PropertyChangedEventArgs& args);
 
-        void _onTabDragStarting(const winrt::Microsoft::UI::Xaml::Controls::TabView& sender, const winrt::Microsoft::UI::Xaml::Controls::TabViewTabDragStartingEventArgs& e);
         void _OnTabStripDragStarting(const Windows::Foundation::IInspectable& sender, const TerminalApp::TabStripDragStartingEventArgs& args);
-        bool _OnTabDragStartingCore(const Microsoft::UI::Xaml::Controls::TabViewItem& tab, const Windows::ApplicationModel::DataTransfer::DataPackage& data);
+        bool _OnTabDragStartingCore(const TerminalApp::Tab& tab, const Windows::ApplicationModel::DataTransfer::DataPackage& data);
         static std::optional<uint64_t> _GetTabDragSourceWindow(const Windows::ApplicationModel::DataTransfer::DataPackageView& data);
         int32_t _GetTabDropIndex(const Windows::Foundation::Point& point);
         void _OnTabDroppedOutsideCore(const Windows::Foundation::Point& pointerPoint);
         void _onTabStripDragOver(const winrt::Windows::Foundation::IInspectable& sender, const winrt::Windows::UI::Xaml::DragEventArgs& e);
         void _onTabStripDrop(winrt::Windows::Foundation::IInspectable sender, winrt::Windows::UI::Xaml::DragEventArgs e);
-        void _onTabDroppedOutside(winrt::Windows::Foundation::IInspectable sender, winrt::Microsoft::UI::Xaml::Controls::TabViewTabDroppedOutsideEventArgs e);
-        void _OnTabStripDroppedOutside(const IInspectable& sender, const Microsoft::UI::Xaml::Controls::TabViewItem& item);
+        void _OnTabStripDroppedOutside(const IInspectable& sender, const TerminalApp::Tab& tab);
 
         void _DetachPaneFromWindow(std::shared_ptr<Pane> pane);
         void _DetachTabFromWindow(const winrt::com_ptr<Tab>& tabImpl);

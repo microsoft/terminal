@@ -212,7 +212,11 @@
   </data>
   <data name="TabStrip_ControlType" xml:space="preserve">
     <value>tab strip</value>
-    <comment>Screen-reader control type for the vertical list of open terminal tabs.</comment>
+    <comment>Screen-reader control type for the horizontal or vertical list of open terminal tabs.</comment>
+  </data>
+  <data name="TabStripItem_ControlType" xml:space="preserve">
+    <value>tab</value>
+    <comment>Screen-reader control type for an individual terminal tab in either orientation.</comment>
   </data>
   <data name="VerticalTabsExpandPane" xml:space="preserve">
     <value>Expand vertical tabs</value>
@@ -245,6 +249,22 @@
   <data name="TabStripCloseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Close tab</value>
     <comment>Tooltip for the close button on a vertical tab row.</comment>
+  </data>
+  <data name="TabStripScrollDecreaseButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Scroll tabs backward</value>
+    <comment>Accessible name for the horizontal tab strip's backward scroll button.</comment>
+  </data>
+  <data name="TabStripScrollDecreaseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scroll tabs backward</value>
+    <comment>Tooltip for the horizontal tab strip's backward scroll button.</comment>
+  </data>
+  <data name="TabStripScrollIncreaseButton.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Scroll tabs forward</value>
+    <comment>Accessible name for the horizontal tab strip's forward scroll button.</comment>
+  </data>
+  <data name="TabStripScrollIncreaseButton.[using:Windows.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scroll tabs forward</value>
+    <comment>Tooltip for the horizontal tab strip's forward scroll button.</comment>
   </data>
   <data name="PaneClose" xml:space="preserve">
     <value>Close pane</value>
