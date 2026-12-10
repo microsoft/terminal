@@ -8,12 +8,25 @@
 
 namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 {
+    struct ParsedKeyChord
+    {
+        winrt::Windows::System::VirtualKeyModifiers modifiers{};
+        int32_t vkey{};
+        int32_t scanCode{};
+        wchar_t character{};
+        bool layoutDependent{};
+
+        Control::KeyChord Resolve() const;
+    };
+
     struct KeyChordSerialization
     {
         KeyChordSerialization() = default;
 
         static winrt::Microsoft::Terminal::Control::KeyChord FromString(const winrt::hstring& str);
         static winrt::hstring ToString(const winrt::Microsoft::Terminal::Control::KeyChord& chord);
+        static std::optional<ParsedKeyChord> TryParseBinding(std::wstring_view text);
+        static winrt::hstring ToBindingString(const winrt::Microsoft::Terminal::Control::KeyChord& chord);
     };
 }
 
