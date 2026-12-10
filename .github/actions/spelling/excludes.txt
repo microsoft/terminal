@@ -66,6 +66,7 @@ Resources/(?!en)
 \.pfx$
 \.png$
 \.psd$
+\.psd1$
 \.pyc$
 \.pylintrc$
 \.qm$
