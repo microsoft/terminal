@@ -26,6 +26,8 @@ namespace Microsoft::Console::Render
 
         IRenderData* GetRenderData() const noexcept;
 
+        // The timer functions must be called while holding the console lock.
+        // (Unless you're still setting up the renderer of course.)
         TimerHandle RegisterTimer(const char* description, TimerCallback routine);
         bool IsTimerRunning(TimerHandle handle) const;
         TimerDuration GetTimerInterval(TimerHandle handle) const;
@@ -107,12 +109,12 @@ namespace Microsoft::Console::Render
 
         // Timer handling
         void _startTimer(TimerHandle handle, TimerRepr delay, TimerRepr interval);
-        DWORD _calculateTimerMaxWait() noexcept;
+        TimerRepr _timerDeadline() const noexcept;
+        void _updateWakeAt() noexcept;
         void _waitUntilTimerOrRedraw() noexcept;
         void _tickTimers() noexcept;
         static TimerRepr _timerInstant() noexcept;
         static TimerRepr _timerSaturatingAdd(TimerRepr a, TimerRepr b) noexcept;
-        static TimerRepr _timerSaturatingSub(TimerRepr a, TimerRepr b) noexcept;
         static DWORD _timerToMillis(TimerRepr t) noexcept;
 
         // Actual rendering
@@ -152,7 +154,7 @@ namespace Microsoft::Console::Render
         wil::srwlock _paintLock;
         wil::slim_event_manual_reset _paintEnable;
         til::enumset<InhibitionSource, uint8_t> _paintInhibitors{ InhibitionSource::System };
-        std::atomic<bool> _redraw;
+        std::atomic<TimerRepr> _wakeAt{ std::numeric_limits<TimerRepr>::max() };
         std::atomic<bool> _threadKeepRunning{ false };
         til::small_vector<IRenderEngine*, 2> _engines;
         til::small_vector<TimerRoutine, 4> _timers;
