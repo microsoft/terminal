@@ -242,6 +242,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void AttachUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine);
         void DetachUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine);
+        [[nodiscard]] HRESULT DisableUiaEngine(::Microsoft::Console::Render::UiaEngine* const pEngine);
 
         bool IsInReadOnlyMode() const;
         void ToggleReadOnlyMode();

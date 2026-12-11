@@ -76,14 +76,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             // and the UIA engine will try to dispatch to the
             // TermControlAutomationPeer, which (is now)/(will very soon be) gone.
             //
-            // To alleviate, make sure to disable the UIA engine and remove it,
-            // and ALSO disable the renderer. Core.Detach will take care of the
-            // TriggerTeardown (which will stop the renderer
-            // after all current engines are done painting).
-            //
-            // Simply disabling the UIA engine is not enough, because it's
-            // possible that it had already started presenting here.
-            LOG_IF_FAILED(_uiaEngine->Disable());
+            // To alleviate, core will both disable the UIA engine and remove it,
+            // Core.Detach will take care of the TriggerTeardown (which will stop
+            // the renderer after all current engines are done painting).
             _core->DetachUiaEngine(_uiaEngine.get());
         }
         _core->Detach();
@@ -198,7 +193,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (_uiaEngine.get())
         {
-            THROW_IF_FAILED(_uiaEngine->Disable());
+            THROW_IF_FAILED(_core->DisableUiaEngine(_uiaEngine.get()));
         }
 
         _core->LostFocus();
