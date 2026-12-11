@@ -3074,6 +3074,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     ControlCore::TimerHandle ControlCore::RegisterRenderTimer(const char* name, std::function<void()> callback)
     {
+        const auto lock = _terminal->LockForWriting();
         return _renderer->RegisterTimer(name, [cb = std::move(callback)](auto&&, auto&&) {
             cb();
         });
@@ -3081,16 +3082,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     bool ControlCore::IsRenderTimerRunning(TimerHandle h)
     {
+        const auto lock = _terminal->LockForReading();
         return _renderer->IsTimerRunning(h);
     }
 
     void ControlCore::StartRepeatingRenderTimer(TimerHandle h, uint64_t micros)
     {
+        const auto lock = _terminal->LockForWriting();
         _renderer->StartRepeatingTimer(h, std::chrono::microseconds(micros));
     }
 
     void ControlCore::StopRenderTimer(TimerHandle h)
     {
+        const auto lock = _terminal->LockForWriting();
         _renderer->StopTimer(h);
     }
 
