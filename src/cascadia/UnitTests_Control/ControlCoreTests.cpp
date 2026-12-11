@@ -834,6 +834,7 @@ namespace ControlUnitTests
             }
             lastViewTop = args.ViewTop();
             lastBufferSize = args.BufferSize();
+            til::atomic_notify_one(lastBufferSize);
         });
 
         // _inUnitTests disables throttling. This test, puzzlingly, wants to test throttling.
@@ -853,10 +854,9 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(101, expectedBufferSize);
 
         Log::Comment(L"Wait for the throttled update with the final position");
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{ 5 };
-        while (lastBufferSize.load() != expectedBufferSize && std::chrono::steady_clock::now() < deadline)
+        while (lastBufferSize.load() != expectedBufferSize)
         {
-            Sleep(1);
+            VERIFY_IS_TRUE(til::atomic_wait(lastBufferSize, -1, 5000));
         }
 
         // Prevent ~ControlCore from throwing since we're puppeting it from a background thread.
