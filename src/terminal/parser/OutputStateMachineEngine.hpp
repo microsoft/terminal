@@ -53,7 +53,10 @@ namespace Microsoft::Console::VirtualTerminal
 
     private:
         std::unique_ptr<ITermDispatch> _dispatch;
-        wchar_t _lastPrintedChar;
+        // The last graphical character we printed, for REP. It's up to two UTF-16
+        // code units long, so that characters outside the BMP can be repeated too.
+        std::array<wchar_t, 2> _lastPrintedChar{};
+        size_t _lastPrintedCharSize = 0;
 
         enum EscActionCodes : uint64_t
         {
@@ -250,6 +253,7 @@ namespace Microsoft::Console::VirtualTerminal
 
         bool _CanSeqAcceptSubParam(const VTID id, const VTParameters& parameters) noexcept;
 
+        void _StashLastChar(const std::wstring_view string) noexcept;
         void _ClearLastChar() noexcept;
     };
 }
