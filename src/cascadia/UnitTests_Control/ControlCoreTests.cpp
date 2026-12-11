@@ -839,6 +839,10 @@ namespace ControlUnitTests
 
         // _inUnitTests disables throttling. This test, puzzlingly, wants to test throttling.
         core->_inUnitTests = false;
+        auto restore = wil::scope_exit([&]() {
+            // Prevent ~ControlCore from throwing since we're puppeting it from a background thread.
+            core->_inUnitTests = true;
+        });
 
         Log::Comment(L"Print 100 lines in a single write. The last 81 line feeds scroll the viewport.");
         std::wstring output;
@@ -854,13 +858,11 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(101, expectedBufferSize);
 
         Log::Comment(L"Wait for the throttled update with the final position");
-        while (lastBufferSize.load() != expectedBufferSize)
+        int lastReadBufferSize;
+        while ((lastReadBufferSize = lastBufferSize.load()) != expectedBufferSize)
         {
-            VERIFY_IS_TRUE(til::atomic_wait(lastBufferSize, -1, 5000));
+            VERIFY_IS_TRUE(til::atomic_wait(lastBufferSize, lastReadBufferSize, 5000));
         }
-
-        // Prevent ~ControlCore from throwing since we're puppeting it from a background thread.
-        core->_inUnitTests = true;
 
         VERIFY_ARE_EQUAL(expectedBufferSize, lastBufferSize.load());
         VERIFY_ARE_EQUAL(expectedViewTop, lastViewTop.load());
