@@ -840,7 +840,7 @@ namespace ControlUnitTests
         // _inUnitTests disables throttling. This test, puzzlingly, wants to test throttling.
         core->_inUnitTests = false;
         auto restore = wil::scope_exit([&]() {
-            // Prevent ~ControlCore from throwing since we're puppeting it from a background thread.
+            // Prevent ~ControlCore from throwing since we're puppeteering it from a background thread.
             core->_inUnitTests = true;
         });
 
