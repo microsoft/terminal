@@ -1973,7 +1973,14 @@ void AdaptDispatch::RequestMode(const DispatchTypes::ModeParams param)
         state = mapTemp(_terminalInput.GetInputMode(TerminalInput::Mode::AutoRepeat));
         break;
     case DispatchTypes::ModeParams::ATT610_StartCursorBlink:
-        state = mapTemp(_pages.ActivePage().Cursor().IsBlinking());
+        if (const auto locked = _renderSettings.GetCursorBlinkingOverride())
+        {
+            state = mapPerm(*locked);
+        }
+        else
+        {
+            state = mapTemp(_pages.ActivePage().Cursor().IsBlinking());
+        }
         break;
     case DispatchTypes::ModeParams::DECTCEM_TextCursorEnableMode:
         state = mapTemp(_pages.ActivePage().Cursor().IsVisible());
@@ -2612,6 +2619,12 @@ void AdaptDispatch::ForwardIndex()
 // - title - The string to set the title to.
 void AdaptDispatch::SetWindowTitle(std::wstring_view title)
 {
+    if (title.size() > 1000)
+    {
+        // Xterm imposes a limit of 1000 characters on titles
+        // set by an OSC.
+        return;
+    }
     _api.SetWindowTitle(title);
 }
 
@@ -2620,16 +2633,7 @@ void AdaptDispatch::SetWindowTitle(std::wstring_view title)
 // OSC 7 uses file URIs, which may not always work.
 void AdaptDispatch::SetCurrentWorkingDirectory(std::wstring_view uri)
 {
-    // Ensure that the URI has a null terminator.
-    std::wstring path{ uri };
-
-    // PathCreateFromUrlW supports writing to the input pointer,
-    // and the resulting path can never be longer than the URI.
-    const auto ptr = path.data();
-    auto len = gsl::narrow<DWORD>(path.size());
-    THROW_IF_FAILED(PathCreateFromUrlW(ptr, ptr, &len, 0));
-    path.resize(len);
-
+    const auto path = Utils::FileUriToPath(uri);
     if (til::is_legal_path(path))
     {
         _api.SetWorkingDirectory(path);
@@ -3107,7 +3111,7 @@ void AdaptDispatch::HardReset(bool erase)
     _api.SetSystemMode(ITerminalApi::Mode::BracketedPaste, false);
 
     // Restore cursor blinking mode.
-    _pages.ActivePage().Cursor().SetIsBlinking(true);
+    _pages.ActivePage().Cursor().SetIsBlinking(_api.GetUserDefaultCursorStyle().second);
 
     // Delete all current tab stops and reapply
     TabSet(DispatchTypes::TabSetType::SetEvery8Columns);
@@ -3255,8 +3259,7 @@ void AdaptDispatch::SetCursorStyle(const DispatchTypes::CursorStyle cursorStyle)
     switch (cursorStyle)
     {
     case DispatchTypes::CursorStyle::UserDefault:
-        fEnableBlinking = true;
-        actualType = _api.GetUserDefaultCursorStyle();
+        std::tie(actualType, fEnableBlinking) = _api.GetUserDefaultCursorStyle();
         break;
     case DispatchTypes::CursorStyle::BlinkingBlock:
         fEnableBlinking = true;
@@ -3504,8 +3507,17 @@ void AdaptDispatch::WindowManipulation(const DispatchTypes::WindowManipulationTy
         _pages.VisiblePage().Buffer().TriggerRedrawAll();
         break;
     case DispatchTypes::WindowManipulationType::ResizeWindowInCharacters:
-        _api.ResizeWindow(parameter2.value_or(0), parameter1.value_or(0));
+    {
+        // As with XTerm, an omitted height or width parameter means that the
+        // current dimension should be preserved (GH#4417). Note that this is
+        // different from an explicit zero, which in XTerm would request the
+        // display's height or width, and which we don't currently support.
+        // We use the viewport size rather than the page size, since the
+        // buffer may be wider than the window if horizontal scrolling is on.
+        const auto currentSize = _pages.VisiblePage().Viewport().size();
+        _api.ResizeWindow(parameter2.value_or(currentSize.width), parameter1.value_or(currentSize.height));
         break;
+    }
     case DispatchTypes::WindowManipulationType::ReportTextSizeInCharacters:
         reportSize(_pages.VisiblePage().Size());
         break;
@@ -4422,7 +4434,7 @@ void AdaptDispatch::_ReportDECSLRMSetting()
 void AdaptDispatch::_ReportDECSCUSRSetting() const
 {
     const auto& cursor = _pages.ActivePage().Cursor();
-    const auto blinking = cursor.IsBlinking();
+    const auto blinking = _renderSettings.IsCursorBlinking(cursor.IsBlinking());
     // A valid response always starts with 1 $ r. This is followed by a
     // number from 1 to 6 representing the cursor style. The ' q' indicates
     // this is a DECSCUSR response.

@@ -11,9 +11,11 @@ namespace Microsoft::Console::Render
 {
     enum class InhibitionSource
     {
+        System, // The renderer itself (e.g. not enabled yet, torn down, render failure)
         Client, // E.g. VT sequences
         Host, // E.g. because the window is out of focus
         User, // The user turned it off
+        Idle, // The cursor blinked for a while without any input or output
     };
 
     class Renderer
@@ -33,8 +35,10 @@ namespace Microsoft::Console::Render
 
         void NotifyPaintFrame() noexcept;
         void SynchronizedOutputChanged() noexcept;
+        void AllowPainting(InhibitionSource source, bool enable) noexcept;
         void AllowCursorVisibility(InhibitionSource source, bool enable) noexcept;
         void AllowCursorBlinking(InhibitionSource source, bool enable) noexcept;
+        void ResetCursorBlinkTimeout() noexcept;
         void TriggerSystemRedraw(const til::rect* const prcDirtyClient);
         void TriggerRedraw(const Microsoft::Console::Types::Viewport& region);
         void TriggerRedraw(const til::point* const pcoord);
@@ -115,7 +119,6 @@ namespace Microsoft::Console::Render
         [[nodiscard]] HRESULT PaintFrame();
         [[nodiscard]] HRESULT _PaintFrame(unsigned int attempt) noexcept;
         [[nodiscard]] HRESULT _PaintFrameForEngine(_In_ IRenderEngine* const pEngine) noexcept;
-        void _disablePainting() noexcept;
         void _synchronizeWithOutput() noexcept;
         bool _CheckViewportAndScroll();
         void _scheduleRenditionBlink();
@@ -146,7 +149,9 @@ namespace Microsoft::Console::Render
         wil::srwlock _threadMutex;
         wil::unique_handle _thread;
         wil::unique_event _shutdownEvent;
-        wil::slim_event_manual_reset _enable;
+        wil::srwlock _paintLock;
+        wil::slim_event_manual_reset _paintEnable;
+        til::enumset<InhibitionSource, uint8_t> _paintInhibitors{ InhibitionSource::System };
         std::atomic<bool> _redraw;
         std::atomic<bool> _threadKeepRunning{ false };
         til::small_vector<IRenderEngine*, 2> _engines;
@@ -161,6 +166,7 @@ namespace Microsoft::Console::Render
 
         CursorOptions _currentCursorOptions{};
         TimerHandle _cursorBlinker;
+        TimerHandle _cursorBlinkTimeout;
         uint64_t _cursorBufferMutationId = 0;
         uint64_t _cursorCursorMutationId = 0; // Stupid name, but it's _cursor related and stores the cursor mutation id.
         til::enumset<InhibitionSource, uint8_t> _cursorVisibilityInhibitors{ InhibitionSource::Host };

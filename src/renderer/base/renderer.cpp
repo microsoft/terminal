@@ -16,6 +16,9 @@ static constexpr TimerRepr TimerReprMax = std::numeric_limits<TimerRepr>::max();
 static constexpr unsigned int maxRetriesForRenderEngine = 5;
 // The renderer will wait this number of milliseconds * 2^tries before trying again.
 static constexpr DWORD renderBackoffBaseTimeMilliseconds = 100;
+// The cursor stops blinking if there was no input or output for this long.
+// It saves power, since an idle terminal would otherwise render a frame every blink.
+static constexpr TimerDuration cursorBlinkTimeout = std::chrono::seconds(15);
 
 // Routine Description:
 // - Creates a new renderer controller for a console.
@@ -30,6 +33,9 @@ Renderer::Renderer(RenderSettings& renderSettings, IRenderData* pData) :
     _shutdownEvent.create(wil::EventOptions::ManualReset);
     _cursorBlinker = RegisterTimer("cursor blink", [](Renderer& renderer, TimerHandle) {
         renderer._cursorBlinkerOn = !renderer._cursorBlinkerOn;
+    });
+    _cursorBlinkTimeout = RegisterTimer("cursor blink timeout", [](Renderer& renderer, TimerHandle) {
+        renderer.AllowCursorBlinking(InhibitionSource::Idle, false);
     });
     _renditionBlinker = RegisterTimer("blink rendition", [](Renderer& renderer, TimerHandle) {
         renderer._renderSettings.ToggleBlinkRendition();
@@ -75,7 +81,8 @@ void Renderer::EnablePainting()
     // This ensures that any missed invalidations are redrawn.
     TriggerRedrawAll();
 
-    _enable.SetEvent();
+    // This also undoes a previous failure, since this function doubles as the "retry" mechanism.
+    AllowPainting(InhibitionSource::System, true);
 
     if (const auto guard = _threadMutex.lock_exclusive(); !_thread)
     {
@@ -95,9 +102,25 @@ void Renderer::EnablePainting()
     }
 }
 
-void Renderer::_disablePainting() noexcept
+void Renderer::AllowPainting(InhibitionSource source, bool enable) noexcept
 {
-    _enable.ResetEvent();
+    const auto guard = _paintLock.lock_exclusive();
+
+    const auto before = _paintInhibitors.any();
+    _paintInhibitors.set(source, !enable);
+    const auto after = _paintInhibitors.any();
+
+    if (before != after)
+    {
+        if (after)
+        {
+            _paintEnable.ResetEvent();
+        }
+        else
+        {
+            _paintEnable.SetEvent();
+        }
+    }
 }
 
 // Method Description:
@@ -116,13 +139,17 @@ void Renderer::TriggerTeardown() noexcept
         _threadKeepRunning.store(false, std::memory_order_relaxed);
         _shutdownEvent.SetEvent();
         NotifyPaintFrame();
-        _enable.SetEvent();
+        _paintEnable.SetEvent();
 
         WaitForSingleObject(_thread.get(), INFINITE);
         _thread.reset();
     }
 
-    _disablePainting();
+    // Undo the _paintEnable.SetEvent() above, so that it's in sync with _paintInhibitors again.
+    // EnablePainting() will then correctly undo this.
+    const auto guard = _paintLock.lock_exclusive();
+    _paintInhibitors.set(InhibitionSource::System);
+    _paintEnable.ResetEvent();
 }
 
 void Renderer::NotifyPaintFrame() noexcept
@@ -140,7 +167,7 @@ DWORD Renderer::_renderThread() noexcept
 {
     while (_threadKeepRunning.load(std::memory_order_relaxed))
     {
-        _enable.wait();
+        _paintEnable.wait();
         if (!_waitUntilCanRender())
         {
             break;
@@ -385,7 +412,7 @@ DWORD Renderer::_timerToMillis(TimerRepr t) noexcept
     if (FAILED(hr))
     {
         // Stop trying.
-        _disablePainting();
+        AllowPainting(InhibitionSource::System, false);
         if (_pfnRendererEnteredErrorState)
         {
             _pfnRendererEnteredErrorState();
@@ -616,6 +643,11 @@ void Renderer::AllowCursorVisibility(InhibitionSource source, bool enable) noexc
     const auto after = _cursorVisibilityInhibitors.any();
     if (before != after)
     {
+        // Becoming visible (e.g. focusing the window) is an interaction, so blink again.
+        if (!after)
+        {
+            _cursorBlinkingInhibitors.set(InhibitionSource::Idle, false);
+        }
         NotifyPaintFrame();
     }
 }
@@ -628,6 +660,16 @@ void Renderer::AllowCursorBlinking(InhibitionSource source, bool enable) noexcep
     if (before != after)
     {
         NotifyPaintFrame();
+    }
+}
+
+// Call this on user input (keyboard, mouse, etc.), while holding the console lock.
+void Renderer::ResetCursorBlinkTimeout() noexcept
+{
+    AllowCursorBlinking(InhibitionSource::Idle, true);
+    if (IsTimerRunning(_cursorBlinkTimeout))
+    {
+        StartTimer(_cursorBlinkTimeout, cursorBlinkTimeout);
     }
 }
 
@@ -1074,7 +1116,7 @@ void Renderer::_PaintBufferOutput(_In_ IRenderEngine* const pEngine)
     const auto compositionRow = _compositionCache ? _compositionCache->absoluteOrigin.y : -1;
     const auto& activeComposition = _pData->GetActiveComposition();
     auto& buffer = _pData->GetTextBuffer();
-    auto& scratchRow = buffer.GetScratchpadRow();
+    ROW* scratchRow = nullptr;
 
     // This is effectively the number of cells on the visible screen that need to be redrawn.
     // The origin is always 0, 0 because it represents the screen itself, not the underlying buffer.
@@ -1116,14 +1158,16 @@ void Renderer::_PaintBufferOutput(_In_ IRenderEngine* const pEngine)
             // We have to use some tricks here with const_cast, because the code after it relies on TextBufferCellIterator,
             // which isn't compatible with the scratchpad row. This forces us to back up and modify the actual row `r`.
             const auto restore = wil::scope_exit([&] {
-                if (row == compositionRow)
+                if (row == compositionRow && scratchRow)
                 {
-                    const_cast<ROW&>(r).CopyFrom(scratchRow);
+                    const_cast<ROW&>(r).CopyFrom(*scratchRow);
                 }
             });
             if (row == compositionRow)
             {
-                _PaintBufferOutputComposition(r, scratchRow, activeComposition);
+                // The lambda above captures scratchRow by reference and will restore through it later.
+                scratchRow = &buffer.GetScratchpadRow();
+                _PaintBufferOutputComposition(r, *scratchRow, activeComposition);
             }
 
             // Convert the screen coordinates of the line to an equivalent
@@ -1574,9 +1618,10 @@ void Renderer::_updateCursorInfo()
     const auto cursorColor = _renderSettings.GetColorTableEntry(TextColor::CURSOR_COLOR);
     const auto useColor = cursorColor != INVALID_COLOR;
 
-    // Update inhibitors based on whatever the VT parser (= client app) wants.
+    // Update inhibitors based on whatever the VT parser (= client app) wants,
+    // unless the user locked the blinking state.
     AllowCursorVisibility(InhibitionSource::Client, cursor.IsVisible());
-    AllowCursorBlinking(InhibitionSource::Client, cursor.IsBlinking());
+    AllowCursorBlinking(InhibitionSource::Client, _renderSettings.IsCursorBlinking(cursor.IsBlinking()));
 
     // If the buffer or cursor changed, turn the cursor on for the next cycle. This makes it
     // so that rapidly typing/printing keeps the cursor on continuously, which looks nicer.
@@ -1590,6 +1635,9 @@ void Renderer::_updateCursorInfo()
             _cursorCursorMutationId = cursorCursorMutationId;
             _cursorBlinkerOn = true;
 
+            // Output counts as activity, so if the cursor stopped blinking, resume it.
+            _cursorBlinkingInhibitors.set(InhibitionSource::Idle, false);
+
             // We'll restart the timer below if there are no inhibitors.
             StopTimer(_cursorBlinker);
         }
@@ -1598,6 +1646,7 @@ void Renderer::_updateCursorInfo()
     if (_cursorVisibilityInhibitors.any() || _cursorBlinkingInhibitors.any())
     {
         StopTimer(_cursorBlinker);
+        StopTimer(_cursorBlinkTimeout);
     }
     else if (!IsTimerRunning(_cursorBlinker))
     {
@@ -1609,6 +1658,7 @@ void Renderer::_updateCursorInfo()
             if (expected != actual)
             {
                 StartRepeatingTimer(_cursorBlinker, expected);
+                StartTimer(_cursorBlinkTimeout, cursorBlinkTimeout);
             }
         }
         else
