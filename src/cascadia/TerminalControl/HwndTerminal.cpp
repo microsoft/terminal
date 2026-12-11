@@ -392,7 +392,6 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         _core = _interactivity->Core();
 
         _core->ScrollPositionChanged({ this, &HwndTerminal::_scrollPositionChanged });
-        _interactivity->ScrollPositionChanged({ this, &HwndTerminal::_scrollPositionChanged });
         // TODO GH#20827 Hook up the clipboard stuff
     }
 
