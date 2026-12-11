@@ -816,7 +816,6 @@ namespace ControlUnitTests
 
     void ControlCoreTests::TestScrollPositionChangedIsThrottled()
     {
-        // Declared before the core, so that they outlive it.
         std::atomic<int> callbacks{ 0 };
         std::atomic<bool> raisedOffDispatcher{ false };
         std::atomic<int> lastViewTop{ -1 };
@@ -834,11 +833,10 @@ namespace ControlUnitTests
                 raisedOffDispatcher = true;
             }
             lastViewTop = args.ViewTop();
-            // Stored last: once the test thread sees it, it sees the values above too.
             lastBufferSize = args.BufferSize();
         });
 
-        // _inUnitTests bypasses the throttle. Turn it off to test the real one.
+        // _inUnitTests disables throttling. This test, puzzlingly, wants to test throttling.
         core->_inUnitTests = false;
 
         Log::Comment(L"Print 100 lines in a single write. The last 81 line feeds scroll the viewport.");
@@ -861,8 +859,7 @@ namespace ControlUnitTests
             Sleep(1);
         }
 
-        // That was the last update, so no callback is pending anymore.
-        // Restore the flag; ~ControlCore relies on it.
+        // Prevent ~ControlCore from throwing since we're puppeting it from a background thread.
         core->_inUnitTests = true;
 
         VERIFY_ARE_EQUAL(expectedBufferSize, lastBufferSize.load());

@@ -708,9 +708,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     // Method Description:
     // - Update the scroll position in such a way that should update the
     //   scrollbar. For example, when scrolling the buffer with the mouse or
-    //   touch input. This scrolls the Core, which updates the scrollbar through
-    //   its throttled ScrollPositionChanged event.
-    // - May be called off the UI thread (auto-scroll runs on a render timer).
+    //   touch input. This scrolls via Core, which sends throttled scrollbar
+    //   updates back to us.
+    // - May be called off the UI thread (e.g. auto-scroll runs on the render thread).
     // Arguments:
     // - newValue: The new top of the viewport
     // Return Value:
@@ -722,8 +722,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // scroll each time the mouse scrolls.
         _internalScrollbarPosition = std::clamp(newValue, 0.0f, static_cast<float>(_core->BufferHeight()));
 
-        // If the new scrollbar position, rounded to an int, is at a different
-        // row, then actually update the scroll position in the core.
+        // Only if the new scrollbar position, rounded, is at a different row
+        // do we update the scroll position in the core.
         const auto viewTop = std::lround(_internalScrollbarPosition);
         if (viewTop != _core->ScrollOffset())
         {

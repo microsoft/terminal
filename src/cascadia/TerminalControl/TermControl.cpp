@@ -557,7 +557,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         auto scrollBar = ScrollBar();
         // Don't update the scrollbar at all for fractional rows that round to the same value.
-        // While the user holds the thumb their position wins; _ScrollbarScrollHandler resyncs on release.
+        // Suppress updates while the user is actively scrolling (so the thumb doesn't jump around).
+        // Their final position will be synced up when they let go.
         if (update.newValue && !_isUserDraggingThumb && std::lround(scrollBar.Value()) != std::lround(*update.newValue))
         {
             scrollBar.Value(*update.newValue);
@@ -2450,7 +2451,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::_ScrollPositionChanged(const IInspectable& /*sender*/,
                                              const Control::ScrollPositionChangedArgs& args)
     {
-        // ControlCore raises this from its scrollbar throttle, on our UI thread.
+        // ControlCore raises this on the UI thread.
         if (_IsClosing())
         {
             return;

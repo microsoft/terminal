@@ -240,7 +240,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
 
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
-        // The callback runs on _dispatcher (the UI thread), so handlers may update XAML directly.
         shared->updateScrollBar = std::make_shared<ThrottledFunc<int, int, int>>(
             _dispatcher,
             til::throttled_func_options{
@@ -1744,7 +1743,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         else
         {
-            // This runs for every line of output: queue plain values, not event args.
+            // This runs for every line of output so avoid unnecessary allocations
             const auto shared = _shared.lock_shared();
             if (shared->updateScrollBar)
             {
