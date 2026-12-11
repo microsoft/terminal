@@ -77,6 +77,10 @@ namespace Microsoft::Console::Render
         virtual til::point GetSelectionEnd() const noexcept = 0;
         virtual bool IsUiaDataInitialized() const noexcept = 0;
 
+        // The characters treated as word delimiters by TextBuffer::GetWordStart/GetWordEnd.
+        // UIA word navigation and ordinary selection must agree, so both read it from here.
+        virtual std::wstring_view GetWordDelimiters() const noexcept = 0;
+
         // Ideally this would not be stored on an interface, however ideally IRenderData should not be an interface in the first place.
         // This is because we should have only 1 way how to represent render data across the codebase anyway, and it should
         // be by-value in a struct so that we can snapshot it and release the terminal lock as quickly as possible.
