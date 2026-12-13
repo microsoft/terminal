@@ -443,9 +443,9 @@ namespace Microsoft.Terminal.Wpf
             NativeMethods.TerminalSendOutput(this.terminal, e.Data);
         }
 
-        private void OnScroll(int viewTop, int viewHeight, int bufferHeight)
+        private void OnScroll(int viewTop, int viewHeight, int bufferSize)
         {
-            this.TerminalScrolled?.Invoke(this, (viewTop, viewHeight, bufferHeight));
+            this.TerminalScrolled?.Invoke(this, (viewTop, viewHeight, bufferSize));
         }
 
         private void OnWrite(IntPtr data, int size)
