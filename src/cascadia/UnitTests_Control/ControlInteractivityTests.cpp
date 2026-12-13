@@ -213,13 +213,12 @@ namespace ControlUnitTests
         auto expectedViewHeight = 20;
         auto expectedBufferHeight = 20;
 
-        auto scrollChangedHandler = [&](auto&&, const Control::ScrollPositionChangedArgs& args) mutable {
-            VERIFY_ARE_EQUAL(expectedTop, args.ViewTop());
-            VERIFY_ARE_EQUAL(expectedViewHeight, args.ViewHeight());
-            VERIFY_ARE_EQUAL(expectedBufferHeight, args.BufferSize());
+        auto scrollChangedHandler = [&](const Control::implementation::CoreScrollBarUpdate& args) mutable {
+            VERIFY_ARE_EQUAL(expectedTop, args.newValue);
+            VERIFY_ARE_EQUAL(expectedViewHeight, args.newViewportSize);
+            VERIFY_ARE_EQUAL(expectedBufferHeight, args.newBufferHeight);
         };
-        core->ScrollPositionChanged(scrollChangedHandler);
-        interactivity->ScrollPositionChanged(scrollChangedHandler);
+        core->ScrollPositionChanged = scrollChangedHandler;
 
         for (auto i = 0; i < 40; ++i)
         {
@@ -694,13 +693,12 @@ namespace ControlUnitTests
         // Reset it.
         interactivity->_rowsToScroll = 1;
 
-        auto scrollChangedHandler = [&](auto&&, const Control::ScrollPositionChangedArgs& args) mutable {
-            VERIFY_ARE_EQUAL(expectedTop, args.ViewTop());
-            VERIFY_ARE_EQUAL(expectedViewHeight, args.ViewHeight());
-            VERIFY_ARE_EQUAL(expectedBufferHeight, args.BufferSize());
+        auto scrollChangedHandler = [&](const Control::implementation::CoreScrollBarUpdate& args) mutable {
+            VERIFY_ARE_EQUAL(expectedTop, args.newValue);
+            VERIFY_ARE_EQUAL(expectedViewHeight, args.newViewportSize);
+            VERIFY_ARE_EQUAL(expectedBufferHeight, args.newBufferHeight);
         };
-        core->ScrollPositionChanged(scrollChangedHandler);
-        interactivity->ScrollPositionChanged(scrollChangedHandler);
+        core->ScrollPositionChanged = scrollChangedHandler;
 
         for (auto i = 0; i < 40; ++i)
         {

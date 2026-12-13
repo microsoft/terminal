@@ -21,6 +21,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     struct ControlInteractivity;
     struct TermControl;
     struct TermControlAutomationPeer;
+    struct CoreScrollBarUpdate;
 
     struct TsfDataProvider : ::Microsoft::Console::TSF::IDataProvider
     {
@@ -297,16 +298,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         std::shared_ptr<ThrottledFunc<>> _playWarningBell;
 
-        struct ScrollBarUpdate
-        {
-            std::optional<double> newValue;
-            double newMaximum;
-            double newMinimum;
-            double newViewportSize;
-        };
-
-        std::shared_ptr<ThrottledFunc<ScrollBarUpdate>> _updateScrollBar;
-
         bool _isInternalScrollBarUpdate;
 
         winrt::Windows::UI::Composition::ScalarKeyFrameAnimation _bellLightAnimation{ nullptr };
@@ -393,7 +384,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _SwapChainSizeChanged(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::SizeChangedEventArgs& e);
         void _SwapChainScaleChanged(const Windows::UI::Xaml::Controls::SwapChainPanel& sender, const Windows::Foundation::IInspectable& args);
 
-        void _ScrollPositionChanged(const IInspectable& sender, const Control::ScrollPositionChangedArgs& args);
+        void _ScrollPositionChanged(const CoreScrollBarUpdate& args);
 
         bool _CapturePointer(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
         bool _ReleasePointerCapture(const Windows::Foundation::IInspectable& sender, const Windows::UI::Xaml::Input::PointerRoutedEventArgs& e);
@@ -425,7 +416,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _updateMounted();
 
         winrt::Windows::Foundation::Point _toPosInDips(const Core::Point terminalCellPos);
-        void _throttledUpdateScrollbar(const ScrollBarUpdate& update);
+        void _applyScrollbarUpdate(const CoreScrollBarUpdate& update);
         void _redrawScrollbarMarks();
 
         void _contextMenuHandler(IInspectable sender, Control::ContextMenuRequestedEventArgs args);

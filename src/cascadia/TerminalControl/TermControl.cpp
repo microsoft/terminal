@@ -27,10 +27,6 @@ using namespace winrt::Windows::System;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
 using namespace winrt::Windows::Storage::Streams;
 
-// The minimum delay between updates to the scroll bar's values.
-// The updates are throttled to limit power usage.
-constexpr const auto ScrollBarUpdateInterval = std::chrono::milliseconds(8);
-
 // The minimum delay between updating the TSF input control.
 // This is already throttled primarily in the ControlCore, with a timeout of 100ms. We're adding another smaller one here, as the (potentially x-proc) call will come in off the UI thread
 constexpr const auto TsfRedrawInterval = std::chrono::milliseconds(8);
@@ -334,7 +330,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.UpdateSelectionMarkers = _core->UpdateSelectionMarkers(winrt::auto_revoke, { get_weak(), &TermControl::_updateSelectionMarkers });
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
-        _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
         _revokers.ContextMenuRequested = _interactivity->ContextMenuRequested(winrt::auto_revoke, { get_weak(), &TermControl::_contextMenuHandler });
 
         // "Bubbled" events - ones we want to handle, by raising our own event.
@@ -398,27 +393,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             });
 
-        _updateScrollBar = std::make_shared<ThrottledFunc<ScrollBarUpdate>>(
-            dispatcher,
-            til::throttled_func_options{
-                .delay = ScrollBarUpdateInterval,
-                .trailing = true,
-            },
-            [weakThis = get_weak()](const auto& update) {
-                if (auto control{ weakThis.get() }; control && !control->_IsClosing())
-                {
-                    control->_throttledUpdateScrollbar(update);
-                }
-            });
-
         // These events might all be triggered by the connection, but that
         // should be drained and closed before we complete destruction. So these
         // are safe.
         //
-        // NOTE: _ScrollPositionChanged has to be registered after we set up the
-        // _updateScrollBar func. Otherwise, we could get a callback from an
-        // attached content before we set up the throttled func, and that'll A/V
-        _revokers.coreScrollPositionChanged = _core->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
+        // NOTE: These have to be registered after we set up the throttled functions.
+        // Otherwise, we could get a callback from an attached content before we set
+        // them up, which will A/V
+        _core->ScrollPositionChanged = [weakThis = get_weak()](const CoreScrollBarUpdate& update) {
+            if (auto control{ weakThis.get() }; control && !control->_IsClosing())
+            {
+                control->_ScrollPositionChanged(update);
+            }
+        };
         _revokers.WarningBell = _core->WarningBell(winrt::auto_revoke, { get_weak(), &TermControl::_coreWarningBell });
 
         _ApplyUISettings();
@@ -560,7 +547,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _core->HardResetWithoutErase();
     }
 
-    void TermControl::_throttledUpdateScrollbar(const ScrollBarUpdate& update)
+    void TermControl::_applyScrollbarUpdate(const CoreScrollBarUpdate& update)
     {
         if (!_initializedTerminal)
         {
@@ -578,8 +565,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             scrollBar.Value(*update.newValue);
         }
-        scrollBar.Maximum(update.newMaximum);
-        scrollBar.Minimum(update.newMinimum);
+        scrollBar.Maximum(update.newBufferHeight - update.newViewportSize);
         scrollBar.ViewportSize(update.newViewportSize);
         // scroll one full screen worth at a time when the scroll bar is clicked
         scrollBar.LargeChange(std::max(update.newViewportSize - 1, 0.));
@@ -2202,12 +2188,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         const auto newValue = args.NewValue();
         _interactivity->UpdateScrollbar(static_cast<float>(newValue));
-
-        // User input takes priority over terminal events so cancel
-        // any pending scroll bar update if the user scrolls.
-        _updateScrollBar->ModifyPending([](auto& update) {
-            update.newValue.reset();
-        });
     }
 
     // Method Description:
@@ -2440,17 +2420,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     //      of the buffer.
     // - viewHeight: the height of the viewport in rows.
     // - bufferSize: the length of the buffer, in rows
-    void TermControl::_ScrollPositionChanged(const IInspectable& /*sender*/,
-                                             const Control::ScrollPositionChangedArgs& args)
+    void TermControl::_ScrollPositionChanged(const CoreScrollBarUpdate& update)
     {
-        ScrollBarUpdate update;
-        const auto hiddenContent = args.BufferSize() - args.ViewHeight();
-        update.newMaximum = hiddenContent;
-        update.newMinimum = 0;
-        update.newViewportSize = args.ViewHeight();
-        update.newValue = args.ViewTop();
-
-        _updateScrollBar->Run(update);
+        _applyScrollbarUpdate(update);
+        _redrawScrollbarMarks();
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
@@ -2579,6 +2552,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             RestorePointerCursor.raise(*this, nullptr);
 
+            _core->ScrollPositionChanged = nullptr;
             _revokers = {};
 
             // At the time of writing, closing the last tab of a window inexplicably
@@ -2614,6 +2588,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::Detach()
     {
+        _core->ScrollPositionChanged = nullptr;
         _revokers = {};
 
         decltype(_interactivity) old{ nullptr };

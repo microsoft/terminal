@@ -77,6 +77,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     };
 
+    struct CoreScrollBarUpdate
+    {
+        std::optional<double> newValue;
+        double newViewportSize;
+        double newBufferHeight;
+    };
+
     struct ControlCore : winrt::implements<ControlCore, winrt::Windows::Foundation::IInspectable, ICoreState>
     {
     public:
@@ -211,7 +218,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                             const ::Microsoft::Terminal::Core::ControlKeyStates states,
                             const short wheelDelta,
                             const ::Microsoft::Console::VirtualTerminal::TerminalInput::MouseButtonState state);
-        void UserScrollViewport(const int viewTop);
+        void UserScrollViewport(const int viewTop, bool fromScrollBar = false);
         void ResetCursorBlinkTimeout();
 
         void ClearBuffer(Control::ClearBufferType clearType);
@@ -284,6 +291,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         RUNTIME_SETTING(float, FocusedOpacity, FocusedAppearance().Opacity());
         RUNTIME_SETTING(bool, UseAcrylic, _settings.UseAcrylic());
 
+        // -------------------------------- Events ---------------------------------------
+        std::function<void(CoreScrollBarUpdate)> ScrollPositionChanged;
+
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
         til::typed_event<IInspectable, Control::FontSizeChangedArgs> FontSizeChanged;
@@ -293,7 +303,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<> WarningBell;
         til::typed_event<> TabColorChanged;
         til::typed_event<> BackgroundColorChanged;
-        til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
         til::typed_event<> TaskbarProgressChanged;
         til::typed_event<> ConnectionStateChanged;
         til::typed_event<> HoveredHyperlinkChanged;
@@ -321,7 +330,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             std::unique_ptr<til::throttled_func<>> outputIdle;
             std::unique_ptr<til::throttled_func<bool>> focusChanged;
-            std::shared_ptr<ThrottledFunc<Control::ScrollPositionChangedArgs>> updateScrollBar;
+            std::shared_ptr<ThrottledFunc<CoreScrollBarUpdate>> updateScrollBar;
         };
 
         void _setupDispatcherAndCallbacks();

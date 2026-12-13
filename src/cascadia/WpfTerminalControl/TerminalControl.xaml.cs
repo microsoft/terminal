@@ -260,12 +260,12 @@ namespace Microsoft.Terminal.Wpf
             });
         }
 
-        private void TermControl_TerminalScrolled(object sender, (int viewTop, int viewHeight, int bufferSize) e)
+        private void TermControl_TerminalScrolled(object sender, (int viewTop, int viewHeight, int bufferHeight) e)
         {
             this.Dispatcher.InvokeAsync(() =>
             {
                 this.scrollbar.Minimum = 0;
-                this.scrollbar.Maximum = e.bufferSize - e.viewHeight;
+                this.scrollbar.Maximum = e.bufferHeight - e.viewHeight;
                 this.scrollbar.Value = e.viewTop;
                 this.scrollbar.ViewportSize = e.viewHeight;
             });

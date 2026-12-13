@@ -240,7 +240,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
 
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
-        shared->updateScrollBar = std::make_shared<ThrottledFunc<Control::ScrollPositionChangedArgs>>(
+        shared->updateScrollBar = std::make_shared<ThrottledFunc<CoreScrollBarUpdate>>(
             _dispatcher,
             til::throttled_func_options{
                 .delay = std::chrono::milliseconds{ 8 },
@@ -251,7 +251,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
                     core->_refreshHoveredCell();
-                    core->ScrollPositionChanged.raise(*core, update);
+                    if (core->ScrollPositionChanged) [[likely]]
+                    {
+                        core->ScrollPositionChanged(update);
+                    }
                 }
             });
     }
@@ -767,14 +770,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return false;
     }
 
-    void ControlCore::UserScrollViewport(const int viewTop)
+    void ControlCore::UserScrollViewport(const int viewTop, bool fromScrollBar)
     {
+        int viewHeight = 0, bufferSize = 0;
+        bool fire{ false };
         {
             // This is a scroll event that wasn't initiated by the terminal
             //      itself - it was initiated by the mouse wheel, or the scrollbar.
             const auto lock = _terminal->LockForWriting();
+            const auto previousScrollOffset = _terminal->GetScrollOffset();
+
             _renderer->ResetCursorBlinkTimeout();
             _terminal->UserScrollViewport(viewTop);
+            // Checking viewTop against ScrollOffset would exclude cases where the
+            // terminal itself elected not to scroll (i.e. in the alt buffer).
+            fire = previousScrollOffset != _terminal->GetScrollOffset();
+
+            viewHeight = _terminal->GetViewport().Dimensions().height;
+            bufferSize = _terminal->GetBufferHeight();
         }
 
         // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
@@ -784,6 +797,29 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         if (shared->outputIdle)
         {
             (*shared->outputIdle)();
+        }
+
+        if (!fire)
+        {
+            return;
+        }
+
+        // and finally, queue a throttled scrollbar update (which overrides any
+        // other in-flight updates with the new user offset)
+        if (!fromScrollBar)
+        {
+            _terminalScrollPositionChanged(viewTop, viewHeight, bufferSize);
+        }
+        else
+        {
+            // scroll bar originated updates are already reflected in the thumb position,
+            // so suppress the thumb position part of any in-flight updates
+            if (shared->updateScrollBar)
+            {
+                shared->updateScrollBar->ModifyPending([](auto&& v) {
+                    v.newValue.reset();
+                });
+            }
         }
     }
 
@@ -1733,13 +1769,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         // Start the throttled update of our scrollbar.
-        auto update{ winrt::make<ScrollPositionChangedArgs>(viewTop,
-                                                            viewHeight,
-                                                            bufferSize) };
+        CoreScrollBarUpdate update{
+            .newValue = gsl::narrow_cast<double>(viewTop),
+            .newViewportSize = gsl::narrow_cast<double>(viewHeight),
+            .newBufferHeight = gsl::narrow_cast<double>(bufferSize),
+        };
 
         if (_inUnitTests) [[unlikely]]
         {
-            ScrollPositionChanged.raise(*this, update);
+            if (ScrollPositionChanged) [[unlikely]]
+            {
+                ScrollPositionChanged(update);
+            }
         }
         else
         {
@@ -2796,27 +2837,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         }
 
-        const auto viewHeight = ViewportSize().Height;
-        const auto bufferSize = BufferHeight();
-
-        // UserScrollViewport, to update the Terminal about where the viewport should be
-        // then raise a _terminalScrollPositionChanged to inform the control to update the scrollbar.
+        // Update the Terminal about where the viewport should be.
         if (tgt.has_value())
         {
             UserScrollViewport(tgt->start.y);
-            _terminalScrollPositionChanged(tgt->start.y, viewHeight, bufferSize);
         }
         else
         {
             if (direction == ScrollToMarkDirection::Last || direction == ScrollToMarkDirection::Next)
             {
                 UserScrollViewport(BufferHeight());
-                _terminalScrollPositionChanged(BufferHeight(), viewHeight, bufferSize);
             }
             else if (direction == ScrollToMarkDirection::First || direction == ScrollToMarkDirection::Previous)
             {
                 UserScrollViewport(0);
-                _terminalScrollPositionChanged(0, viewHeight, bufferSize);
             }
         }
     }

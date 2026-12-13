@@ -93,7 +93,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::typed_event<IInspectable, Control::OpenHyperlinkEventArgs> OpenHyperlink;
         til::typed_event<IInspectable, IInspectable> PasteFromClipboard;
-        til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
         til::typed_event<IInspectable, Control::ContextMenuRequestedEventArgs> ContextMenuRequested;
 
         til::typed_event<IInspectable, IInspectable> Closed;
@@ -175,6 +174,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                    const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                    const SHORT wheelDelta,
                                    Control::MouseButtonState buttonState);
+
+        void _updateScrollOffset(const float newValue, bool fromScrollBar = false);
 
         friend class ControlUnitTests::ControlCoreTests;
         friend class ControlUnitTests::ControlInteractivityTests;
