@@ -770,9 +770,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return false;
     }
 
-    void ControlCore::UserScrollViewport(const int viewTop, bool fromScrollBar)
+    void ControlCore::UserScrollViewport(const int requestedViewTop, bool fromScrollBar)
     {
-        int viewHeight = 0, bufferSize = 0;
+        int viewHeight = 0, bufferSize = 0, finalScrollOffset = 0;
         bool fire{ false };
         {
             // This is a scroll event that wasn't initiated by the terminal
@@ -781,10 +781,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             const auto previousScrollOffset = _terminal->GetScrollOffset();
 
             _renderer->ResetCursorBlinkTimeout();
-            _terminal->UserScrollViewport(viewTop);
+            _terminal->UserScrollViewport(requestedViewTop);
             // Checking viewTop against ScrollOffset would exclude cases where the
             // terminal itself elected not to scroll (i.e. in the alt buffer).
-            fire = previousScrollOffset != _terminal->GetScrollOffset();
+            finalScrollOffset = _terminal->GetScrollOffset();
+            fire = previousScrollOffset != finalScrollOffset;
 
             viewHeight = _terminal->GetViewport().Dimensions().height;
             bufferSize = _terminal->GetBufferHeight();
@@ -808,7 +809,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // other in-flight updates with the new user offset)
         if (!fromScrollBar)
         {
-            _terminalScrollPositionChanged(viewTop, viewHeight, bufferSize);
+            _terminalScrollPositionChanged(finalScrollOffset, viewHeight, bufferSize);
         }
         else
         {
