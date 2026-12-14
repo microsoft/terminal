@@ -187,7 +187,7 @@ namespace Microsoft.Terminal.Wpf
         }
 
         /// <summary>
-        /// Gets the selected text from the terminal renderer and clears the selection.
+        /// Gets the selected text from the terminal renderer.
         /// </summary>
         /// <returns>The selected text, empty if no text is selected.</returns>
         internal string GetSelectedText()
@@ -200,16 +200,27 @@ namespace Microsoft.Terminal.Wpf
             return string.Empty;
         }
 
+        /// <summary>
+        /// Gets a value indicating whether the terminal contains an active selection.
+        /// </summary>
+        /// <returns>true if there is an active selection; otherwise, false.</returns>
         internal bool IsSelectionActive()
         {
             return NativeMethods.TerminalIsSelectionActive(this.terminal);
         }
 
+        /// <summary>
+        /// Copies the selected text, if there is any, to the system clipboard.
+        /// </summary>
         internal void CopySelectionToClipboard()
         {
             NativeMethods.TerminalCopySelectionToClipboard(this.terminal);
         }
 
+        /// <summary>
+        /// Reads the text or a list of files on the system clipboard and inserts it into
+        /// the input buffer of the terminal.
+        /// </summary>
         internal void PasteFromClipboard()
         {
             string clipboardContents = Clipboard.GetText();

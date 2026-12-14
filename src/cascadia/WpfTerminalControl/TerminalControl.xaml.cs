@@ -71,6 +71,18 @@ namespace Microsoft.Terminal.Wpf
         }
 
         /// <summary>
+        /// Gets the selected text in the terminal, if there is any. If there is none, returns an empty string.
+        /// </summary>
+        /// <returns>Selected text, empty string if no content is selected.</returns>
+        public string SelectedText => this.termContainer.GetSelectedText();
+
+        /// <summary>
+        /// Gets a value indicating whether the terminal contains an active selection.
+        /// </summary>
+        /// <returns>true if there is an active selection; otherwise, false.</returns>
+        public bool IsSelectionActive => this.termContainer.IsSelectionActive();
+
+        /// <summary>
         /// Sets the theme for the terminal. This includes font family, size, color, as well as background and foreground colors.
         /// </summary>
         /// <param name="theme">The color theme to use in the terminal.</param>
@@ -102,19 +114,25 @@ namespace Microsoft.Terminal.Wpf
         }
 
         /// <summary>
-        /// Gets the selected text in the terminal, clearing the selection. Otherwise, returns an empty string.
+        /// Gets the selected text in the terminal, if there is any. If there is none, returns an empty string.
         /// </summary>
         /// <returns>Selected text, empty string if no content is selected.</returns>
+        /// <remarks>New code should prefer the property accessor SelectedText.</remarks>
         public string GetSelectedText()
         {
             return this.termContainer.GetSelectedText();
         }
 
-        public string SelectedText {
-            get => this.termContainer.GetSelectedText();
-        }
+        /// <summary>
+        /// Copies the selected text, if there is any, to the system clipboard.
+        /// </summary>
+        public void CopySelectionToClipboard() => this.termContainer.CopySelectionToClipboard();
 
-        public bool IsSelectionActive => this.termContainer.IsSelectionActive();
+        /// <summary>
+        /// Reads the text or a list of files on the system clipboard and inserts it into
+        /// the input buffer of the terminal.
+        /// </summary>
+        public void PasteFromClipboard() => this.termContainer.PasteFromClipboard();
 
         /// <summary>
         /// Resizes the terminal to the specified rows and columns.
