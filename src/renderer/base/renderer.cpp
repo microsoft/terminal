@@ -81,7 +81,8 @@ void Renderer::EnablePainting()
     // This ensures that any missed invalidations are redrawn.
     TriggerRedrawAll();
 
-    _enable.SetEvent();
+    // This also undoes a previous failure, since this function doubles as the "retry" mechanism.
+    AllowPainting(InhibitionSource::System, true);
 
     if (const auto guard = _threadMutex.lock_exclusive(); !_thread)
     {
@@ -101,9 +102,25 @@ void Renderer::EnablePainting()
     }
 }
 
-void Renderer::_disablePainting() noexcept
+void Renderer::AllowPainting(InhibitionSource source, bool enable) noexcept
 {
-    _enable.ResetEvent();
+    const auto guard = _paintLock.lock_exclusive();
+
+    const auto before = _paintInhibitors.any();
+    _paintInhibitors.set(source, !enable);
+    const auto after = _paintInhibitors.any();
+
+    if (before != after)
+    {
+        if (after)
+        {
+            _paintEnable.ResetEvent();
+        }
+        else
+        {
+            _paintEnable.SetEvent();
+        }
+    }
 }
 
 // Method Description:
@@ -122,19 +139,23 @@ void Renderer::TriggerTeardown() noexcept
         _threadKeepRunning.store(false, std::memory_order_relaxed);
         _shutdownEvent.SetEvent();
         NotifyPaintFrame();
-        _enable.SetEvent();
+        _paintEnable.SetEvent();
 
         WaitForSingleObject(_thread.get(), INFINITE);
         _thread.reset();
     }
 
-    _disablePainting();
+    // Undo the _paintEnable.SetEvent() above, so that it's in sync with _paintInhibitors again.
+    // EnablePainting() will then correctly undo this.
+    const auto guard = _paintLock.lock_exclusive();
+    _paintInhibitors.set(InhibitionSource::System);
+    _paintEnable.ResetEvent();
 }
 
 void Renderer::NotifyPaintFrame() noexcept
 {
-    _redraw.store(true, std::memory_order_relaxed);
-    til::atomic_notify_one(_redraw);
+    _wakeAt.store(0, std::memory_order_relaxed);
+    til::atomic_notify_one(_wakeAt);
 }
 
 DWORD WINAPI Renderer::s_renderThread(void* param) noexcept
@@ -146,7 +167,7 @@ DWORD Renderer::_renderThread() noexcept
 {
     while (_threadKeepRunning.load(std::memory_order_relaxed))
     {
-        _enable.wait();
+        _paintEnable.wait();
         if (!_waitUntilCanRender())
         {
             break;
@@ -233,10 +254,7 @@ void Renderer::_startTimer(TimerHandle handle, TimerRepr delay, TimerRepr interv
     auto& timer = _timers.at(handle.id);
     timer.interval = interval;
     timer.next = _timerSaturatingAdd(_timerInstant(), delay);
-
-    // Tickle _waitUntilCanRender() into calling _calculateTimerMaxWait() again.
-    // WaitOnAddress() will return with TRUE, even if the atomic didn't change.
-    til::atomic_notify_one(_redraw);
+    _updateWakeAt();
 }
 
 void Renderer::StopTimer(TimerHandle handle)
@@ -244,52 +262,62 @@ void Renderer::StopTimer(TimerHandle handle)
     auto& timer = _timers.at(handle.id);
     timer.interval = TimerReprMax;
     timer.next = TimerReprMax;
+    _updateWakeAt();
 }
 
-DWORD Renderer::_calculateTimerMaxWait() noexcept
+TimerRepr Renderer::_timerDeadline() const noexcept
 {
-    if (_timers.empty())
-    {
-        return INFINITE;
-    }
-
-    const auto now = _timerInstant();
-    auto wait = TimerReprMax;
-
+    auto deadline = TimerReprMax;
     for (const auto& timer : _timers)
     {
-        wait = std::min(wait, _timerSaturatingSub(timer.next, now));
+        deadline = std::min(deadline, timer.next);
+    }
+    return deadline;
+}
+
+void Renderer::_updateWakeAt() noexcept
+{
+    const auto deadline = _timerDeadline();
+    auto expected = _wakeAt.load(std::memory_order_relaxed);
+
+    // All writers hold the console lock, except for NotifyPaintFrame() which stores 0.
+    // That's a pending redraw request which we must not overwrite.
+    // PaintFrame() will consume it and finally store the deadline.
+    //
+    // Since 0 is the only value that can be stored concurrently,
+    // the CAS can only fail if that happened, and there's no need to retry.
+    if (expected == 0 ||
+        expected == deadline ||
+        !_wakeAt.compare_exchange_strong(expected, deadline, std::memory_order_relaxed))
+    {
+        return;
     }
 
-    return _timerToMillis(wait);
+    // If the deadline moved further out, the render thread will wake up at the old one,
+    // notice the change and go back to sleep. Only an earlier deadline requires a wake-up.
+    if (deadline < expected)
+    {
+        til::atomic_notify_one(_wakeAt);
+    }
 }
 
 void Renderer::_waitUntilTimerOrRedraw() noexcept
 {
-    // Did we get an explicit rendering request? Yes? Exit.
-    //
     // We don't reset _redraw just yet because we can delay that until we
     // actually acquired the console lock. That's the main synchronization
     // point and the instant we know everyone else is blocked. See PaintFrame().
-    while (!_redraw.load(std::memory_order_relaxed))
+    for (;;)
     {
-        // Otherwise calculate when the next timer expires.
-        const auto wait = _calculateTimerMaxWait();
-        if (wait == 0)
+        const auto wakeAt = _wakeAt.load(std::memory_order_relaxed);
+        const auto now = _timerInstant();
+        if (wakeAt <= now)
         {
             break;
         }
 
-        // and wait until the timer expires, or we potentially got a rendering request.
-        constexpr auto bad = false;
-        if (!til::atomic_wait(_redraw, bad, wait))
-        {
-            // The timer expired.
-            assert(GetLastError() == ERROR_TIMEOUT); // What else could it be?
-            break;
-        }
-
-        // If WaitOnAddress returned TRUE, we got signaled and retry.
+        // WaitOnAddress() returns immediately if _wakeAt no longer equals wakeAt.
+        // This ensures that we can't miss changes that occurred since the load above.
+        til::atomic_wait(_wakeAt, wakeAt, _timerToMillis(wakeAt - now));
     }
 }
 
@@ -339,19 +367,11 @@ TimerRepr Renderer::_timerSaturatingAdd(TimerRepr a, TimerRepr b) noexcept
     return c;
 }
 
-TimerRepr Renderer::_timerSaturatingSub(TimerRepr a, TimerRepr b) noexcept
-{
-    auto c = a - b;
-    if (c > a)
-    {
-        c = 0;
-    }
-    return c;
-}
-
+// Rounds up, so that waiting this long reaches the deadline instead of spinning until it does.
 DWORD Renderer::_timerToMillis(TimerRepr t) noexcept
 {
-    return gsl::narrow_cast<DWORD>(std::min<TimerRepr>(t / 10000, DWORD_MAX));
+    const auto ms = t / 10000 + (t % 10000 != 0);
+    return gsl::narrow_cast<DWORD>(std::min<TimerRepr>(ms, DWORD_MAX));
 }
 
 // Routine Description:
@@ -391,7 +411,7 @@ DWORD Renderer::_timerToMillis(TimerRepr t) noexcept
     if (FAILED(hr))
     {
         // Stop trying.
-        _disablePainting();
+        AllowPainting(InhibitionSource::System, false);
         if (_pfnRendererEnteredErrorState)
         {
             _pfnRendererEnteredErrorState();
@@ -431,11 +451,11 @@ try
 
         _tickTimers();
 
-        // We reset _redraw after _tickTimers() so that NotifyPaintFrame() calls
+        // We consume redraw requests after _tickTimers() so that NotifyPaintFrame() calls
         // are picked up and ignored. We're about to render a frame after all.
         // We do it before the remaining code below so that if we do have an
         // intentional call to NotifyPaintFrame(), it triggers a redraw.
-        _redraw.store(false, std::memory_order_relaxed);
+        _wakeAt.store(_timerDeadline(), std::memory_order_relaxed);
 
         // NOTE: _CheckViewportAndScroll() updates _viewport which is used by all other functions.
         _CheckViewportAndScroll();

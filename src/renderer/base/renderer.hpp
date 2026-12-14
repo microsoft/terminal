@@ -11,6 +11,7 @@ namespace Microsoft::Console::Render
 {
     enum class InhibitionSource
     {
+        System, // The renderer itself (e.g. not enabled yet, torn down, render failure)
         Client, // E.g. VT sequences
         Host, // E.g. because the window is out of focus
         User, // The user turned it off
@@ -25,6 +26,8 @@ namespace Microsoft::Console::Render
 
         IRenderData* GetRenderData() const noexcept;
 
+        // The timer functions must be called while holding the console lock.
+        // (Unless you're still setting up the renderer of course.)
         TimerHandle RegisterTimer(const char* description, TimerCallback routine);
         bool IsTimerRunning(TimerHandle handle) const;
         TimerDuration GetTimerInterval(TimerHandle handle) const;
@@ -34,6 +37,7 @@ namespace Microsoft::Console::Render
 
         void NotifyPaintFrame() noexcept;
         void SynchronizedOutputChanged() noexcept;
+        void AllowPainting(InhibitionSource source, bool enable) noexcept;
         void AllowCursorVisibility(InhibitionSource source, bool enable) noexcept;
         void AllowCursorBlinking(InhibitionSource source, bool enable) noexcept;
         void ResetCursorBlinkTimeout() noexcept;
@@ -105,19 +109,18 @@ namespace Microsoft::Console::Render
 
         // Timer handling
         void _startTimer(TimerHandle handle, TimerRepr delay, TimerRepr interval);
-        DWORD _calculateTimerMaxWait() noexcept;
+        TimerRepr _timerDeadline() const noexcept;
+        void _updateWakeAt() noexcept;
         void _waitUntilTimerOrRedraw() noexcept;
         void _tickTimers() noexcept;
         static TimerRepr _timerInstant() noexcept;
         static TimerRepr _timerSaturatingAdd(TimerRepr a, TimerRepr b) noexcept;
-        static TimerRepr _timerSaturatingSub(TimerRepr a, TimerRepr b) noexcept;
         static DWORD _timerToMillis(TimerRepr t) noexcept;
 
         // Actual rendering
         [[nodiscard]] HRESULT PaintFrame();
         [[nodiscard]] HRESULT _PaintFrame(unsigned int attempt) noexcept;
         [[nodiscard]] HRESULT _PaintFrameForEngine(_In_ IRenderEngine* const pEngine) noexcept;
-        void _disablePainting() noexcept;
         void _synchronizeWithOutput() noexcept;
         bool _CheckViewportAndScroll();
         void _scheduleRenditionBlink();
@@ -148,8 +151,10 @@ namespace Microsoft::Console::Render
         wil::srwlock _threadMutex;
         wil::unique_handle _thread;
         wil::unique_event _shutdownEvent;
-        wil::slim_event_manual_reset _enable;
-        std::atomic<bool> _redraw;
+        wil::srwlock _paintLock;
+        wil::slim_event_manual_reset _paintEnable;
+        til::enumset<InhibitionSource, uint8_t> _paintInhibitors{ InhibitionSource::System };
+        std::atomic<TimerRepr> _wakeAt{ std::numeric_limits<TimerRepr>::max() };
         std::atomic<bool> _threadKeepRunning{ false };
         til::small_vector<IRenderEngine*, 2> _engines;
         til::small_vector<TimerRoutine, 4> _timers;

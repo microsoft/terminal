@@ -255,6 +255,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void AdjustOpacity(const float opacity, const bool relative);
 
         void WindowVisibilityChanged(const bool showOrHide);
+        void ContentVisibilityChanged(const bool visible);
 
         uint64_t OwningHwnd();
         void OwningHwnd(uint64_t owner);
@@ -419,6 +420,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         float _compositionScale{ 0 };
         uint8_t _renderFailures{ 0 };
         bool _forceCursorVisible = false;
+        bool _windowVisible = true;
+        bool _contentVisible = true;
 
         // Audio stuff.
         MidiAudio _midiAudio;

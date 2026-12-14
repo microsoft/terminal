@@ -3787,10 +3787,8 @@ namespace winrt::TerminalApp::implementation
     TermControl TerminalPage::_SetupControl(const TermControl& term)
     {
         // GH#12515: ConPTY assumes it's hidden at the start. If we're not, let it know now.
-        if (_visible)
-        {
-            term.WindowVisibilityChanged(_visible);
-        }
+        // If we are hidden, the renderer needs to know, so that it doesn't render while minimized.
+        term.WindowVisibilityChanged(_visible);
 
         // Even in the case of re-attaching content from another window, this
         // will correctly update the control's owning HWND

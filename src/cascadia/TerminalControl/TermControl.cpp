@@ -357,6 +357,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RefreshQuickFixMenu();
         });
 
+        // Stop rendering while we're not in the UI, e.g. because we're in an inactive tab.
+        // NOTE: This has a limitation/flaw however that may be relatively annoying to users (time will tell):
+        // The Loaded event is only fired on the next tick, so for a split-second you may see stale terminal contents.
+        _revokers.Loaded = Loaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _revokers.Unloaded = Unloaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _updateMounted();
+
         // Initialize the terminal only once the swapchainpanel is loaded - that
         //      way, we'll be able to query the real pixel size it got on layout
         _layoutUpdatedRevoker = SwapChainPanel().LayoutUpdated(winrt::auto_revoke, [this](auto /*s*/, auto /*e*/) {
@@ -2593,6 +2600,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _interactivity->Close();
             }
         }
+    }
+
+    void TermControl::_updateMounted()
+    {
+        if (_IsClosing())
+        {
+            return;
+        }
+
+        // Unlike IsLoaded(), Parent() reliably reports whether we're in the live tree.
+        // See: https://github.com/microsoft/microsoft-ui-xaml/issues/1900
+        _core->ContentVisibilityChanged(Parent() != nullptr);
     }
 
     void TermControl::Detach()

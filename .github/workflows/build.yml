@@ -70,7 +70,6 @@ jobs:
             /p:Configuration=${{ env.BUILD_CONFIGURATION }} `
             /p:WindowsTerminalOfficialBuild=true `
             /p:WindowsTerminalBranding=${{ env.WT_BRANDING }} `
-            /p:OpenConsoleCleanPCH=true `
             /p:OpenConsoleBuildUnsignedPackage=true `
             /clp:Verbosity=Minimal `
             /m `
