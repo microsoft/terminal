@@ -2008,6 +2008,8 @@ namespace winrt::TerminalApp::implementation
     {
         ASSERT_UI_THREAD();
 
+        _StopZoomAnimation();
+
         // clear the existing content so the old zoomed pane can be added back to the root tree
         Content(nullptr);
         _rootPane->Restore(_zoomedPane);
@@ -2032,17 +2034,26 @@ namespace winrt::TerminalApp::implementation
 
         if (_zoomedPane)
         {
-            ExitZoom();
+            ExitZoom(true);
         }
         else
         {
-            EnterZoom();
+            EnterZoom(true);
         }
     }
 
-    void Tab::EnterZoom()
+    void Tab::EnterZoom(const bool animate)
     {
         ASSERT_UI_THREAD();
+
+        _StopZoomAnimation();
+
+        // Remember where the pane was, before it's pulled out of the tree. If
+        // the root pane itself is zoomed, there's nothing to animate.
+        const auto treeRoot = _rootPane->GetRootElement();
+        const auto startBounds = animate && _activePane != _rootPane ?
+                                     _activePane->GetBoundsWithin(treeRoot) :
+                                     std::nullopt;
 
         // Clear the content first, because with parent focusing it is possible
         // to zoom the root pane, but setting the content will not trigger the
@@ -2054,10 +2065,19 @@ namespace winrt::TerminalApp::implementation
         // Update the tab header to show the magnifying glass
         _tabStatus.IsPaneZoomed(true);
         Content(_zoomedPane->GetRootElement());
+
+        if (startBounds)
+        {
+            _StartZoomAnimation(_zoomedPane->CreateZoomInAnimation(*startBounds, treeRoot));
+        }
     }
-    void Tab::ExitZoom()
+    void Tab::ExitZoom(const bool animate)
     {
         ASSERT_UI_THREAD();
+
+        _StopZoomAnimation();
+
+        const auto zoomedPane = _zoomedPane;
 
         Content(nullptr);
         _rootPane->Restore(_zoomedPane);
@@ -2065,6 +2085,48 @@ namespace winrt::TerminalApp::implementation
         // Update the tab header to hide the magnifying glass
         _tabStatus.IsPaneZoomed(false);
         Content(_rootPane->GetRootElement());
+
+        if (animate && zoomedPane && zoomedPane != _rootPane)
+        {
+            _StartZoomAnimation(zoomedPane->CreateZoomOutAnimation(_rootPane->GetRootElement()));
+        }
+    }
+
+    void Tab::_StartZoomAnimation(std::optional<Pane::ZoomAnimation> animation)
+    {
+        if (!animation)
+        {
+            return;
+        }
+
+        _zoomStoryboard = std::move(animation->storyboard);
+        _zoomAnimationCleanup = std::move(animation->cleanup);
+        _zoomStoryboard.Completed([weakThis = get_weak()](const auto& sender, auto&&) {
+            if (const auto tab{ weakThis.get() })
+            {
+                // Make sure this isn't a stale animation that's already been replaced.
+                if (tab->_zoomStoryboard && sender == tab->_zoomStoryboard)
+                {
+                    tab->_StopZoomAnimation();
+                }
+            }
+        });
+        _zoomStoryboard.Begin();
+    }
+
+    // Method Description:
+    // - Stops any in-progress zoom animation, and undoes everything it did to
+    //   the visual tree.
+    void Tab::_StopZoomAnimation()
+    {
+        if (const auto storyboard = std::exchange(_zoomStoryboard, nullptr))
+        {
+            storyboard.Stop();
+        }
+        if (const auto cleanup = std::exchange(_zoomAnimationCleanup, nullptr))
+        {
+            cleanup();
+        }
     }
 
     bool Tab::IsZoomed()

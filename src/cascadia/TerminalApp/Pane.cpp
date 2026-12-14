@@ -1596,17 +1596,10 @@ void Pane::_CloseChild(const bool closeFirst)
 
 void Pane::_CloseChildRoutine(const bool closeFirst)
 {
-    // This will query if animations are enabled via the "Show animations in
-    // Windows" setting in the OS. AllowDependentAnimations is also used as the
-    // application-wide animation setting, even though this animation is independent.
-    winrt::Windows::UI::ViewManagement::UISettings uiSettings;
-    const auto animationsEnabledInOS = uiSettings.AnimationsEnabled();
-    const auto animationsEnabledInApp = Media::Animation::Timeline::AllowDependentAnimations();
-
     // GH#7252: If either child is zoomed, just skip the animation. It won't work.
     const auto eitherChildZoomed = _firstChild->_zoomed || _secondChild->_zoomed;
     // If animations are disabled, skip this and go straight to _CloseChild.
-    if (!animationsEnabledInOS || !animationsEnabledInApp || eitherChildZoomed)
+    if (!_AnimationsEnabled() || eitherChildZoomed)
     {
         _CloseChild(closeFirst);
         return;
@@ -1848,6 +1841,17 @@ Borders Pane::_GetCommonBorders()
     return _firstChild->_GetCommonBorders() & _secondChild->_GetCommonBorders();
 }
 
+// Method Description:
+// - Returns true if pane animations should play. This queries the "Show
+//   animations in Windows" setting in the OS. AllowDependentAnimations is also
+//   used as the application-wide animation setting, even though our pane
+//   animations are independent.
+bool Pane::_AnimationsEnabled()
+{
+    winrt::Windows::UI::ViewManagement::UISettings uiSettings;
+    return uiSettings.AnimationsEnabled() && Media::Animation::Timeline::AllowDependentAnimations();
+}
+
 Media::Brush Pane::_GetBackgroundBrush() const
 {
     if (_content)
@@ -1922,19 +1926,12 @@ void Pane::_ApplySplitDefinitions()
 //   have been set up.
 void Pane::_SetupEntranceAnimation(const bool newPaneIsFirst)
 {
-    // This will query if animations are enabled via the "Show animations in
-    // Windows" setting in the OS. AllowDependentAnimations is also used as the
-    // application-wide animation setting, even though this animation is independent.
-    winrt::Windows::UI::ViewManagement::UISettings uiSettings;
-    const auto animationsEnabledInOS = uiSettings.AnimationsEnabled();
-    const auto animationsEnabledInApp = Media::Animation::Timeline::AllowDependentAnimations();
-
     const auto splitWidth = _splitState == SplitState::Vertical;
     const auto totalSize = splitWidth ? _root.ActualWidth() : _root.ActualHeight();
     // If we don't have a size yet, it's likely that we're in startup, or we're
     // being executed as a sequence of actions. In that case, just skip the
     // animation.
-    if (totalSize <= 0 || !animationsEnabledInOS || !animationsEnabledInApp)
+    if (totalSize <= 0 || !_AnimationsEnabled())
     {
         return;
     }
@@ -2371,13 +2368,16 @@ void Pane::Maximize(std::shared_ptr<Pane> zoomedPane)
     _UpdateBorders();
     if (!_IsLeaf())
     {
-        if (zoomedPane == _firstChild || zoomedPane == _secondChild)
+        // When we're zooming the pane, we'll need to remove it from our UI
+        // tree. Only detach the zoomed child: its sibling stays where it is, so
+        // the rest of the tree can still be displayed behind the zoomed pane
+        // while it animates in.
+        if (zoomedPane == _firstChild)
         {
-            // When we're zooming the pane, we'll need to remove it from our UI
-            // tree. Easy way: just remove both children. We'll re-attach both
-            // when we un-zoom.
-            _root.Children().Clear();
             _borderFirst.Child(nullptr);
+        }
+        else if (zoomedPane == _secondChild)
+        {
             _borderSecond.Child(nullptr);
         }
 
@@ -2405,17 +2405,16 @@ void Pane::Restore(std::shared_ptr<Pane> zoomedPane)
     _UpdateBorders();
     if (!_IsLeaf())
     {
-        if (zoomedPane == _firstChild || zoomedPane == _secondChild)
+        // When we're un-zooming the pane, we'll need to re-add it to our UI
+        // tree where it originally belonged. Maximize only removed the zoomed
+        // child, so only that one needs to be re-attached.
+        if (zoomedPane == _firstChild)
         {
-            // When we're un-zooming the pane, we'll need to re-add it to our UI
-            // tree where it originally belonged. easy way: just re-add both.
-            _root.Children().Clear();
-
             _borderFirst.Child(_firstChild->GetRootElement());
+        }
+        else if (zoomedPane == _secondChild)
+        {
             _borderSecond.Child(_secondChild->GetRootElement());
-
-            _root.Children().Append(_borderFirst);
-            _root.Children().Append(_borderSecond);
         }
 
         // Always recurse into both children. If the (un)zoomed pane was one of
@@ -2423,6 +2422,219 @@ void Pane::Restore(std::shared_ptr<Pane> zoomedPane)
         _firstChild->Restore(zoomedPane);
         _secondChild->Restore(zoomedPane);
     }
+}
+
+// Method Description:
+// - Returns the bounds of this pane, in the coordinate space of the given
+//   ancestor element. Both need to be laid out in the same visual tree.
+std::optional<Rect> Pane::GetBoundsWithin(const UIElement& ancestor) const
+{
+    const auto width = static_cast<float>(_root.ActualWidth());
+    const auto height = static_cast<float>(_root.ActualHeight());
+    if (!ancestor || width <= 0 || height <= 0)
+    {
+        return std::nullopt;
+    }
+
+    try
+    {
+        return _root.TransformToVisual(ancestor).TransformBounds({ 0, 0, width, height });
+    }
+    CATCH_LOG();
+    return std::nullopt;
+}
+
+static void addZoomAnimation(const Media::Animation::Storyboard& storyboard,
+                             const DependencyObject& target,
+                             const wchar_t* property,
+                             const double from,
+                             const double to)
+{
+    Media::Animation::DoubleAnimation animation{};
+    animation.Duration(AnimationDuration);
+    animation.From(from);
+    animation.To(to);
+    animation.EasingFunction(Media::Animation::QuadraticEase{});
+    storyboard.Children().Append(animation);
+    storyboard.SetTarget(animation, target);
+    storyboard.SetTargetProperty(animation, property);
+}
+
+// Method Description:
+// - Sets up an animation for this pane growing from its old location in the
+//   pane tree to fill the whole tab. This should be called on the zoomed pane,
+//   after it has been made the content of the tab.
+// - Like the other pane animations, this never changes the layout size of the
+//   pane: the content is already laid out at its final (zoomed) size, so the
+//   buffer is only resized once. We only animate a translation and a clip.
+// Arguments:
+// - startBounds: our bounds before zooming, relative to the root of the tree.
+// - backdrop: the root of the (now detached) pane tree. It's displayed behind
+//   us until the animation completes, at the same size it had before.
+// Return Value:
+// - The animation to play, or nullopt if there's nothing to animate.
+std::optional<Pane::ZoomAnimation> Pane::CreateZoomInAnimation(const Rect& startBounds,
+                                                               const FrameworkElement& backdrop)
+{
+    const auto host = _root.Parent().try_as<Controls::Grid>();
+    if (!_AnimationsEnabled() || !host || !backdrop || backdrop.Parent())
+    {
+        return std::nullopt;
+    }
+
+    // We'll be laid out to fill the host, just like the tree was.
+    const Size fullSize{
+        static_cast<float>(host.ActualWidth()),
+        static_cast<float>(host.ActualHeight())
+    };
+    if (startBounds.Width <= 0 || startBounds.Height <= 0 || fullSize.Width <= 0 || fullSize.Height <= 0)
+    {
+        return std::nullopt;
+    }
+
+    const auto root = _root;
+    const auto backdropHitTestVisible = backdrop.IsHitTestVisible();
+    backdrop.IsHitTestVisible(false);
+    host.Children().InsertAt(0, backdrop);
+
+    TranslateTransform translate;
+    root.RenderTransform(translate);
+
+    RectangleGeometry clip;
+    clip.Rect({ 0, 0, fullSize.Width, fullSize.Height });
+    ScaleTransform clipScale;
+    clip.Transform(clipScale);
+    root.Clip(clip);
+
+    Media::Animation::Storyboard storyboard;
+    storyboard.Duration(AnimationDuration);
+    addZoomAnimation(storyboard, translate, L"X", startBounds.X, 0.0);
+    addZoomAnimation(storyboard, translate, L"Y", startBounds.Y, 0.0);
+    addZoomAnimation(storyboard, clipScale, L"ScaleX", startBounds.Width / fullSize.Width, 1.0);
+    addZoomAnimation(storyboard, clipScale, L"ScaleY", startBounds.Height / fullSize.Height, 1.0);
+
+    return ZoomAnimation{ storyboard, [root, translate, clip, host, backdrop, backdropHitTestVisible]() {
+                             if (root.RenderTransform() == translate)
+                             {
+                                 root.RenderTransform(nullptr);
+                             }
+                             if (root.Clip() == clip)
+                             {
+                                 root.Clip(nullptr);
+                             }
+                             backdrop.IsHitTestVisible(backdropHitTestVisible);
+
+                             // Only remove the backdrop if it's still just the
+                             // backdrop. If the tab's content was changed in
+                             // the meantime, the tree may have become the
+                             // actual content again.
+                             uint32_t index = 0;
+                             if (root.Parent() == host && host.Children().IndexOf(backdrop, index))
+                             {
+                                 host.Children().RemoveAt(index);
+                             }
+                         } };
+}
+
+// Method Description:
+// - Sets up an animation for this pane shrinking from the full size of the tab
+//   back to its location in the pane tree. This should be called on the
+//   previously zoomed pane, after it was restored and the tree was made the
+//   content of the tab.
+// - The pane is already laid out at its final size (one buffer resize). It
+//   slides from the top-left of the tab to its final position, while a pair of
+//   strips painted with our background shrink around it, covering the rest of
+//   the tree. Nothing is ever scaled, other than those strips.
+// Arguments:
+// - treeRoot: the root of the pane tree, which is the content of the tab.
+// Return Value:
+// - The animation to play, or nullopt if there's nothing to animate.
+std::optional<Pane::ZoomAnimation> Pane::CreateZoomOutAnimation(const FrameworkElement& treeRoot)
+{
+    const auto host = treeRoot ? treeRoot.Parent().try_as<Controls::Grid>() : nullptr;
+    if (!_AnimationsEnabled() || !host)
+    {
+        return std::nullopt;
+    }
+
+    // We need to know where we'll end up. Lay out the tree now. This is the
+    // one and only resize of our content.
+    treeRoot.UpdateLayout();
+
+    std::optional<Rect> treeBounds;
+    try
+    {
+        treeBounds = treeRoot.TransformToVisual(host).TransformBounds({ 0,
+                                                                        0,
+                                                                        static_cast<float>(treeRoot.ActualWidth()),
+                                                                        static_cast<float>(treeRoot.ActualHeight()) });
+    }
+    CATCH_LOG();
+    const auto paneBounds = GetBoundsWithin(host);
+    if (!treeBounds || !paneBounds || treeBounds->Width <= 0 || treeBounds->Height <= 0 || *treeBounds == *paneBounds)
+    {
+        return std::nullopt;
+    }
+    const auto& full = *treeBounds;
+    const auto& end = *paneBounds;
+
+    const auto root = _root;
+    TranslateTransform translate;
+    root.RenderTransform(translate);
+
+    Media::Animation::Storyboard storyboard;
+    storyboard.Duration(AnimationDuration);
+    addZoomAnimation(storyboard, translate, L"X", full.X - end.X, 0.0);
+    addZoomAnimation(storyboard, translate, L"Y", full.Y - end.Y, 0.0);
+
+    const auto background = _GetBackgroundBrush();
+    std::vector<Controls::Border> strips;
+    const auto addStrip = [&](const Rect& from, const Rect& to) {
+        if (from.Width <= 0 || from.Height <= 0)
+        {
+            return;
+        }
+
+        Controls::Border strip;
+        strip.Background(background ? background : _themeResources.unfocusedBorderBrush);
+        strip.IsHitTestVisible(false);
+        strip.HorizontalAlignment(HorizontalAlignment::Left);
+        strip.VerticalAlignment(VerticalAlignment::Top);
+        strip.Width(from.Width);
+        strip.Height(from.Height);
+
+        Media::CompositeTransform transform;
+        strip.RenderTransform(transform);
+        addZoomAnimation(storyboard, transform, L"TranslateX", from.X, to.X);
+        addZoomAnimation(storyboard, transform, L"TranslateY", from.Y, to.Y);
+        addZoomAnimation(storyboard, transform, L"ScaleX", 1.0, to.Width / from.Width);
+        addZoomAnimation(storyboard, transform, L"ScaleY", 1.0, to.Height / from.Height);
+
+        host.Children().Append(strip);
+        strips.emplace_back(std::move(strip));
+    };
+
+    // The pane always sits in the top-left corner of the shrinking area, so
+    // the rest of that area is a strip to its right, and a strip below it.
+    addStrip({ full.X + end.Width, full.Y, full.Width - end.Width, full.Height },
+             { end.X + end.Width, end.Y, 0, end.Height });
+    addStrip({ full.X, full.Y + end.Height, end.Width, full.Height - end.Height },
+             { end.X, end.Y + end.Height, end.Width, 0 });
+
+    return ZoomAnimation{ storyboard, [root, translate, host, strips = std::move(strips)]() {
+                             if (root.RenderTransform() == translate)
+                             {
+                                 root.RenderTransform(nullptr);
+                             }
+                             for (const auto& strip : strips)
+                             {
+                                 uint32_t index = 0;
+                                 if (host.Children().IndexOf(strip, index))
+                                 {
+                                     host.Children().RemoveAt(index);
+                                 }
+                             }
+                         } };
 }
 
 // Method Description:

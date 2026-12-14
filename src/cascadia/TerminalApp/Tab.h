@@ -78,8 +78,8 @@ namespace winrt::TerminalApp::implementation
         void UpdateZoom(std::shared_ptr<Pane> newFocus);
         void ToggleZoom();
         bool IsZoomed();
-        void EnterZoom();
-        void ExitZoom();
+        void EnterZoom(bool animate = false);
+        void ExitZoom(bool animate = false);
 
         std::vector<Microsoft::Terminal::Settings::Model::ActionAndArgs> BuildStartupActions(BuildStartupKind kind) const;
 
@@ -166,6 +166,8 @@ namespace winrt::TerminalApp::implementation
         std::shared_ptr<Pane> _rootPane{ nullptr };
         std::shared_ptr<Pane> _activePane{ nullptr };
         std::shared_ptr<Pane> _zoomedPane{ nullptr };
+        winrt::Windows::UI::Xaml::Media::Animation::Storyboard _zoomStoryboard{ nullptr };
+        std::function<void()> _zoomAnimationCleanup;
 
         winrt::Microsoft::Terminal::Settings::Model::IconStyle _lastIconStyle;
         winrt::hstring _lastIconPath{};
@@ -224,6 +226,9 @@ namespace winrt::TerminalApp::implementation
         void _DetachEventHandlersFromContent(const uint32_t paneId);
         void _AttachEventHandlersToContent(const uint32_t paneId, const winrt::TerminalApp::IPaneContent& content);
         void _AttachEventHandlersToPane(std::shared_ptr<Pane> pane);
+
+        void _StartZoomAnimation(std::optional<Pane::ZoomAnimation> animation);
+        void _StopZoomAnimation();
 
         void _UpdateActivePane(std::shared_ptr<Pane> pane);
         void _UpdateMenuItemStates();

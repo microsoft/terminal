@@ -140,6 +140,16 @@ public:
     void Maximize(std::shared_ptr<Pane> zoomedPane);
     void Restore(std::shared_ptr<Pane> zoomedPane);
 
+    struct ZoomAnimation
+    {
+        winrt::Windows::UI::Xaml::Media::Animation::Storyboard storyboard{ nullptr };
+        std::function<void()> cleanup;
+    };
+    std::optional<winrt::Windows::Foundation::Rect> GetBoundsWithin(const winrt::Windows::UI::Xaml::UIElement& ancestor) const;
+    std::optional<ZoomAnimation> CreateZoomInAnimation(const winrt::Windows::Foundation::Rect& startBounds,
+                                                       const winrt::Windows::UI::Xaml::FrameworkElement& backdrop);
+    std::optional<ZoomAnimation> CreateZoomOutAnimation(const winrt::Windows::UI::Xaml::FrameworkElement& treeRoot);
+
     std::optional<uint32_t> Id() noexcept;
     void Id(uint32_t id) noexcept;
     bool FocusPane(const uint32_t id);
@@ -280,6 +290,7 @@ private:
     void _UpdateBorders();
     Borders _GetCommonBorders();
     winrt::Windows::UI::Xaml::Media::Brush _GetBackgroundBrush() const;
+    static bool _AnimationsEnabled();
     winrt::Windows::UI::Xaml::Media::SolidColorBrush _ComputeBorderColor();
 
     bool _Resize(const winrt::Microsoft::Terminal::Settings::Model::ResizeDirection& direction);
