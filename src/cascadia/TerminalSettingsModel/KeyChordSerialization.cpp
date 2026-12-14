@@ -110,6 +110,19 @@ static int32_t parseNumericCode(const std::wstring_view& str, const std::wstring
     throw winrt::hresult_invalid_argument(L"Invalid numeric argument to vk() or sc()");
 }
 
+// Function Description:
+// - Deserializes the given string into a new KeyChord instance. If this
+//   fails to translate the string into a keychord, it will throw a
+//   hresult_invalid_argument exception.
+// - The string should fit the format "[ctrl+][alt+][shift+]<keyName>",
+//   where each modifier is optional, and keyName is either one of the
+//   names listed in the vkeyNamePairs vector above, or is one of 0-9a-zA-Z.
+// Arguments:
+// - hstr: the string to parse into a keychord.
+// Return Value:
+// - nullopt if the input string is empty
+// - a newly constructed KeyChord
+// - Throws if the string cannot be parsed (e.g. "ctrl+")
 static std::optional<ParsedKeyChord> _parse(std::wstring_view wstr)
 {
     if (wstr.empty())
