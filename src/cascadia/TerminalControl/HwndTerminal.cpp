@@ -397,6 +397,14 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         // TODO GH#20827 Hook up the clipboard stuff
     }
 
+    ~HwndTerminal()
+    {
+        if (_core)
+        {
+            _core->ScrollPositionChanged = nullptr;
+        }
+    }
+
     /*( PUBLIC API )*/
     HRESULT SendOutput(LPCWSTR data)
     {
