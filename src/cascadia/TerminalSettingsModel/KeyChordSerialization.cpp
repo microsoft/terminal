@@ -110,8 +110,13 @@ static int32_t parseNumericCode(const std::wstring_view& str, const std::wstring
     throw winrt::hresult_invalid_argument(L"Invalid numeric argument to vk() or sc()");
 }
 
-static ParsedKeyChord _parse(std::wstring_view wstr)
+static std::optional<ParsedKeyChord> _parse(std::wstring_view wstr)
 {
+    if (wstr.empty())
+    {
+        return std::nullopt;
+    }
+
     using nameToVkeyPair = std::pair<std::wstring_view, int32_t>;
     static constexpr til::static_map nameToVkey{
     // The above VKEY_NAME_PAIRS macro contains a list of key-binding names for each virtual key.
@@ -239,7 +244,8 @@ std::optional<KeyChord> ParsedKeyChord::Resolve() const
 
 static std::optional<KeyChord> _fromString(std::wstring_view wstr)
 {
-    return wstr.empty() ? std::nullopt : _parse(wstr).Resolve();
+    const auto parsed = KeyChordSerialization::TryParseBinding(wstr);
+    return parsed ? parsed->Resolve() : std::nullopt;
 }
 
 // Function Description:
