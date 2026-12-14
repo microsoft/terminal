@@ -495,7 +495,7 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
     }
     case WM_ENABLE:
     {
-        if (_interopWindowHandle != nullptr)
+        if (wparam && _interopWindowHandle != nullptr && GetActiveWindow() == GetHandle())
         {
             // send focus to the child window
             SetFocus(_interopWindowHandle);

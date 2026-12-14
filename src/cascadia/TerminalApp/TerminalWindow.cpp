@@ -651,7 +651,7 @@ namespace winrt::TerminalApp::implementation
     // - LaunchMode enum that indicates the launch mode
     LaunchMode TerminalWindow::GetLaunchMode()
     {
-        if (_contentBounds)
+        if (_contentBounds || StartMinimized())
         {
             return LaunchMode::DefaultMode;
         }
@@ -1020,6 +1020,7 @@ namespace winrt::TerminalApp::implementation
         _appArgs = winrt::get_self<CommandlineArgs>(args);
         _startupConnection = args.Connection();
         auto& parsedArgs = _appArgs->ParsedArgs();
+        StartMinimized(parsedArgs.GetMinimized());
 
         _WindowProperties->SetInitialCwd(_appArgs->CurrentDirectory());
         _WindowProperties->VirtualEnvVars(_appArgs->CurrentEnvironment());
