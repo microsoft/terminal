@@ -3188,7 +3188,7 @@ void AdaptDispatch::_EraseScrollback()
     cursor.SetYPosition(row - page.Top());
     // Clearing the scrollback rotates the rows in the buffer and decommits the
     // pages that are no longer needed. The renderer can't infer that from the
-    // viewport change alone, so we have to force a full redraw. Otherwise the
+    // viewport change alone, so we have to force a full redraw. Otherwise, the
     // screen keeps displaying the stale frame until some unrelated event
     // happens to trigger a repaint (GH#20370).
     page.Buffer().TriggerRedrawAll();
