@@ -19,16 +19,14 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 {
     Control::KeyChord ActionMap::KeyBinding::Resolve() const
     {
-        try
+        if (auto resolved = chord.Resolve())
         {
-            return chord.Resolve();
+            return std::move(*resolved);
         }
-        catch (const winrt::hresult_invalid_argument&)
-        {
-            // A character literal may not exist on the newly selected layout.
-            LOG_HR_MSG(E_INVALIDARG, "Key binding is unavailable on this keyboard layout: %ls", text.c_str());
-            return nullptr;
-        }
+
+        // A character literal may not exist on the newly selected layout.
+        LOG_HR_MSG(E_INVALIDARG, "Key binding is unavailable on this keyboard layout: %ls", text.c_str());
+        return nullptr;
     }
 
     static InternalActionID Hash(const Model::ActionAndArgs& actionAndArgs)

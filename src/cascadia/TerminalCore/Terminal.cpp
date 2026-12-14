@@ -920,6 +920,7 @@ try
     keyState.at(VK_SHIFT) = states.IsShiftPressed() ? 0x80 : 0;
     keyState.at(VK_CONTROL) = states.IsCtrlPressed() ? 0x80 : 0;
     keyState.at(VK_MENU) = states.IsAltPressed() ? 0x80 : 0;
+    keyState.at(VK_CAPITAL) = states.IsCapsLockOn() ? 0x01 : 0;
 
     // For the following use of ToUnicodeEx() please look here:
     //   https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-tounicodeex
