@@ -16,7 +16,7 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
         wchar_t character{};
         bool layoutDependent{};
 
-        Control::KeyChord Resolve() const;
+        std::optional<Control::KeyChord> Resolve() const;
     };
 
     struct KeyChordSerialization

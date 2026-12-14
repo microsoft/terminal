@@ -215,7 +215,7 @@ static ParsedKeyChord _parse(std::wstring_view wstr)
     return parsed;
 }
 
-KeyChord ParsedKeyChord::Resolve() const
+std::optional<KeyChord> ParsedKeyChord::Resolve() const
 {
     auto resolvedModifiers = modifiers;
     auto resolvedVkey = vkey;
@@ -224,7 +224,7 @@ KeyChord ParsedKeyChord::Resolve() const
         const auto oemVk = VkKeyScanW(character);
         if (oemVk == -1)
         {
-            throw winrt::hresult_invalid_argument(L"Invalid key binding");
+            return std::nullopt;
         }
 
         resolvedVkey = oemVk & 0xff;
@@ -237,9 +237,9 @@ KeyChord ParsedKeyChord::Resolve() const
     return KeyChord{ resolvedModifiers, resolvedVkey, scanCode };
 }
 
-static KeyChord _fromString(std::wstring_view wstr)
+static std::optional<KeyChord> _fromString(std::wstring_view wstr)
 {
-    return wstr.empty() ? nullptr : _parse(wstr).Resolve();
+    return wstr.empty() ? std::nullopt : _parse(wstr).Resolve();
 }
 
 // Function Description:
@@ -333,7 +333,12 @@ static std::wstring _toString(const KeyChord& chord, bool mapVirtualKey = true)
 
 KeyChord KeyChordSerialization::FromString(const winrt::hstring& hstr)
 {
-    return _fromString(hstr);
+    auto chord = _fromString(hstr);
+    if (!chord && !hstr.empty())
+    {
+        throw winrt::hresult_invalid_argument(L"Invalid key binding");
+    }
+    return std::move(chord).value_or(nullptr);
 }
 
 winrt::hstring KeyChordSerialization::ToString(const KeyChord& chord)
@@ -378,7 +383,7 @@ KeyChord ConversionTrait<KeyChord>::FromJson(const Json::Value& json)
         {
             throw winrt::hresult_invalid_argument{};
         }
-        return _fromString(til::u8u16(keyChordText));
+        return _fromString(til::u8u16(keyChordText)).value_or(nullptr);
     }
     catch (...)
     {
