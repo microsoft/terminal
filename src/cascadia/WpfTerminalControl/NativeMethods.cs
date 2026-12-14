@@ -19,6 +19,13 @@ namespace Microsoft.Terminal.Wpf
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         public delegate void WriteCallback([In] IntPtr data, int size);
 
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        public delegate void CopyToClipboardCallback([In] IntPtr data, int size);
+
+        // Any callback which takes no arguments.
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        public delegate void NullaryCallback();
+
         public struct DispatcherCallouts
         {
             [MarshalAs(UnmanagedType.FunctionPtr)]
@@ -212,6 +219,12 @@ namespace Microsoft.Terminal.Wpf
         public static extern void TerminalDpiChanged(IntPtr terminal, int newDpi);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
+        public static extern void TerminalRegisterCopyToClipboardCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] CopyToClipboardCallback callback);
+
+        [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
+        public static extern void TerminalRegisterPasteRequestedCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] NullaryCallback callback);
+
+        [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalRegisterScrollCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] ScrollCallback callback);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
@@ -236,6 +249,12 @@ namespace Microsoft.Terminal.Wpf
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalSetTheme(IntPtr terminal, [MarshalAs(UnmanagedType.Struct)] TerminalTheme theme, string fontFamily, short fontSize, int newDpi);
+
+        [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
+        public static extern void TerminalCopySelectionToClipboard(IntPtr terminal);
+
+        [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
+        public static extern void TerminalPasteText(IntPtr terminal, string lpdata);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void InteropQueueHandlerInvoke(IntPtr handler);

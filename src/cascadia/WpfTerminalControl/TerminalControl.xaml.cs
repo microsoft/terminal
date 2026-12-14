@@ -110,6 +110,12 @@ namespace Microsoft.Terminal.Wpf
             return this.termContainer.GetSelectedText();
         }
 
+        public string SelectedText {
+            get => this.termContainer.GetSelectedText();
+        }
+
+        public bool IsSelectionActive => this.termContainer.IsSelectionActive();
+
         /// <summary>
         /// Resizes the terminal to the specified rows and columns.
         /// </summary>

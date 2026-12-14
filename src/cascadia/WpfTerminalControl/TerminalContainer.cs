@@ -24,8 +24,11 @@ namespace Microsoft.Terminal.Wpf
         private ITerminalConnection connection;
         private IntPtr hwnd;
         private IntPtr terminal;
+        private NativeMethods.CopyToClipboardCallback clipboardCallback;
         private NativeMethods.ScrollCallback scrollCallback;
         private NativeMethods.WriteCallback writeCallback;
+
+        private NativeMethods.NullaryCallback pasteRequestedCallback;
 
         private DispatcherWrapper dispatcherWrapper;
 
@@ -197,6 +200,43 @@ namespace Microsoft.Terminal.Wpf
             return string.Empty;
         }
 
+        internal bool IsSelectionActive()
+        {
+            return NativeMethods.TerminalIsSelectionActive(this.terminal);
+        }
+
+        internal void CopySelectionToClipboard()
+        {
+            NativeMethods.TerminalCopySelectionToClipboard(this.terminal);
+        }
+
+        internal void PasteFromClipboard()
+        {
+            string clipboardContents = Clipboard.GetText();
+            if (string.IsNullOrEmpty(clipboardContents) && Clipboard.ContainsFileDropList())
+            {
+                var dropList = Clipboard.GetFileDropList();
+                foreach (var file in dropList)
+                {
+                    if (clipboardContents != string.Empty)
+                    {
+                        clipboardContents += " ";
+                    }
+
+                    if (file.Contains(" "))
+                    {
+                        clipboardContents = clipboardContents + $"\"{file}\"";
+                    }
+                    else
+                    {
+                        clipboardContents = clipboardContents + file;
+                    }
+                }
+            }
+
+            NativeMethods.TerminalPasteText(this.terminal, clipboardContents);
+        }
+
         /// <summary>
         /// Triggers a resize of the terminal with the given size, redrawing the rendered text.
         /// </summary>
@@ -322,9 +362,13 @@ namespace Microsoft.Terminal.Wpf
             var dpiScale = VisualTreeHelper.GetDpi(this);
             NativeMethods.CreateTerminal(hwndParent.Handle, this.dispatcherCallouts, out this.hwnd, out this.terminal);
 
+            this.clipboardCallback = this.OnCopyToClipboard;
             this.scrollCallback = this.OnScroll;
             this.writeCallback = this.OnWrite;
+            this.pasteRequestedCallback = this.OnPasteRequested;
 
+            NativeMethods.TerminalRegisterCopyToClipboardCallback(this.terminal, this.clipboardCallback);
+            NativeMethods.TerminalRegisterPasteRequestedCallback(this.terminal, this.pasteRequestedCallback);
             NativeMethods.TerminalRegisterScrollCallback(this.terminal, this.scrollCallback);
             NativeMethods.TerminalRegisterWriteCallback(this.terminal, this.writeCallback);
 
@@ -452,6 +496,17 @@ namespace Microsoft.Terminal.Wpf
         {
             string str = Marshal.PtrToStringUni(data, size);
             this.Connection?.WriteInput(str);
+        }
+
+        private void OnCopyToClipboard(IntPtr data, int size)
+        {
+            string str = Marshal.PtrToStringUni(data, size);
+            Clipboard.SetText(str);
+        }
+
+        private void OnPasteRequested()
+        {
+            this.PasteFromClipboard();
         }
     }
 }
