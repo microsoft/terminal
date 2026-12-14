@@ -104,7 +104,7 @@ struct CallbackBasedConnection : public winrt::implements<CallbackBasedConnectio
     til::typed_event<winrt::Microsoft::Terminal::TerminalConnection::ITerminalConnection> StateChanged;
 
 public:
-    PWRITECB _pfnWriteCallback{ nullptr };
+    PSTRINGANDLENGTHCB _pfnWriteCallback{ nullptr };
     void OriginateOutputFromConnection(const wchar_t* data)
     {
         std::wstring_view str{ data };
@@ -425,7 +425,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         return S_OK;
     }
 
-    HRESULT RegisterCopyToClipboardCallback(PCOPYTOCLIPBOARDCB callback)
+    HRESULT RegisterCopyToClipboardCallback(PSTRINGANDLENGTHCB callback)
     {
         _copyToClipboardCallback = callback;
         return S_OK;
@@ -516,7 +516,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         return S_OK;
     }
 
-    HRESULT RegisterWriteCallback(PWRITECB callback)
+    HRESULT RegisterWriteCallback(PSTRINGANDLENGTHCB callback)
     {
         _connection->_pfnWriteCallback = callback;
         return S_OK;
@@ -681,7 +681,7 @@ private:
     winrt::com_ptr<CallbackBasedConnection> _connection;
     winrt::com_ptr<BasicTerminalSettings> _settingsBridge;
     PSCROLLCB _scrollCallback{};
-    PCOPYTOCLIPBOARDCB _copyToClipboardCallback{};
+    PSTRINGANDLENGTHCB _copyToClipboardCallback{};
     PNULLARYCB _pasteRequestedCallback{};
 
     // Keep these ordered as-is for proper destruction.

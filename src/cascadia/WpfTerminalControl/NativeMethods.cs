@@ -17,10 +17,7 @@ namespace Microsoft.Terminal.Wpf
         public delegate void ScrollCallback(bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight);
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate void WriteCallback([In] IntPtr data, int size);
-
-        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate void CopyToClipboardCallback([In] IntPtr data, int size);
+        public delegate void StringAndLengthCallback([In] IntPtr data, int size);
 
         // Any callback which takes no arguments.
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
@@ -219,7 +216,7 @@ namespace Microsoft.Terminal.Wpf
         public static extern void TerminalDpiChanged(IntPtr terminal, int newDpi);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
-        public static extern void TerminalRegisterCopyToClipboardCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] CopyToClipboardCallback callback);
+        public static extern void TerminalRegisterCopyToClipboardCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] StringAndLengthCallback callback);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalRegisterPasteRequestedCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] NullaryCallback callback);
@@ -228,7 +225,7 @@ namespace Microsoft.Terminal.Wpf
         public static extern void TerminalRegisterScrollCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] ScrollCallback callback);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
-        public static extern void TerminalRegisterWriteCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] WriteCallback callback);
+        public static extern void TerminalRegisterWriteCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] StringAndLengthCallback callback);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalUserScroll(IntPtr terminal, int viewTop);

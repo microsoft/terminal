@@ -24,9 +24,9 @@ namespace Microsoft.Terminal.Wpf
         private ITerminalConnection connection;
         private IntPtr hwnd;
         private IntPtr terminal;
-        private NativeMethods.CopyToClipboardCallback clipboardCallback;
+        private NativeMethods.StringAndLengthCallback clipboardCallback;
         private NativeMethods.ScrollCallback scrollCallback;
-        private NativeMethods.WriteCallback writeCallback;
+        private NativeMethods.StringAndLengthCallback writeCallback;
 
         private NativeMethods.NullaryCallback pasteRequestedCallback;
 
