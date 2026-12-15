@@ -469,7 +469,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
 
     HRESULT UserScroll(int viewTop)
     {
-        _interactivity->UpdateScrollbar(static_cast<float>(viewTop) /* TODO(DH) */);
+        _interactivity->ScrollToOffset(static_cast<float>(viewTop), true /* scrollbar originated */);
         return S_OK;
     }
 
@@ -621,7 +621,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         {
             return;
         }
-        _interactivity->UpdateScrollbar(static_cast<float>(NewWindow.top));
+        _interactivity->ScrollToOffset(static_cast<float>(NewWindow.top));
     }
 
     HRESULT GetHostUiaProvider(IRawElementProviderSimple** provider) noexcept

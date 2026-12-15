@@ -515,7 +515,7 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(20, core->ScrollOffset());
 
         Log::Comment(L"Jump to line 5, so we can scroll down from there.");
-        interactivity->UpdateScrollbar(5);
+        interactivity->ScrollToOffset(5, true);
         VERIFY_ARE_EQUAL(5, core->ScrollOffset());
         Log::Comment(L"Scroll down 5 times, at which point we should accumulate a whole row of delta.");
         interactivity->MouseWheel(modifiers, Core::Point{ 0, -delta }, mousePos, state); // 1/5
@@ -530,7 +530,7 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(6, core->ScrollOffset());
 
         Log::Comment(L"Jump to the bottom.");
-        interactivity->UpdateScrollbar(21);
+        interactivity->ScrollToOffset(21, true);
         VERIFY_ARE_EQUAL(21, core->ScrollOffset());
         Log::Comment(L"Scroll a bit, then emit a line of text. We should reset our internal scroll position.");
         interactivity->MouseWheel(modifiers, Core::Point{ 0, delta }, mousePos, state); // 1/5

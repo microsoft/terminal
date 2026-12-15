@@ -2185,7 +2185,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto newValue = args.NewValue();
-        _interactivity->UpdateScrollbar(static_cast<float>(newValue));
+        _interactivity->ScrollToOffset(static_cast<float>(newValue), true /* scrollbar originated */);
     }
 
     // Method Description:

@@ -392,7 +392,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     {
         if (const auto control{ _termControl.get() })
         {
-            control->_interactivity->UpdateScrollbar(static_cast<float>(NewWindow.top));
+            control->_interactivity->ScrollToOffset(static_cast<float>(NewWindow.top));
         }
     }
 #pragma endregion

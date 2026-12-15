@@ -516,7 +516,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
                 // Update the Core's viewport position, and raise a
                 // ScrollPositionChanged event to update the scrollbar
-                _updateScrollOffset(newValue);
+                ScrollToOffset(newValue);
 
                 // Use this point as our new scroll anchor.
                 _touchAnchor = newTouchPoint;
@@ -695,7 +695,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         // Update the Core's viewport position, and raise a
         // ScrollPositionChanged event to update the scrollbar
-        _updateScrollOffset(newValue);
+        ScrollToOffset(newValue);
 
         if (isLeftButtonPressed)
         {
@@ -705,28 +705,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
-    void ControlInteractivity::UpdateScrollbar(const float newValue)
-    {
-        _updateScrollOffset(newValue, true);
-    }
-
     // Method Description:
     // - Update the scroll position in such a way that might update the
     //   scrollbar. For example, when scrolling the buffer with the mouse or
     //   touch input. This will both update the Core's Terminal's buffer
     //   location, then also raise our own ScrollPositionChanged event.
-    //   UserScrollViewport _won't_ raise the core's ScrollPositionChanged
-    //   event, because it's assumed that's already being called from a context
-    //   that knows about the change to the scrollbar. So we need to raise the
-    //   event on our own.
-    // - The hosting control should make sure to listen to our own
-    //   ScrollPositionChanged event and use that as an opportunity to update
-    //   the location of the scrollbar.
+    //   If the update originated from the scroll bar, UserScrollViewport
+    //   may still raise a scroll event to keep adornments in sync.
     // Arguments:
     // - newValue: The new top of the viewport
     // Return Value:
     // - <none>
-    void ControlInteractivity::_updateScrollOffset(const float newValue, bool fromScrollBar)
+    void ControlInteractivity::ScrollToOffset(const float newValue, bool fromScrollBar)
     {
         // Set this as the new value of our internal scrollbar representation.
         // We're doing this so we can accumulate fractional amounts of a row to
@@ -932,7 +922,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             {
                 static constexpr auto microSecPerSec = 1000000.0;
                 const auto deltaTime = std::chrono::duration_cast<std::chrono::microseconds>(timeNow - *_lastAutoScrollUpdateTime).count() / microSecPerSec;
-                _updateScrollOffset(static_cast<float>(_core->ScrollOffset()) + static_cast<float>(_autoScrollVelocity * deltaTime));
+                ScrollToOffset(static_cast<float>(_core->ScrollOffset()) + static_cast<float>(_autoScrollVelocity * deltaTime));
 
                 if (_autoScrollingPointerPoint)
                 {

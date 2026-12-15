@@ -78,7 +78,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         const Core::Point pixelPosition,
                         const Control::MouseButtonState state);
 
-        void UpdateScrollbar(const float newValue);
+        void ScrollToOffset(const float newValue, bool fromScrollBar = false);
 
 #pragma endregion
 
@@ -174,8 +174,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                    const ::Microsoft::Terminal::Core::ControlKeyStates modifiers,
                                    const SHORT wheelDelta,
                                    Control::MouseButtonState buttonState);
-
-        void _updateScrollOffset(const float newValue, bool fromScrollBar = false);
 
         friend class ControlUnitTests::ControlCoreTests;
         friend class ControlUnitTests::ControlInteractivityTests;
