@@ -811,6 +811,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (!fire)
         {
+            // Scrolling alone cannot change the buffer or viewport height, so
+            // if the viewport top hasn't changed there is nothing to notify
+            // consumers about.
             return;
         }
 
