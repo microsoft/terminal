@@ -119,7 +119,6 @@
 	* `Telemetry.cpp`
 	* `Tracing.cpp`
 * Private calls into the Windows Window Manager to perform privileged actions related to the console process (working to eliminate) or for High DPI stuff (also working to eliminate)
-	* `Userprivapi.cpp`
 	* `Windowdpiapi.cpp`
 * Window resizing/layout/management/window messaging loops and all that other stuff that has us interact with Windows to create a visual display surface and control the user interaction entry point
 	* `Window.cpp`

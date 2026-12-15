@@ -41,11 +41,6 @@ namespace Microsoft::Console::Interactivity
 
         [[nodiscard]] static NTSTATUS SetConsoleControlInstance(_In_ std::unique_ptr<IConsoleControl>&& control);
         static IConsoleControl* LocateConsoleControl();
-        template<typename T>
-        static T* LocateConsoleControl()
-        {
-            return static_cast<T*>(LocateConsoleControl());
-        }
 
         [[nodiscard]] static NTSTATUS CreateConsoleInputThread(_Outptr_result_nullonfailure_ IConsoleInputThread** thread);
         static IConsoleInputThread* LocateConsoleInputThread();
