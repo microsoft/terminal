@@ -347,6 +347,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _sendInputToConnection(std::wstring_view wstr);
         void _sendInput(std::wstring_view wstr);
 
+        void _emitScrollUpdate(const SharedState&, const CoreScrollBarUpdate& update);
+
 #pragma region TerminalCoreCallbacks
         void _terminalWarningBell();
         void _terminalTitleChanged(std::wstring_view wstr);
