@@ -571,8 +571,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         scrollBar.LargeChange(std::max(update.newViewportSize - 1, 0.));
 
         _isInternalScrollBarUpdate = false;
-
-        _redrawScrollbarMarks();
     }
 
     void TermControl::_redrawScrollbarMarks()
@@ -2552,7 +2550,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             RestorePointerCursor.raise(*this, nullptr);
 
-            _core->ScrollPositionChanged = nullptr;
             _revokers = {};
 
             // At the time of writing, closing the last tab of a window inexplicably
@@ -2569,6 +2566,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             if (!_detached)
             {
+                _core->ScrollPositionChanged = nullptr;
                 _interactivity->Close();
             }
         }
@@ -2588,11 +2586,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::Detach()
     {
-        _core->ScrollPositionChanged = nullptr;
         _revokers = {};
 
         decltype(_interactivity) old{ nullptr };
         std::swap(old, _interactivity);
+        auto oldCore = old->Core();
+        oldCore->ScrollPositionChanged = nullptr;
         old->Detach();
 
         _detached = true;
