@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <array>
+
 namespace til // Terminal Implementation Library. Also: "Today I Learned"
 {
     _TIL_INLINEPREFIX std::wstring visualize_control_codes(std::wstring str) noexcept
