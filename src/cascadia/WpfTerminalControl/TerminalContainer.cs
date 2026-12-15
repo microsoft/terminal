@@ -83,7 +83,7 @@ namespace Microsoft.Terminal.Wpf
         /// <summary>
         /// Event that is fired when the terminal buffer scrolls from text output.
         /// </summary>
-        internal event EventHandler<(int viewTop, int viewHeight, int bufferSize)> TerminalScrolled;
+        internal event EventHandler<(bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight)> TerminalScrolled;
 
         /// <summary>
         /// Gets or sets a value indicating whether if the renderer should automatically resize to fill the control
@@ -443,9 +443,9 @@ namespace Microsoft.Terminal.Wpf
             NativeMethods.TerminalSendOutput(this.terminal, e.Data);
         }
 
-        private void OnScroll(int viewTop, int viewHeight, int bufferSize)
+        private void OnScroll(bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight)
         {
-            this.TerminalScrolled?.Invoke(this, (viewTop, viewHeight, bufferSize));
+            this.TerminalScrolled?.Invoke(this, (applyViewportTop, viewportTop, viewportHeight, bufferHeight));
         }
 
         private void OnWrite(IntPtr data, int size)

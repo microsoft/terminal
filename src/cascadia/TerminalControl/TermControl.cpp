@@ -400,7 +400,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // NOTE: These have to be registered after we set up the throttled functions.
         // Otherwise, we could get a callback from an attached content before we set
         // them up, which will A/V
-        _core->ScrollPositionChanged = [weakThis = get_weak()](const CoreScrollBarUpdate& update) {
+        _core->ScrollPositionChanged = [weakThis = get_weak()](const CoreScrollPositionUpdate& update) {
             if (auto control{ weakThis.get() }; control && !control->_IsClosing())
             {
                 control->_ScrollPositionChanged(update);
@@ -547,7 +547,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _core->HardResetWithoutErase();
     }
 
-    void TermControl::_applyScrollbarUpdate(const CoreScrollBarUpdate& update)
+    void TermControl::_applyScrollbarUpdate(const CoreScrollPositionUpdate& update)
     {
         if (!_initializedTerminal)
         {
@@ -561,14 +561,16 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _isInternalScrollBarUpdate = true;
 
         auto scrollBar = ScrollBar();
-        if (update.newValue)
+        if (update.applyViewportTop)
         {
-            scrollBar.Value(*update.newValue);
+            scrollBar.Value(gsl::narrow_cast<double>(update.viewportTop));
         }
-        scrollBar.Maximum(update.newBufferHeight - update.newViewportSize);
-        scrollBar.ViewportSize(update.newViewportSize);
+        // The scrollbar addresses a specific row, not a region, and so its "maximum" value is
+        // naturally the top row in the viewport (not the bottom).
+        scrollBar.Maximum(gsl::narrow_cast<double>(update.bufferHeight - update.viewportHeight));
+        scrollBar.ViewportSize(gsl::narrow_cast<double>(update.viewportHeight));
         // scroll one full screen worth at a time when the scroll bar is clicked
-        scrollBar.LargeChange(std::max(update.newViewportSize - 1, 0.));
+        scrollBar.LargeChange(gsl::narrow_cast<double>(std::max(update.viewportHeight - 1, 0)));
 
         _isInternalScrollBarUpdate = false;
     }
@@ -2418,7 +2420,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     //      of the buffer.
     // - viewHeight: the height of the viewport in rows.
     // - bufferSize: the length of the buffer, in rows
-    void TermControl::_ScrollPositionChanged(const CoreScrollBarUpdate& update)
+    void TermControl::_ScrollPositionChanged(const CoreScrollPositionUpdate& update)
     {
         _applyScrollbarUpdate(update);
         _redrawScrollbarMarks();

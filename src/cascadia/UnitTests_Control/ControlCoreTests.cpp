@@ -818,22 +818,22 @@ namespace ControlUnitTests
     {
         std::atomic<int> callbacks{ 0 };
         std::atomic<bool> raisedOffDispatcher{ false };
-        std::atomic<double> lastViewTop{ -1 };
-        std::atomic<double> lastBufferSize{ -1 };
+        std::atomic<int> lastViewTop{ -1 };
+        std::atomic<int> lastBufferSize{ -1 };
 
         auto [settings, conn] = _createSettingsAndConnection();
         auto core = createCore(*settings, *conn);
         VERIFY_IS_NOT_NULL(core);
         _standardInit(core);
 
-        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollBarUpdate& args) {
+        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollPositionUpdate& args) {
             ++callbacks;
             if (!dispatcher.HasThreadAccess())
             {
                 raisedOffDispatcher = true;
             }
-            lastViewTop = args.newValue.value_or(-1);
-            lastBufferSize = args.newBufferHeight;
+            lastViewTop = args.viewportTop;
+            lastBufferSize = args.bufferHeight;
             til::atomic_notify_one(lastBufferSize);
         };
 
@@ -858,7 +858,7 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(101, expectedBufferSize);
 
         Log::Comment(L"Wait for the throttled update with the final position");
-        double lastReadBufferSize;
+        int lastReadBufferSize;
         while ((lastReadBufferSize = lastBufferSize.load()) != expectedBufferSize)
         {
             VERIFY_IS_TRUE(til::atomic_wait(lastBufferSize, lastReadBufferSize, 5000));
@@ -898,11 +898,11 @@ namespace ControlUnitTests
         VERIFY_ARE_EQUAL(81, core->ScrollOffset());
         VERIFY_ARE_EQUAL(101, core->BufferHeight());
 
-        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollBarUpdate& args) {
+        core->ScrollPositionChanged = [&, dispatcher = core->_dispatcher](const Control::implementation::CoreScrollPositionUpdate& args) {
             ++events;
-            lastViewTop = args.newValue.value_or(-1);
-            lastViewHeight = args.newViewportSize;
-            lastBufferSize = args.newBufferHeight;
+            lastViewTop = args.viewportTop;
+            lastViewHeight = args.viewportHeight;
+            lastBufferSize = args.bufferHeight;
         };
 
         // Expect one ScrollPositionChanged per call, for the (possibly clamped) viewport it scrolled to.

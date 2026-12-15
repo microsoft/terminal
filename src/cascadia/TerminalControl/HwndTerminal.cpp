@@ -391,7 +391,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         _interactivity = winrt::make_self<MT::Control::implementation::ControlInteractivity>(*_settingsBridge, nullptr, *_connection, dispatcher);
         _core = _interactivity->Core();
 
-        _core->ScrollPositionChanged = [this](const MT::Control::implementation::CoreScrollBarUpdate& update) {
+        _core->ScrollPositionChanged = [this](const MT::Control::implementation::CoreScrollPositionUpdate& update) {
             _scrollPositionChanged(update);
         };
         // TODO GH#20827 Hook up the clipboard stuff
@@ -665,14 +665,15 @@ private:
     std::array<WORD, 4> _suppressedScanCodes{};
     size_t _suppressedScanCodeIndex;
 
-    void _scrollPositionChanged(const MT::Control::implementation::CoreScrollBarUpdate& update)
+    void _scrollPositionChanged(const MT::Control::implementation::CoreScrollPositionUpdate& update)
     {
-        if (_scrollCallback && update.newValue.has_value())
+        if (_scrollCallback)
         {
             _scrollCallback(
-                gsl::narrow_cast<int>(*update.newValue),
-                gsl::narrow_cast<int>(update.newViewportSize),
-                gsl::narrow_cast<int>(update.newBufferHeight));
+                update.applyViewportTop,
+                update.viewportTop,
+                update.viewportHeight,
+                update.bufferHeight);
         }
     }
 

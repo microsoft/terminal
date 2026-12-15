@@ -77,11 +77,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     };
 
-    struct CoreScrollBarUpdate
+    struct CoreScrollPositionUpdate
     {
-        std::optional<double> newValue;
-        double newViewportSize;
-        double newBufferHeight;
+        bool applyViewportTop;
+        int viewportTop;
+        int viewportHeight;
+        int bufferHeight;
     };
 
     struct ControlCore : winrt::implements<ControlCore, winrt::Windows::Foundation::IInspectable, ICoreState>
@@ -292,7 +293,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         RUNTIME_SETTING(bool, UseAcrylic, _settings.UseAcrylic());
 
         // -------------------------------- Events ---------------------------------------
-        std::function<void(CoreScrollBarUpdate)> ScrollPositionChanged;
+        std::function<void(CoreScrollPositionUpdate)> ScrollPositionChanged;
 
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
@@ -330,7 +331,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             std::unique_ptr<til::throttled_func<>> outputIdle;
             std::unique_ptr<til::throttled_func<bool>> focusChanged;
-            std::shared_ptr<ThrottledFunc<CoreScrollBarUpdate>> updateScrollBar;
+            std::shared_ptr<ThrottledFunc<CoreScrollPositionUpdate>> updateScrollBar;
         };
 
         void _setupDispatcherAndCallbacks();
@@ -347,7 +348,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _sendInputToConnection(std::wstring_view wstr);
         void _sendInput(std::wstring_view wstr);
 
-        void _emitScrollUpdate(const SharedState&, const CoreScrollBarUpdate& update);
+        void _emitScrollUpdate(const SharedState&, const CoreScrollPositionUpdate& update);
 
 #pragma region TerminalCoreCallbacks
         void _terminalWarningBell();

@@ -240,7 +240,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
 
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
-        shared->updateScrollBar = std::make_shared<ThrottledFunc<CoreScrollBarUpdate>>(
+        shared->updateScrollBar = std::make_shared<ThrottledFunc<CoreScrollPositionUpdate>>(
             _dispatcher,
             til::throttled_func_options{
                 .delay = std::chrono::milliseconds{ 8 },
@@ -805,19 +805,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
-        CoreScrollBarUpdate update{
-            .newValue = gsl::narrow_cast<double>(finalScrollOffset),
-            .newViewportSize = gsl::narrow_cast<double>(viewHeight),
-            .newBufferHeight = gsl::narrow_cast<double>(bufferSize),
+        CoreScrollPositionUpdate update{
+            .applyViewportTop = !fromScrollBar,
+            .viewportTop = finalScrollOffset,
+            .viewportHeight = viewHeight,
+            .bufferHeight = bufferSize,
         };
-
-        if (fromScrollBar)
-        {
-            // scroll bar originated updates are already reflected in the thumb position,
-            // so suppress the thumb position part of any in-flight updates (we still fire
-            // the event if it was in flight to update any adornments)
-            update.newValue.reset();
-        }
 
         _emitScrollUpdate(*shared, update);
     }
@@ -1766,13 +1759,14 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         auto shared = _shared.lock_shared();
         _emitScrollUpdate(*shared,
                           {
-                              .newValue = gsl::narrow_cast<double>(viewTop),
-                              .newViewportSize = gsl::narrow_cast<double>(viewHeight),
-                              .newBufferHeight = gsl::narrow_cast<double>(bufferSize),
+                              .applyViewportTop = true,
+                              .viewportTop = viewTop,
+                              .viewportHeight = viewHeight,
+                              .bufferHeight = bufferSize,
                           });
     }
 
-    void ControlCore::_emitScrollUpdate(const SharedState& shared, const CoreScrollBarUpdate& update)
+    void ControlCore::_emitScrollUpdate(const SharedState& shared, const CoreScrollPositionUpdate& update)
     {
         if (!_initializedTerminal.load(std::memory_order_relaxed))
         {
