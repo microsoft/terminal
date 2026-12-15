@@ -819,6 +819,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             .bufferHeight = bufferSize,
         };
 
+        // Produce the scroll update under both the console lock and the shared
+        // lock to reduce the incidence of torn state in the buffer/viewport
+        // sizes from the VT parser.
         _emitScrollUpdate(*shared, update);
     }
 
