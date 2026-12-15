@@ -41,7 +41,7 @@ COOKED_READ_DATA::COOKED_READ_DATA(_In_ InputBuffer* const pInputBuffer,
                                    _In_ const std::wstring_view initialData,
                                    _In_ ConsoleProcessHandle* const pClientProcess) :
     ReadData(pInputBuffer, pInputReadHandleData),
-    _screenInfo{ screenInfo },
+    _screenInfo{ screenInfo.GetMainBuffer() },
     _userBuffer{ UserBuffer, UserBufferSize },
     _exeName{ exeName },
     _processHandle{ pClientProcess },
@@ -58,7 +58,7 @@ COOKED_READ_DATA::COOKED_READ_DATA(_In_ InputBuffer* const pInputBuffer,
     // GH#16158: It's important that we hold a handle to the main instead of the alt buffer
     // even if this cooked read targets the latter, because alt buffers are fake
     // SCREEN_INFORMATION objects that are owned by the main buffer.
-    THROW_IF_FAILED(_screenInfo.GetMainBuffer().AllocateIoHandle(ConsoleHandleData::HandleType::Output, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, _tempHandle));
+    THROW_IF_FAILED(_screenInfo.AllocateIoHandle(ConsoleHandleData::HandleType::Output, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, _tempHandle));
 #endif
 
     if (!initialData.empty())
@@ -92,7 +92,7 @@ COOKED_READ_DATA::COOKED_READ_DATA(_In_ InputBuffer* const pInputBuffer,
         // starting positions until it finds one that matches the current cursor position.
 
         const auto cursorPos = _getViewportCursorPosition();
-        const auto size = _screenInfo.GetVtPageArea().Dimensions();
+        const auto size = _screenInfo.GetActiveBuffer().GetVtPageArea().Dimensions();
 
         // Guess the initial cursor position based on the string length, assuming that 1 char = 1 column.
         const auto columnRemainder = gsl::narrow_cast<til::CoordType>((initialData.size() % size.width));
@@ -308,10 +308,11 @@ void COOKED_READ_DATA::EraseBeforeResize()
     // Position the cursor the start of the prompt before reflow.
     // Then, after reflow, we'll be able to ask the buffer where it went (the new origin).
     // This uses the buffer APIs directly, so that we don't emit unnecessary VT into ConPTY's output.
-    auto& textBuffer = _screenInfo.GetTextBuffer();
+    auto& screenInfo = _screenInfo.GetActiveBuffer();
+    auto& textBuffer = screenInfo.GetTextBuffer();
     auto& cursor = textBuffer.GetCursor();
     auto cursorPos = *_originInViewport;
-    _screenInfo.GetVtPageArea().ConvertFromOrigin(&cursorPos);
+    screenInfo.GetVtPageArea().ConvertFromOrigin(&cursorPos);
     cursor.SetPosition(cursorPos);
 }
 
@@ -363,8 +364,9 @@ bool COOKED_READ_DATA::PresentingPopup() const noexcept
 
 til::point_span COOKED_READ_DATA::GetBoundaries() noexcept
 {
-    const auto viewport = _screenInfo.GetViewport();
-    const auto virtualViewport = _screenInfo.GetVtPageArea();
+    const auto& screenInfo = _screenInfo.GetActiveBuffer();
+    const auto viewport = screenInfo.GetViewport();
+    const auto virtualViewport = screenInfo.GetVtPageArea();
 
     static constexpr til::point min;
     const til::point max{ viewport.RightInclusive(), viewport.BottomInclusive() };
@@ -619,7 +621,7 @@ void COOKED_READ_DATA::_handleVkey(uint16_t vkey, DWORD modifiers)
         break;
     case VK_INSERT:
         _insertMode = !_insertMode;
-        _screenInfo.SetCursorDBMode(_insertMode != ServiceLocator::LocateGlobals().getConsoleInformation().GetInsertMode());
+        _screenInfo.GetActiveBuffer().SetCursorDBMode(_insertMode != ServiceLocator::LocateGlobals().getConsoleInformation().GetInsertMode());
         break;
     case VK_DELETE:
         if (_bufferCursor < _buffer.size())
@@ -762,7 +764,7 @@ void COOKED_READ_DATA::_handlePostCharInputLoop(const bool isUnicode, size_t& nu
         // It'll print "hello" but the previous prompt will say "echo hello bar" because the _distanceEnd
         // ended up being well over 14 leading it to believe that "bar" got overwritten during WriteCharsLegacy().
 
-        WriteCharsLegacy(_screenInfo, newlineSuffix, nullptr);
+        WriteCharsLegacy(_screenInfo.GetActiveBuffer(), newlineSuffix, nullptr);
 
         if (WI_IsFlagSet(_pInputBuffer->InputMode, ENABLE_ECHO_INPUT))
         {
@@ -820,7 +822,7 @@ void COOKED_READ_DATA::_handlePostCharInputLoop(const bool isUnicode, size_t& nu
 
     // If we previously called SetCursorDBMode() with true,
     // this will ensure that the cursor returns to its normal look.
-    _screenInfo.SetCursorDBMode(false);
+    _screenInfo.GetActiveBuffer().SetCursorDBMode(false);
 
     numBytes = _userBuffer.size() - writer.size();
     controlKeyState = _controlKeyState;
@@ -834,11 +836,12 @@ void COOKED_READ_DATA::_transitionState(State state) noexcept
 
 til::point COOKED_READ_DATA::_getViewportCursorPosition() const noexcept
 {
-    const auto& textBuffer = _screenInfo.GetTextBuffer();
+    const auto& screenInfo = _screenInfo.GetActiveBuffer();
+    const auto& textBuffer = screenInfo.GetTextBuffer();
     const auto& cursor = textBuffer.GetCursor();
     auto cursorPos = cursor.GetPosition();
 
-    _screenInfo.GetVtPageArea().ConvertToOrigin(&cursorPos);
+    screenInfo.GetVtPageArea().ConvertToOrigin(&cursorPos);
     cursorPos.x = std::max(0, cursorPos.x);
     cursorPos.y = std::max(0, cursorPos.y);
     return cursorPos;
@@ -911,7 +914,7 @@ void COOKED_READ_DATA::_redisplay()
         return;
     }
 
-    const auto size = _screenInfo.GetVtPageArea().Dimensions();
+    const auto size = _screenInfo.GetActiveBuffer().GetVtPageArea().Dimensions();
     auto originInViewport = _getOriginInViewport();
     auto originInViewportFinal = originInViewport;
     til::point cursorPositionFinal;
@@ -1284,7 +1287,7 @@ void COOKED_READ_DATA::_redisplay()
     }
 
     _appendCUP(output, cursorPositionFinal);
-    WriteCharsVT(_screenInfo, output);
+    WriteCharsVT(_screenInfo.GetActiveBuffer(), output);
 
     _originInViewport = originInViewportFinal;
     _pagerPromptEnd = pagerPromptEnd;
@@ -1296,7 +1299,7 @@ void COOKED_READ_DATA::_redisplay()
 
 COOKED_READ_DATA::LayoutResult COOKED_READ_DATA::_layoutLine(std::wstring& output, const std::wstring_view& input, const size_t inputOffset, const til::CoordType columnBegin, const til::CoordType columnLimit) const
 {
-    const auto& textBuffer = _screenInfo.GetTextBuffer();
+    const auto& textBuffer = _screenInfo.GetActiveBuffer().GetTextBuffer();
     const auto beg = input.data();
     const auto end = beg + input.size();
     auto it = beg + std::min(inputOffset, input.size());
@@ -1399,7 +1402,7 @@ void COOKED_READ_DATA::_appendCUP(std::wstring& output, til::point pos)
 
 void COOKED_READ_DATA::_appendPopupAttr(std::wstring& output) const
 {
-    VtIo::FormatAttributes(output, _screenInfo.GetPopupAttributes());
+    VtIo::FormatAttributes(output, _screenInfo.GetActiveBuffer().GetPopupAttributes());
 }
 
 void COOKED_READ_DATA::_popupPush(const PopupKind kind)
