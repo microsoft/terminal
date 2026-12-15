@@ -287,21 +287,27 @@ namespace Microsoft.Terminal.Wpf
 
         private void TermControl_TerminalScrolled(object sender, (bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight) e)
         {
-            this.Dispatcher.InvokeAsync(() =>
+#if DEBUG
+            if (!this.Dispatcher.CheckAccess())
             {
-                this.internalScrollbarUpdate = true;
-                this.scrollbar.Minimum = 0;
-                this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
-                this.scrollbar.ViewportSize = e.viewportHeight;
-                this.scrollbar.LargeChange = Math.Max(e.viewportHeight - 1, 0);
+                throw new Exception("DEVELOPER ERROR: Scroll callback received off main thread.");
+            }
+#endif
 
-                if (e.applyViewportTop)
-                {
-                    this.scrollbar.Value = e.viewportTop;
-                }
+            // By contract, the native terminal component dispatches this callback
+            // on our STA.
+            this.internalScrollbarUpdate = true;
+            this.scrollbar.Minimum = 0;
+            this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
+            this.scrollbar.ViewportSize = e.viewportHeight;
+            this.scrollbar.LargeChange = Math.Max(e.viewportHeight - 1, 0);
 
-                this.internalScrollbarUpdate = false;
-            });
+            if (e.applyViewportTop)
+            {
+                this.scrollbar.Value = e.viewportTop;
+            }
+
+            this.internalScrollbarUpdate = false;
         }
 
         private void Scrollbar_ValueChanged(object sender, EventArgs e)
