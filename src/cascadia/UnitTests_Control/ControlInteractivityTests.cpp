@@ -212,8 +212,10 @@ namespace ControlUnitTests
         auto expectedTop = 0;
         auto expectedViewHeight = 20;
         auto expectedBufferHeight = 20;
+        auto expectedToFire = true;
 
         auto scrollChangedHandler = [&](const Control::implementation::CoreScrollBarUpdate& args) mutable {
+            VERIFY_ARE_EQUAL(expectedToFire, true);
             VERIFY_ARE_EQUAL(expectedTop, args.newValue);
             VERIFY_ARE_EQUAL(expectedViewHeight, args.newViewportSize);
             VERIFY_ARE_EQUAL(expectedBufferHeight, args.newBufferHeight);
@@ -260,6 +262,7 @@ namespace ControlUnitTests
         }
         Log::Comment(L"Scrolling up more should do nothing");
         expectedTop = 0;
+        expectedToFire = false;
         interactivity->MouseWheel(modifiers,
                                   Core::Point{ 0, WHEEL_DELTA },
                                   Core::Point{ 0, 0 },
@@ -268,6 +271,7 @@ namespace ControlUnitTests
                                   Core::Point{ 0, WHEEL_DELTA },
                                   Core::Point{ 0, 0 },
                                   buttonState);
+        expectedToFire = true;
 
         Log::Comment(L"Scroll down 21 more times, to the bottom");
         for (auto i = 0; i < 21; ++i)
@@ -282,6 +286,7 @@ namespace ControlUnitTests
         }
         Log::Comment(L"Scrolling down more should do nothing");
         expectedTop = 21;
+        expectedToFire = false;
         interactivity->MouseWheel(modifiers,
                                   Core::Point{ 0, -WHEEL_DELTA },
                                   Core::Point{ 0, 0 },
@@ -290,6 +295,7 @@ namespace ControlUnitTests
                                   Core::Point{ 0, -WHEEL_DELTA },
                                   Core::Point{ 0, 0 },
                                   buttonState);
+        expectedToFire = true;
     }
 
     void ControlInteractivityTests::CreateSubsequentSelectionWithDragging()
