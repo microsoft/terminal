@@ -293,7 +293,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // thread. These will be recreated in _setupDispatcherAndCallbacks, when
         // we're re-attached to a new control (on a possibly new UI thread).
         SharedState oldShared;
-        decltype(SharedState::outputIdle) outputIdle;
         {
             const auto shared = _shared.lock();
             // outputIdle may be waiting on the console lock when we tear it down,
