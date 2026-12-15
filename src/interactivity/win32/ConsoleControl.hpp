@@ -15,9 +15,6 @@ Author(s):
 
 #include "../inc/IConsoleControl.hpp"
 
-// Uncomment to build publicly targeted scenarios.
-//#define CON_USERPRIVAPI_INDIRECT
-
 // Used by TranslateMessageEx to purposefully return false to certain WM_KEYDOWN/WM_CHAR messages
 #define TM_POSTCHARBREAKS 0x0002
 
@@ -39,22 +36,25 @@ namespace Microsoft::Console::Interactivity::Win32
         void SetForeground(_In_ HANDLE hProcess, _In_ BOOL fForeground) noexcept override;
         void EndTask(_In_ DWORD dwProcessId, _In_ DWORD dwEventType, _In_ ULONG ulCtrlFlags) noexcept override;
         void SetWindowOwner(HWND hwnd, DWORD processId, DWORD threadId) noexcept override;
+    };
 
-        BOOL EnterReaderModeHelper(_In_ HWND hwnd);
+    class User32 final
+    {
+    public:
+        static const User32& Instance() noexcept;
 
-        BOOL TranslateMessageEx(const MSG* pmsg,
-                                _In_ UINT flags);
-
-#ifdef CON_USERPRIVAPI_INDIRECT
-        ConsoleControl();
+        void Control(ControlType command, PVOID ptr, DWORD len) const noexcept;
+        BOOL EnterReaderModeHelper(HWND hwnd) const noexcept;
+        BOOL TranslateMessageEx(const MSG* pmsg, UINT flags) const noexcept;
 
     private:
+        User32() noexcept;
+
         using PfnConsoleControl = NTSTATUS(WINAPI*)(ControlType, PVOID, DWORD);
         using PfnEnterReaderModeHelper = BOOL(WINAPI*)(HWND);
         using PfnTranslateMessageEx = BOOL(WINAPI*)(const MSG*, UINT);
         PfnConsoleControl _consoleControl = nullptr;
         PfnEnterReaderModeHelper _enterReaderModeHelper = nullptr;
         PfnTranslateMessageEx _translateMessageEx = nullptr;
-#endif
     };
 }
