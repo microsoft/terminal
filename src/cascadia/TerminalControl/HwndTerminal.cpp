@@ -104,7 +104,7 @@ struct CallbackBasedConnection : public winrt::implements<CallbackBasedConnectio
     til::typed_event<winrt::Microsoft::Terminal::TerminalConnection::ITerminalConnection> StateChanged;
 
 public:
-    PWRITECB _pfnWriteCallback{ nullptr };
+    PSTRINGANDLENGTHCB _pfnWriteCallback{ nullptr };
     void OriginateOutputFromConnection(const wchar_t* data)
     {
         std::wstring_view str{ data };
@@ -394,7 +394,14 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         _core->ScrollPositionChanged = [this](const MT::Control::implementation::CoreScrollPositionUpdate& update) {
             _scrollPositionChanged(update);
         };
-        // TODO GH#20827 Hook up the clipboard stuff
+
+        _core->WriteToClipboard([this](auto&&, auto&& arg) {
+            _copyToClipboardRaised(arg);
+        });
+
+        _interactivity->PasteFromClipboard([this](auto&&, auto&&) {
+            _pasteRequestedRaised();
+        });
     }
 
     ~HwndTerminal()
@@ -415,6 +422,18 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
     HRESULT RegisterScrollCallback(PSCROLLCB callback)
     {
         _scrollCallback = callback;
+        return S_OK;
+    }
+
+    HRESULT RegisterCopyToClipboardCallback(PSTRINGANDLENGTHCB callback)
+    {
+        _copyToClipboardCallback = callback;
+        return S_OK;
+    }
+
+    HRESULT RegisterPasteRequestedCallback(PNULLARYCB callback)
+    {
+        _pasteRequestedCallback = callback;
         return S_OK;
     }
 
@@ -497,7 +516,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         return S_OK;
     }
 
-    HRESULT RegisterWriteCallback(PWRITECB callback)
+    HRESULT RegisterWriteCallback(PSTRINGANDLENGTHCB callback)
     {
         _connection->_pfnWriteCallback = callback;
         return S_OK;
@@ -593,6 +612,18 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         return _hwnd.get();
     }
 
+    HRESULT CopySelectionToClipboard() noexcept
+    {
+        _interactivity->CopySelectionToClipboard(false, false, MT::Control::CopyFormat::None);
+        return S_OK;
+    }
+
+    HRESULT PasteText(LPCWSTR text)
+    {
+        _core->WriteInputString(text, MT::Control::WriteInputStringType::Clipboard);
+        return S_OK;
+    }
+
 #pragma region HwndTerminal Accessibility
     til::size GetFontSize() const noexcept
     {
@@ -650,6 +681,8 @@ private:
     winrt::com_ptr<CallbackBasedConnection> _connection;
     winrt::com_ptr<BasicTerminalSettings> _settingsBridge;
     PSCROLLCB _scrollCallback{};
+    PSTRINGANDLENGTHCB _copyToClipboardCallback{};
+    PNULLARYCB _pasteRequestedCallback{};
 
     // Keep these ordered as-is for proper destruction.
     winrt::com_ptr<HwndTerminalAutomationPeer> _uiaProvider;
@@ -674,6 +707,23 @@ private:
                 update.viewportTop,
                 update.viewportHeight,
                 update.bufferHeight);
+        }
+    }
+
+    void _copyToClipboardRaised(const MT::Control::WriteToClipboardEventArgs& args)
+    {
+        if (_copyToClipboardCallback)
+        {
+            const auto data{ args.Plain() };
+            _copyToClipboardCallback(data.c_str(), data.size());
+        }
+    }
+
+    void _pasteRequestedRaised()
+    {
+        if (_pasteRequestedCallback)
+        {
+            _pasteRequestedCallback();
         }
     }
 

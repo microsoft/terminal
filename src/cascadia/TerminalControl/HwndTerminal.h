@@ -15,7 +15,8 @@ typedef struct _TerminalTheme
 
 typedef void* PTERM;
 typedef void(__stdcall* PSCROLLCB)(BOOL applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight);
-typedef void(__stdcall* PWRITECB)(const wchar_t* data, int size);
+typedef void(__stdcall* PSTRINGANDLENGTHCB)(const wchar_t* data, int size);
+typedef void(__stdcall* PNULLARYCB)();
 
 typedef struct _TerminalDispatcherCallouts
 {
@@ -27,11 +28,15 @@ typedef struct _TerminalDispatcherCallouts
 
 #define TERMINAL_API_TABLE(XX)                                                                                 \
     XX(CalculateResize, _In_ til::CoordType, width, _In_ til::CoordType, height, _Out_ til::size*, dimensions) \
+    XX(CopySelectionToClipboard)                                                                               \
     XX(DpiChanged, int, newDpi)                                                                                \
     XX(GetSelection, const wchar_t**, out)                                                                     \
     XX(IsSelectionActive, bool*, out)                                                                          \
+    XX(PasteText, LPCWSTR, data)                                                                               \
+    XX(RegisterCopyToClipboardCallback, PSTRINGANDLENGTHCB, callback)                                          \
+    XX(RegisterPasteRequestedCallback, PNULLARYCB, callback)                                                   \
     XX(RegisterScrollCallback, PSCROLLCB, callback)                                                            \
-    XX(RegisterWriteCallback, PWRITECB, callback)                                                              \
+    XX(RegisterWriteCallback, PSTRINGANDLENGTHCB, callback)                                                    \
     XX(SendCharEvent, wchar_t, ch, WORD, scanCode, WORD, flags)                                                \
     XX(SendKeyEvent, WORD, vkey, WORD, scanCode, WORD, flags, bool, keyDown)                                   \
     XX(SendOutput, LPCWSTR, data)                                                                              \

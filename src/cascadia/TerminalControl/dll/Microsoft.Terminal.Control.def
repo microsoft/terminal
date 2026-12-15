@@ -8,9 +8,13 @@ EXPORTS
   CreateTerminal
   DestroyTerminal
   TerminalCalculateResize
+  TerminalCopySelectionToClipboard
   TerminalDpiChanged
   TerminalGetSelection
   TerminalIsSelectionActive
+  TerminalPasteText
+  TerminalRegisterCopyToClipboardCallback
+  TerminalRegisterPasteRequestedCallback
   TerminalRegisterScrollCallback
   TerminalRegisterWriteCallback
   TerminalSendCharEvent
