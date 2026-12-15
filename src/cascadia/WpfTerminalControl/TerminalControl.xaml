@@ -17,7 +17,7 @@
         <local:TerminalContainer x:Name="termContainer" />
         <ScrollBar x:Name="scrollbar"
                    Grid.Column="1"
-                   Scroll="Scrollbar_Scroll"
-                   SmallChange="1" />
+                   SmallChange="1"
+                   ValueChanged="Scrollbar_ValueChanged" />
     </Grid>
 </UserControl>

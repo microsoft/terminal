@@ -20,6 +20,7 @@ namespace Microsoft.Terminal.Wpf
     public partial class TerminalControl : UserControl
     {
         private int accumulatedDelta = 0;
+        private bool internalScrollbarUpdate;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TerminalControl"/> class.
@@ -288,21 +289,27 @@ namespace Microsoft.Terminal.Wpf
         {
             this.Dispatcher.InvokeAsync(() =>
             {
+                this.internalScrollbarUpdate = true;
                 this.scrollbar.Minimum = 0;
                 this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
                 this.scrollbar.ViewportSize = e.viewportHeight;
+                this.scrollbar.LargeChange = e.viewportHeight;
 
                 if (e.applyViewportTop)
                 {
                     this.scrollbar.Value = e.viewportTop;
                 }
+
+                this.internalScrollbarUpdate = false;
             });
         }
 
-        private void Scrollbar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e)
+        private void Scrollbar_ValueChanged(object sender, EventArgs e)
         {
-            var viewTop = (int)e.NewValue;
-            this.termContainer.UserScroll(viewTop);
+            if (!this.internalScrollbarUpdate)
+            {
+                this.termContainer.UserScroll((int)this.scrollbar.Value);
+            }
         }
 
         private class TermControlAutomationPeer : UserControlAutomationPeer
