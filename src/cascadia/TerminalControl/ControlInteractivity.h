@@ -78,7 +78,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                         const Core::Point pixelPosition,
                         const Control::MouseButtonState state);
 
-        void UpdateScrollbar(const float newValue);
+        void ScrollToOffset(const float newValue, bool fromScrollBar = false);
 
 #pragma endregion
 
@@ -93,7 +93,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::typed_event<IInspectable, Control::OpenHyperlinkEventArgs> OpenHyperlink;
         til::typed_event<IInspectable, IInspectable> PasteFromClipboard;
-        til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
         til::typed_event<IInspectable, Control::ContextMenuRequestedEventArgs> ContextMenuRequested;
 
         til::typed_event<IInspectable, IInspectable> Closed;

@@ -391,9 +391,18 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         _interactivity = winrt::make_self<MT::Control::implementation::ControlInteractivity>(*_settingsBridge, nullptr, *_connection, dispatcher);
         _core = _interactivity->Core();
 
-        _core->ScrollPositionChanged({ this, &HwndTerminal::_scrollPositionChanged });
-        _interactivity->ScrollPositionChanged({ this, &HwndTerminal::_scrollPositionChanged });
+        _core->ScrollPositionChanged = [this](const MT::Control::implementation::CoreScrollPositionUpdate& update) {
+            _scrollPositionChanged(update);
+        };
         // TODO GH#20827 Hook up the clipboard stuff
+    }
+
+    ~HwndTerminal()
+    {
+        if (_core)
+        {
+            _core->ScrollPositionChanged = nullptr;
+        }
     }
 
     /*( PUBLIC API )*/
@@ -460,7 +469,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
 
     HRESULT UserScroll(int viewTop)
     {
-        _interactivity->UpdateScrollbar(static_cast<float>(viewTop) /* TODO(DH) */);
+        _interactivity->ScrollToOffset(static_cast<float>(viewTop), true /* scrollbar originated */);
         return S_OK;
     }
 
@@ -612,7 +621,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         {
             return;
         }
-        _interactivity->UpdateScrollbar(static_cast<float>(NewWindow.top));
+        _interactivity->ScrollToOffset(static_cast<float>(NewWindow.top));
     }
 
     HRESULT GetHostUiaProvider(IRawElementProviderSimple** provider) noexcept
@@ -656,11 +665,15 @@ private:
     std::array<WORD, 4> _suppressedScanCodes{};
     size_t _suppressedScanCodeIndex;
 
-    void _scrollPositionChanged(const winrt::Windows::Foundation::IInspectable& i, const MT::Control::ScrollPositionChangedArgs& update)
+    void _scrollPositionChanged(const MT::Control::implementation::CoreScrollPositionUpdate& update)
     {
         if (_scrollCallback)
         {
-            _scrollCallback(update.ViewTop(), update.ViewHeight(), update.BufferSize());
+            _scrollCallback(
+                update.applyViewportTop,
+                update.viewportTop,
+                update.viewportHeight,
+                update.bufferHeight);
         }
     }
 

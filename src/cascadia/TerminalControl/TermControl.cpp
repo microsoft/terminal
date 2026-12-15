@@ -27,10 +27,6 @@ using namespace winrt::Windows::System;
 using namespace winrt::Windows::ApplicationModel::DataTransfer;
 using namespace winrt::Windows::Storage::Streams;
 
-// The minimum delay between updates to the scroll bar's values.
-// The updates are throttled to limit power usage.
-constexpr const auto ScrollBarUpdateInterval = std::chrono::milliseconds(8);
-
 // The minimum delay between updating the TSF input control.
 // This is already throttled primarily in the ControlCore, with a timeout of 100ms. We're adding another smaller one here, as the (potentially x-proc) call will come in off the UI thread
 constexpr const auto TsfRedrawInterval = std::chrono::milliseconds(8);
@@ -334,7 +330,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _revokers.UpdateSelectionMarkers = _core->UpdateSelectionMarkers(winrt::auto_revoke, { get_weak(), &TermControl::_updateSelectionMarkers });
         _revokers.coreOpenHyperlink = _core->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
         _revokers.interactivityOpenHyperlink = _interactivity->OpenHyperlink(winrt::auto_revoke, { get_weak(), &TermControl::_HyperlinkHandler });
-        _revokers.interactivityScrollPositionChanged = _interactivity->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
         _revokers.ContextMenuRequested = _interactivity->ContextMenuRequested(winrt::auto_revoke, { get_weak(), &TermControl::_contextMenuHandler });
 
         // "Bubbled" events - ones we want to handle, by raising our own event.
@@ -398,27 +393,19 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 }
             });
 
-        _updateScrollBar = std::make_shared<ThrottledFunc<ScrollBarUpdate>>(
-            dispatcher,
-            til::throttled_func_options{
-                .delay = ScrollBarUpdateInterval,
-                .trailing = true,
-            },
-            [weakThis = get_weak()](const auto& update) {
-                if (auto control{ weakThis.get() }; control && !control->_IsClosing())
-                {
-                    control->_throttledUpdateScrollbar(update);
-                }
-            });
-
         // These events might all be triggered by the connection, but that
         // should be drained and closed before we complete destruction. So these
         // are safe.
         //
-        // NOTE: _ScrollPositionChanged has to be registered after we set up the
-        // _updateScrollBar func. Otherwise, we could get a callback from an
-        // attached content before we set up the throttled func, and that'll A/V
-        _revokers.coreScrollPositionChanged = _core->ScrollPositionChanged(winrt::auto_revoke, { get_weak(), &TermControl::_ScrollPositionChanged });
+        // NOTE: These have to be registered after we set up the throttled functions.
+        // Otherwise, we could get a callback from an attached content before we set
+        // them up, which will A/V
+        _core->ScrollPositionChanged = [weakThis = get_weak()](const CoreScrollPositionUpdate& update) {
+            if (auto control{ weakThis.get() }; control && !control->_IsClosing())
+            {
+                control->_ScrollPositionChanged(update);
+            }
+        };
         _revokers.WarningBell = _core->WarningBell(winrt::auto_revoke, { get_weak(), &TermControl::_coreWarningBell });
 
         _ApplyUISettings();
@@ -560,7 +547,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _core->HardResetWithoutErase();
     }
 
-    void TermControl::_throttledUpdateScrollbar(const ScrollBarUpdate& update)
+    void TermControl::_applyScrollbarUpdate(const CoreScrollPositionUpdate& update)
     {
         if (!_initializedTerminal)
         {
@@ -574,120 +561,130 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _isInternalScrollBarUpdate = true;
 
         auto scrollBar = ScrollBar();
-        if (update.newValue)
+        if (update.applyViewportTop)
         {
-            scrollBar.Value(*update.newValue);
+            scrollBar.Value(gsl::narrow_cast<double>(update.viewportTop));
         }
-        scrollBar.Maximum(update.newMaximum);
-        scrollBar.Minimum(update.newMinimum);
-        scrollBar.ViewportSize(update.newViewportSize);
+        // The scrollbar addresses a specific row, not a region, and so its "maximum" value is
+        // naturally the top row in the viewport (not the bottom).
+        scrollBar.Maximum(gsl::narrow_cast<double>(update.bufferHeight - update.viewportHeight));
+        scrollBar.ViewportSize(gsl::narrow_cast<double>(update.viewportHeight));
         // scroll one full screen worth at a time when the scroll bar is clicked
-        scrollBar.LargeChange(std::max(update.newViewportSize - 1, 0.));
+        scrollBar.LargeChange(gsl::narrow_cast<double>(std::max(update.viewportHeight - 1, 0)));
 
         _isInternalScrollBarUpdate = false;
 
-        if (_showMarksInScrollbar)
+        _redrawScrollbarMarks();
+    }
+
+    void TermControl::_redrawScrollbarMarks()
+    {
+        if (!_showMarksInScrollbar)
         {
-            const auto scaleFactor = DisplayInformation::GetForCurrentView().RawPixelsPerViewPixel();
-            const auto scrollBarWidthInDIP = scrollBar.ActualWidth();
-            const auto scrollBarHeightInDIP = scrollBar.ActualHeight();
-            const auto scrollBarWidthInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarWidthInDIP * scaleFactor));
-            const auto scrollBarHeightInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarHeightInDIP * scaleFactor));
+            return;
+        }
 
-            const auto canvas = FindName(L"ScrollBarCanvas").as<Controls::Image>();
-            auto source = canvas.Source().try_as<Media::Imaging::WriteableBitmap>();
+        auto scrollBar = ScrollBar();
 
-            if (!source || scrollBarWidthInPx != source.PixelWidth() || scrollBarHeightInPx != source.PixelHeight())
+        const auto scaleFactor = DisplayInformation::GetForCurrentView().RawPixelsPerViewPixel();
+        const auto scrollBarWidthInDIP = scrollBar.ActualWidth();
+        const auto scrollBarHeightInDIP = scrollBar.ActualHeight();
+        const auto scrollBarWidthInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarWidthInDIP * scaleFactor));
+        const auto scrollBarHeightInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarHeightInDIP * scaleFactor));
+
+        const auto canvas = FindName(L"ScrollBarCanvas").as<Controls::Image>();
+        auto source = canvas.Source().try_as<Media::Imaging::WriteableBitmap>();
+
+        if (!source || scrollBarWidthInPx != source.PixelWidth() || scrollBarHeightInPx != source.PixelHeight())
+        {
+            source = Media::Imaging::WriteableBitmap{ scrollBarWidthInPx, scrollBarHeightInPx };
+            canvas.Source(source);
+            canvas.Width(scrollBarWidthInDIP);
+            canvas.Height(scrollBarHeightInDIP);
+        }
+
+        const auto buffer = source.PixelBuffer();
+        const auto data = buffer.data();
+        const auto stride = scrollBarWidthInPx * sizeof(til::color);
+
+        // The bitmap has the size of the entire scrollbar, but we want the marks to only show in the range that the "thumb"
+        // (the scroll indicator) can move. That's why we need to add an offset to the start of the drawable bitmap area
+        // (to offset the decrease button) and subtract twice that (to offset the increase button as well).
+        //
+        // The WinUI standard scrollbar defines a Margin="2,0,2,0" for the "VerticalPanningThumb" and a Padding="0,4,0,0"
+        // for the "VerticalDecrementTemplate" (and similar for the increment), but it seems neither of those is correct,
+        // because a padding for 3 DIPs seem to be the exact right amount to add.
+        const auto increaseDecreaseButtonHeight = scrollBarWidthInPx + lround(3 * scaleFactor);
+        const auto drawableDataStart = data + stride * increaseDecreaseButtonHeight;
+        const auto drawableRange = scrollBarHeightInPx - 2 * increaseDecreaseButtonHeight;
+
+        // Protect the remaining code against negative offsets. This normally can't happen
+        // and this code just exists so it doesn't crash if I'm ever wrong about this.
+        // (The window has a min. size that ensures that there's always a scrollbar thumb.)
+        if (drawableRange < 0)
+        {
+            return;
+        }
+
+        // The scrollbar bitmap is divided into 3 evenly sized stripes:
+        // Left: Regular marks
+        // Center: nothing
+        // Right: Search marks
+        const auto pipWidth = (scrollBarWidthInPx + 1) / 3;
+        const auto pipHeight = lround(1 * scaleFactor);
+
+        const auto maxOffsetY = drawableRange - pipHeight;
+        const auto offsetScale = maxOffsetY / gsl::narrow_cast<float>(scrollBar.Maximum() + scrollBar.ViewportSize());
+        // A helper to turn a TextBuffer row offset into a bitmap offset.
+        const auto dataAt = [&](til::CoordType row) [[msvc::forceinline]] {
+            const auto y = std::clamp<long>(lrintf(row * offsetScale), 0, maxOffsetY);
+            return drawableDataStart + stride * y;
+        };
+        // A helper to draw a single pip (mark) at the given location.
+        const auto drawPip = [&](uint8_t* beg, til::color color) [[msvc::forceinline]] {
+            const auto end = beg + pipHeight * stride;
+            for (; beg < end; beg += stride)
             {
-                source = Media::Imaging::WriteableBitmap{ scrollBarWidthInPx, scrollBarHeightInPx };
-                canvas.Source(source);
-                canvas.Width(scrollBarWidthInDIP);
-                canvas.Height(scrollBarHeightInDIP);
-            }
-
-            const auto buffer = source.PixelBuffer();
-            const auto data = buffer.data();
-            const auto stride = scrollBarWidthInPx * sizeof(til::color);
-
-            // The bitmap has the size of the entire scrollbar, but we want the marks to only show in the range that the "thumb"
-            // (the scroll indicator) can move. That's why we need to add an offset to the start of the drawable bitmap area
-            // (to offset the decrease button) and subtract twice that (to offset the increase button as well).
-            //
-            // The WinUI standard scrollbar defines a Margin="2,0,2,0" for the "VerticalPanningThumb" and a Padding="0,4,0,0"
-            // for the "VerticalDecrementTemplate" (and similar for the increment), but it seems neither of those is correct,
-            // because a padding for 3 DIPs seem to be the exact right amount to add.
-            const auto increaseDecreaseButtonHeight = scrollBarWidthInPx + lround(3 * scaleFactor);
-            const auto drawableDataStart = data + stride * increaseDecreaseButtonHeight;
-            const auto drawableRange = scrollBarHeightInPx - 2 * increaseDecreaseButtonHeight;
-
-            // Protect the remaining code against negative offsets. This normally can't happen
-            // and this code just exists so it doesn't crash if I'm ever wrong about this.
-            // (The window has a min. size that ensures that there's always a scrollbar thumb.)
-            if (drawableRange < 0)
-            {
-                return;
-            }
-
-            // The scrollbar bitmap is divided into 3 evenly sized stripes:
-            // Left: Regular marks
-            // Center: nothing
-            // Right: Search marks
-            const auto pipWidth = (scrollBarWidthInPx + 1) / 3;
-            const auto pipHeight = lround(1 * scaleFactor);
-
-            const auto maxOffsetY = drawableRange - pipHeight;
-            const auto offsetScale = maxOffsetY / gsl::narrow_cast<float>(update.newMaximum + update.newViewportSize);
-            // A helper to turn a TextBuffer row offset into a bitmap offset.
-            const auto dataAt = [&](til::CoordType row) [[msvc::forceinline]] {
-                const auto y = std::clamp<long>(lrintf(row * offsetScale), 0, maxOffsetY);
-                return drawableDataStart + stride * y;
-            };
-            // A helper to draw a single pip (mark) at the given location.
-            const auto drawPip = [&](uint8_t* beg, til::color color) [[msvc::forceinline]] {
-                const auto end = beg + pipHeight * stride;
-                for (; beg < end; beg += stride)
-                {
-                    // a til::color does NOT have the same RGBA format as the bitmap.
+                // a til::color does NOT have the same RGBA format as the bitmap.
 #pragma warning(suppress : 26490) // Don't use reinterpret_cast (type.1).
-                    const DWORD c = 0xff << 24 | color.r << 16 | color.g << 8 | color.b;
-                    std::fill_n(reinterpret_cast<DWORD*>(beg), pipWidth, c);
-                }
-            };
+                const DWORD c = 0xff << 24 | color.r << 16 | color.g << 8 | color.b;
+                std::fill_n(reinterpret_cast<DWORD*>(beg), pipWidth, c);
+            }
+        };
 
-            memset(data, 0, buffer.Length());
+        memset(data, 0, buffer.Length());
 
-            if (const auto marks = _core->ScrollMarks())
+        if (const auto marks = _core->ScrollMarks())
+        {
+            for (const auto& m : marks)
             {
-                for (const auto& m : marks)
+                const auto row = m.Row;
+                const til::color color{ m.Color.Color };
+                const auto base = dataAt(row);
+                drawPip(base, color);
+            }
+        }
+
+        if (_searchBox && _searchBox->IsOpen())
+        {
+            const auto& searchMatches = _core->SearchResultRows();
+            const auto color = _core->ForegroundColor();
+            const auto rightAlignedOffset = (scrollBarWidthInPx - pipWidth) * sizeof(til::color);
+            til::CoordType lastRow = til::CoordTypeMin;
+
+            for (const auto& span : searchMatches)
+            {
+                if (lastRow != span.start.y)
                 {
-                    const auto row = m.Row;
-                    const til::color color{ m.Color.Color };
-                    const auto base = dataAt(row);
+                    lastRow = span.start.y;
+                    const auto base = dataAt(lastRow) + rightAlignedOffset;
                     drawPip(base, color);
                 }
             }
-
-            if (_searchBox && _searchBox->IsOpen())
-            {
-                const auto& searchMatches = _core->SearchResultRows();
-                const auto color = _core->ForegroundColor();
-                const auto rightAlignedOffset = (scrollBarWidthInPx - pipWidth) * sizeof(til::color);
-                til::CoordType lastRow = til::CoordTypeMin;
-
-                for (const auto& span : searchMatches)
-                {
-                    if (lastRow != span.start.y)
-                    {
-                        lastRow = span.start.y;
-                        const auto base = dataAt(lastRow) + rightAlignedOffset;
-                        drawPip(base, color);
-                    }
-                }
-            }
-
-            source.Invalidate();
-            canvas.Visibility(Visibility::Visible);
         }
+
+        source.Invalidate();
+        canvas.Visibility(Visibility::Visible);
     }
 
     // Method Description:
@@ -836,18 +833,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _searchBox->Close();
         _core->ClearSearch();
 
-        // Clear search highlights scroll marks (by triggering an update after closing the search box)
-        if (_showMarksInScrollbar)
-        {
-            const auto scrollBar = ScrollBar();
-            ScrollBarUpdate update{
-                .newValue = scrollBar.Value(),
-                .newMaximum = scrollBar.Maximum(),
-                .newMinimum = scrollBar.Minimum(),
-                .newViewportSize = scrollBar.ViewportSize(),
-            };
-            _updateScrollBar->Run(update);
-        }
+        _redrawScrollbarMarks();
 
         // Set focus back to terminal control
         this->Focus(FocusState::Programmatic);
@@ -1433,18 +1419,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _core->EnablePainting();
 
-        auto bufferHeight = _core->BufferHeight();
-
-        ScrollBar().Maximum(0);
-        ScrollBar().Minimum(0);
-        ScrollBar().Value(0);
-        ScrollBar().ViewportSize(bufferHeight);
-        ScrollBar().LargeChange(bufferHeight); // scroll one "screenful" at a time when the scroll bar is clicked
-
         // Now that the renderer is set up, update the appearance for initialization
         _UpdateAppearanceFromUIThread(_core->FocusedAppearance());
 
         _initializedTerminal = true;
+
+        _applyScrollbarUpdate({
+            .applyViewportTop = true,
+            .viewportTop = _core->ScrollOffset(),
+            .viewportHeight = _core->ViewportSize().Height,
+            .bufferHeight = _core->BufferHeight(),
+        });
 
         // Likewise, run the event handlers outside of lock (they could
         // be reentrant)
@@ -2203,13 +2188,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         const auto newValue = args.NewValue();
-        _interactivity->UpdateScrollbar(static_cast<float>(newValue));
-
-        // User input takes priority over terminal events so cancel
-        // any pending scroll bar update if the user scrolls.
-        _updateScrollBar->ModifyPending([](auto& update) {
-            update.newValue.reset();
-        });
+        _interactivity->ScrollToOffset(static_cast<float>(newValue), true /* scrollbar originated */);
     }
 
     // Method Description:
@@ -2442,17 +2421,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     //      of the buffer.
     // - viewHeight: the height of the viewport in rows.
     // - bufferSize: the length of the buffer, in rows
-    void TermControl::_ScrollPositionChanged(const IInspectable& /*sender*/,
-                                             const Control::ScrollPositionChangedArgs& args)
+    void TermControl::_ScrollPositionChanged(const CoreScrollPositionUpdate& update)
     {
-        ScrollBarUpdate update;
-        const auto hiddenContent = args.BufferSize() - args.ViewHeight();
-        update.newMaximum = hiddenContent;
-        update.newMinimum = 0;
-        update.newViewportSize = args.ViewHeight();
-        update.newValue = args.ViewTop();
-
-        _updateScrollBar->Run(update);
+        _applyScrollbarUpdate(update);
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
@@ -2597,6 +2568,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
             if (!_detached)
             {
+                _core->ScrollPositionChanged = nullptr;
                 _interactivity->Close();
             }
         }
@@ -2620,6 +2592,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         decltype(_interactivity) old{ nullptr };
         std::swap(old, _interactivity);
+        auto oldCore = old->Core();
+        oldCore->ScrollPositionChanged = nullptr;
         old->Detach();
 
         _detached = true;
@@ -3733,17 +3707,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         if (results.SearchInvalidated)
         {
-            if (_showMarksInScrollbar)
-            {
-                const auto scrollBar = ScrollBar();
-                ScrollBarUpdate update{
-                    .newValue = scrollBar.Value(),
-                    .newMaximum = scrollBar.Maximum(),
-                    .newMinimum = scrollBar.Minimum(),
-                    .newViewportSize = scrollBar.ViewportSize(),
-                };
-                _updateScrollBar->Run(update);
-            }
+            _redrawScrollbarMarks();
         }
 
         if (auto automationPeer{ FrameworkElementAutomationPeer::FromElement(*this) })

@@ -14,7 +14,7 @@ namespace Microsoft.Terminal.Wpf
         public const int USER_DEFAULT_SCREEN_DPI = 96;
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
-        public delegate void ScrollCallback(int viewTop, int viewHeight, int bufferSize);
+        public delegate void ScrollCallback(bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight);
 
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         public delegate void WriteCallback([In] IntPtr data, int size);

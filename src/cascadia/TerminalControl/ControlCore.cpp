@@ -240,7 +240,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             });
 
         // Scrollbar updates are also expensive (XAML), so we'll throttle them as well.
-        shared->updateScrollBar = std::make_shared<ThrottledFunc<Control::ScrollPositionChangedArgs>>(
+        shared->updateScrollBar = std::make_shared<ThrottledFunc<CoreScrollPositionUpdate>>(
             _dispatcher,
             til::throttled_func_options{
                 .delay = std::chrono::milliseconds{ 8 },
@@ -251,7 +251,10 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 {
                     // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
                     core->_refreshHoveredCell();
-                    core->ScrollPositionChanged.raise(*core, update);
+                    if (core->ScrollPositionChanged) [[likely]]
+                    {
+                        core->ScrollPositionChanged(update);
+                    }
                 }
             });
     }
@@ -289,9 +292,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Clear out any throttled funcs that we had wired up to run on this UI
         // thread. These will be recreated in _setupDispatcherAndCallbacks, when
         // we're re-attached to a new control (on a possibly new UI thread).
-        const auto shared = _shared.lock();
-        shared->outputIdle.reset();
-        shared->updateScrollBar.reset();
+        SharedState oldShared;
+        {
+            const auto shared = _shared.lock();
+            // outputIdle may be waiting on the console lock when we tear it down,
+            // while the VT output thread is waiting for the shared lock while
+            // holding the shared lock. Whoops. Destruct all shared state outside
+            // of the shared lock.
+            oldShared = std::move(*shared);
+        }
+
+        oldShared.outputIdle.reset();
+        oldShared.updateScrollBar.reset();
     }
 
     void ControlCore::AttachToNewControl()
@@ -767,15 +779,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return false;
     }
 
-    void ControlCore::UserScrollViewport(const int viewTop)
+    void ControlCore::UserScrollViewport(const int requestedViewTop, bool fromScrollBar)
     {
-        {
-            // This is a scroll event that wasn't initiated by the terminal
-            //      itself - it was initiated by the mouse wheel, or the scrollbar.
-            const auto lock = _terminal->LockForWriting();
-            _renderer->ResetCursorBlinkTimeout();
-            _terminal->UserScrollViewport(viewTop);
-        }
+        // This is a scroll event that wasn't initiated by the terminal
+        //      itself - it was initiated by the mouse wheel, or the scrollbar.
+        const auto lock = _terminal->LockForWriting();
+        const auto previousScrollOffset = _terminal->GetScrollOffset();
+
+        _renderer->ResetCursorBlinkTimeout();
+        _terminal->UserScrollViewport(requestedViewTop);
 
         // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
         _refreshHoveredCell();
@@ -785,6 +797,32 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             (*shared->outputIdle)();
         }
+
+        // Checking viewTop against ScrollOffset would exclude cases where the
+        // terminal itself elected not to scroll (i.e. in the alt buffer).
+        const auto finalScrollOffset = _terminal->GetScrollOffset();
+
+        if (previousScrollOffset == finalScrollOffset)
+        {
+            // Scrolling alone cannot change the buffer or viewport height, so
+            // if the viewport top hasn't changed there is nothing to notify
+            // consumers about.
+            return;
+        }
+
+        const auto viewHeight = _terminal->GetViewport().Dimensions().height;
+        const auto bufferSize = _terminal->GetBufferHeight();
+        CoreScrollPositionUpdate update{
+            .applyViewportTop = !fromScrollBar,
+            .viewportTop = finalScrollOffset,
+            .viewportHeight = viewHeight,
+            .bufferHeight = bufferSize,
+        };
+
+        // Produce the scroll update under both the console lock and the shared
+        // lock to reduce the incidence of torn state in the buffer/viewport
+        // sizes from the VT parser.
+        _emitScrollUpdate(*shared, update);
     }
 
     void ControlCore::ResetCursorBlinkTimeout()
@@ -1727,26 +1765,36 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                                                      const int viewHeight,
                                                      const int bufferSize)
     {
+        // Start the throttled update of our scrollbar.
+        auto shared = _shared.lock_shared();
+        _emitScrollUpdate(*shared,
+                          {
+                              .applyViewportTop = true,
+                              .viewportTop = viewTop,
+                              .viewportHeight = viewHeight,
+                              .bufferHeight = bufferSize,
+                          });
+    }
+
+    void ControlCore::_emitScrollUpdate(const SharedState& shared, const CoreScrollPositionUpdate& update)
+    {
         if (!_initializedTerminal.load(std::memory_order_relaxed))
         {
             return;
         }
 
-        // Start the throttled update of our scrollbar.
-        auto update{ winrt::make<ScrollPositionChangedArgs>(viewTop,
-                                                            viewHeight,
-                                                            bufferSize) };
-
         if (_inUnitTests) [[unlikely]]
         {
-            ScrollPositionChanged.raise(*this, update);
+            if (ScrollPositionChanged) [[unlikely]]
+            {
+                ScrollPositionChanged(update);
+            }
         }
         else
         {
-            const auto shared = _shared.lock_shared();
-            if (shared->updateScrollBar)
+            if (shared.updateScrollBar)
             {
-                shared->updateScrollBar->Run(update);
+                shared.updateScrollBar->Run(update);
             }
         }
     }
@@ -2796,27 +2844,20 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
         }
 
-        const auto viewHeight = ViewportSize().Height;
-        const auto bufferSize = BufferHeight();
-
-        // UserScrollViewport, to update the Terminal about where the viewport should be
-        // then raise a _terminalScrollPositionChanged to inform the control to update the scrollbar.
+        // Update the Terminal about where the viewport should be.
         if (tgt.has_value())
         {
             UserScrollViewport(tgt->start.y);
-            _terminalScrollPositionChanged(tgt->start.y, viewHeight, bufferSize);
         }
         else
         {
             if (direction == ScrollToMarkDirection::Last || direction == ScrollToMarkDirection::Next)
             {
                 UserScrollViewport(BufferHeight());
-                _terminalScrollPositionChanged(BufferHeight(), viewHeight, bufferSize);
             }
             else if (direction == ScrollToMarkDirection::First || direction == ScrollToMarkDirection::Previous)
             {
                 UserScrollViewport(0);
-                _terminalScrollPositionChanged(0, viewHeight, bufferSize);
             }
         }
     }
