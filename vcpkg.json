@@ -10,11 +10,16 @@
       "dependencies": [
         "jsoncpp",
         "cli11",
-        "cmark"
+        "cmark",
+        "wil"
       ]
     }
   },
   "overrides": [
+    {
+      "name": "wil",
+      "version": "1.0.260126.7"
+    },
     {
       "name": "fmt",
       "version": "12.1.0"
