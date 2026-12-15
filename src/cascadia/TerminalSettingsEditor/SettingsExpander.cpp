@@ -5,6 +5,7 @@
 #include "SettingsExpander.h"
 #include "SettingsExpander.g.cpp"
 #include "SettingsExpanderItemStyleSelector.g.cpp"
+#include "SettingsExpanderHeaderButton.g.cpp"
 #include "SettingsControlsHelpers.h"
 
 using namespace winrt::Windows::Foundation;
@@ -356,5 +357,30 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
         }
         return _DefaultStyle;
+    }
+
+    // ButtonBase treats any Space/Enter/GamepadA that reaches it as a click, including keys that
+    // bubble up from a control hosted in the header (e.g. typing a space into a TextBox). It also
+    // marks those KeyDowns handled, which swallows the typed character. So only let the base class
+    // see keys that were aimed at the header itself, and leave the rest unhandled.
+    bool SettingsExpanderHeaderButton::_IsOwnKeyEvent(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e)
+    {
+        return e.OriginalSource() == get_strong().as<IInspectable>();
+    }
+
+    void SettingsExpanderHeaderButton::OnKeyDown(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e)
+    {
+        if (_IsOwnKeyEvent(e))
+        {
+            base_type::OnKeyDown(e);
+        }
+    }
+
+    void SettingsExpanderHeaderButton::OnKeyUp(const Windows::UI::Xaml::Input::KeyRoutedEventArgs& e)
+    {
+        if (_IsOwnKeyEvent(e))
+        {
+            base_type::OnKeyUp(e);
+        }
     }
 }

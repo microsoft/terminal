@@ -178,6 +178,7 @@ void SCREEN_INFORMATION::s_RemoveScreenBuffer(_In_ SCREEN_INFORMATION* const pSc
     auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
 
     gci.GetActiveInputBuffer()->WaitQueue.CancelWaitersForScreenBuffer(pScreenInfo);
+    gci.OutputQueue.CancelWaitersForScreenBuffer(pScreenInfo);
 
     if (pScreenInfo == gci.ScreenBuffers)
     {
@@ -542,7 +543,7 @@ void SCREEN_INFORMATION::_setDesiredFont(FontInfoDesired newFont)
             newFont.SetFaceName(faceName);
             // If we're assigning a default true type font name, make sure the family is also set to TrueType
             // to help GDI select the appropriate font when we actually create it.
-            newFont.SetFamily(TMPF_TRUETYPE);
+            newFont.SetFamily(FF_MODERN | TMPF_VECTOR | TMPF_TRUETYPE);
         }
     }
 

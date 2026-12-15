@@ -446,7 +446,7 @@ winrt::com_ptr<Profile> CascadiaSettings::_createNewProfile(const std::wstring_v
 // - Attempts to validate this settings structure. If there are critical errors
 //   found, they'll be thrown as a SettingsLoadError. Non-critical errors, such
 //   as not finding the default profile, will only result in an error. We'll add
-//   all these warnings to our list of warnings, and the application can chose
+//   all these warnings to our list of warnings, and the application can choose
 //   to display these to the user.
 // Arguments:
 // - <none>

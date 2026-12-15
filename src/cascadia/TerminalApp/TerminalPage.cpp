@@ -1372,8 +1372,8 @@ namespace winrt::TerminalApp::implementation
 
         // Since we are not setting the ContextFlyout property of the item we have to handle the ContextRequested event
         // and rely on the base class to show our menu.
-        profileMenuItem.ContextRequested([profileMenuItem](auto&&, auto&&) {
-            WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(profileMenuItem);
+        profileMenuItem.ContextRequested([](auto&& sender, auto&&) {
+            Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
         });
 
         return profileMenuItem;
@@ -3787,10 +3787,8 @@ namespace winrt::TerminalApp::implementation
     TermControl TerminalPage::_SetupControl(const TermControl& term)
     {
         // GH#12515: ConPTY assumes it's hidden at the start. If we're not, let it know now.
-        if (_visible)
-        {
-            term.WindowVisibilityChanged(_visible);
-        }
+        // If we are hidden, the renderer needs to know, so that it doesn't render while minimized.
+        term.WindowVisibilityChanged(_visible);
 
         // Even in the case of re-attaching content from another window, this
         // will correctly update the control's owning HWND
@@ -5298,8 +5296,9 @@ namespace winrt::TerminalApp::implementation
         // Windowing is single-threaded, so this will not cause a race condition.
         static uint64_t s_lastUpdateHash{ 0 };
         static bool s_supported{ true };
+        static const auto s_setAdditionalForegroundBoostProcesses = GetProcAddressByFunctionDeclaration(GetModuleHandleW(L"user32.dll"), SetAdditionalForegroundBoostProcesses);
 
-        if (!s_supported || !_hostingHwnd.has_value())
+        if ((!s_supported && !s_setAdditionalForegroundBoostProcesses) || !_hostingHwnd.has_value())
         {
             return;
         }
@@ -5322,6 +5321,10 @@ namespace winrt::TerminalApp::implementation
                         if (const uint64_t process{ pty.RootProcessHandle() }; process != 0)
                         {
                             *it++ = reinterpret_cast<HANDLE>(process);
+                        }
+                        if (const uint64_t host{ pty.HostProcessHandle() }; host != 0 && it != end)
+                        {
+                            *it++ = reinterpret_cast<HANDLE>(host);
                         }
                     }
                 }
@@ -5371,6 +5374,12 @@ namespace winrt::TerminalApp::implementation
         }
 
         s_lastUpdateHash = hash;
+
+        if (s_setAdditionalForegroundBoostProcesses)
+        {
+            LOG_IF_WIN32_BOOL_FALSE(s_setAdditionalForegroundBoostProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr));
+        }
+
         const auto hr = TerminalTrySetWindowAssociatedProcesses(_hostingHwnd.value(), count, count ? processes.data() : nullptr);
 
         if (S_FALSE == hr)
@@ -5877,8 +5886,8 @@ namespace winrt::TerminalApp::implementation
 
                     deleteFlyout.Items().Append(deleteItem);
                     WUX::Controls::Primitives::FlyoutBase::SetAttachedFlyout(item, deleteFlyout);
-                    item.ContextRequested([item](auto&&, auto&&) {
-                        WUX::Controls::Primitives::FlyoutBase::ShowAttachedFlyout(item);
+                    item.ContextRequested([](auto&& sender, auto&&) {
+                        Primitives::FlyoutBase::ShowAttachedFlyout(sender.as<FrameworkElement>());
                     });
                 }
 

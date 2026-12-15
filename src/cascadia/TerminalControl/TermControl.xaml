@@ -1271,7 +1271,8 @@
                     <Canvas x:Name="OverlayCanvas"
                             Visibility="Visible">
                         <Border x:Name="HyperlinkTooltipBorder"
-                                BorderBrush="Transparent">
+                                Background="Transparent"
+                                Visibility="Collapsed">
                             <ToolTipService.ToolTip>
                                 <ToolTip x:Name="LinkTip"
                                          Placement="Mouse">

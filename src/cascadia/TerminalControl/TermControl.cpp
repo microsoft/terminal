@@ -357,6 +357,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             RefreshQuickFixMenu();
         });
 
+        // Stop rendering while we're not in the UI, e.g. because we're in an inactive tab.
+        // NOTE: This has a limitation/flaw however that may be relatively annoying to users (time will tell):
+        // The Loaded event is only fired on the next tick, so for a split-second you may see stale terminal contents.
+        _revokers.Loaded = Loaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _revokers.Unloaded = Unloaded(winrt::auto_revoke, [this](auto&&, auto&&) { _updateMounted(); });
+        _updateMounted();
+
         // Initialize the terminal only once the swapchainpanel is loaded - that
         //      way, we'll be able to query the real pixel size it got on layout
         _layoutUpdatedRevoker = SwapChainPanel().LayoutUpdated(winrt::auto_revoke, [this](auto /*s*/, auto /*e*/) {
@@ -2595,6 +2602,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     }
 
+    void TermControl::_updateMounted()
+    {
+        if (_IsClosing())
+        {
+            return;
+        }
+
+        // Unlike IsLoaded(), Parent() reliably reports whether we're in the live tree.
+        // See: https://github.com/microsoft/microsoft-ui-xaml/issues/1900
+        _core->ContentVisibilityChanged(Parent() != nullptr);
+    }
+
     void TermControl::Detach()
     {
         _revokers = {};
@@ -3370,15 +3389,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void TermControl::_hoveredHyperlinkChanged(const IInspectable& /*sender*/, const IInspectable& /*args*/)
     {
-        const auto lastHoveredCell = _core->HoveredCell();
-        if (!lastHoveredCell)
-        {
-            return;
-        }
-
-        auto uriText = _core->HoveredUriText();
+        const auto border = HyperlinkTooltipBorder();
+        const auto rect = _core->HoveredHyperlinkRect();
+        auto uriText = rect ? _core->HoveredUriText() : winrt::hstring{};
         if (uriText.empty())
         {
+            border.Visibility(Visibility::Collapsed);
             return;
         }
 
@@ -3424,17 +3440,15 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         // Update the tooltip with the URI
         HoveredUri().Text(uriText);
 
-        // Set the border thickness so it covers the entire cell
+        // GH#11735: Cover the entire hovered link (on the hovered row), so that the
+        // tooltip shows up and stays open no matter where the pointer is on the link.
         const auto fontSize = CharacterDimensions();
-        const Thickness newThickness{ fontSize.Height, fontSize.Width, 0, 0 };
-        HyperlinkTooltipBorder().BorderThickness(newThickness);
-
-        // Compute the location of the top left corner of the cell in DIPS
-        const auto locationInDIPs{ _toPosInDips(lastHoveredCell.Value()) };
-
-        // Move the border to the top left corner of the cell
-        OverlayCanvas().SetLeft(HyperlinkTooltipBorder(), locationInDIPs.X - offset.x);
-        OverlayCanvas().SetTop(HyperlinkTooltipBorder(), locationInDIPs.Y - offset.y);
+        const auto locationInDIPs = _toPosInDips({ rect.left, rect.top });
+        border.Width(rect.width() * fontSize.Width);
+        border.Height(rect.height() * fontSize.Height);
+        OverlayCanvas().SetLeft(border, locationInDIPs.X - offset.x);
+        OverlayCanvas().SetTop(border, locationInDIPs.Y - offset.y);
+        border.Visibility(Visibility::Visible);
     }
 
     safe_void_coroutine TermControl::_updateSelectionMarkers(IInspectable /*sender*/, Control::UpdateSelectionMarkersEventArgs args)

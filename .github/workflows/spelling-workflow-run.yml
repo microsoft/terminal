@@ -1,0 +1,88 @@
+name: Check Spelling (Report)
+
+# Reporting is handled through a secondary workflow, for details see:
+# https://docs.check-spelling.dev/Feature:-Restricted-Permissions
+#
+# `jobs.push` runs when a push is made to a repository and the `jobs.spelling` job needs to make a comment
+#   (in odd cases, it might actually run just to collapse a comment, but that's fairly rare)
+#   it needs `contents: write` in order to add a comment.
+#
+# `jobs.pull-request` runs when a pull_request is made to a repository and the `jobs.spelling` job needs to make a comment
+#   or collapse a comment (in the case where it had previously made a comment and now no longer needs to show a comment)
+#   it needs `pull-requests: write` in order to manipulate those comments.
+
+on:
+  workflow_run:
+    workflows:
+    - Spell checking
+    types:
+    - completed
+
+permissions: {}
+
+jobs:
+  dispatcher:
+    name: Dispatch
+    runs-on: ubuntu-slim
+    permissions:
+      actions: read
+    outputs:
+      followup: ${{ steps.dispatch.outputs.followup }}
+      trigger: ${{ steps.dispatch.outputs.trigger-event }}
+    steps:
+      - name: Dispatch
+        id: dispatch
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
+          task: followup
+          experimental_apply_changes_via_bot: ${{ contains(github.event_name, 'pull_request') && 1 || 0 }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+  pull-request:
+    name: Report (PR)
+    runs-on: ubuntu-slim
+    permissions:
+      actions: read
+      pull-requests: write
+      security-events: write
+    needs: dispatcher
+    if: ${{ needs.dispatcher.outputs.followup && contains(needs.dispatcher.outputs.trigger, 'pull_request') }}
+    steps:
+      - name: Report
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
+          task: ${{ needs.dispatcher.outputs.followup }}
+          experimental_apply_changes_via_bot: 1
+          run-id: ${{ github.event.workflow_run.id }}
+
+  push:
+    name: Report (Push)
+    runs-on: ubuntu-slim
+    needs: dispatcher
+    if: ${{ needs.dispatcher.outputs.followup && needs.dispatcher.outputs.trigger == 'push' }}
+    permissions:
+      actions: read
+      contents: write
+      security-events: write
+    steps:
+      - name: Report
+        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        with:
+          replace-action-versions: |
+            {
+              "actions/checkout@v7": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+              "actions/upload-artifact@v7": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+            }
+          task: ${{ needs.dispatcher.outputs.followup }}
+          run-id: ${{ github.event.workflow_run.id }}
+          use_sarif: 1

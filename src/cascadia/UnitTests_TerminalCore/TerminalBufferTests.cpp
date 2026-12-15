@@ -765,7 +765,7 @@ void TerminalBufferTests::TestURLPatternDetection()
         const auto visStart = term->_VisibleStartIndex();
         const auto viewportRow = vpUrlRow - visStart;
 
-        auto interval = term->GetHyperlinkIntervalFromViewportPosition(til::point{ 0, viewportRow });
+        auto interval = term->GetHyperlinkInfoAtViewportPosition(til::point{ 0, viewportRow }).interval;
         VERIFY_IS_TRUE(interval.has_value(), L"Interval is found via viewport position.");
         VERIFY_ARE_EQUAL(interval->start.y, viewportRow, L"Interval start row is viewport-relative.");
         VERIFY_ARE_EQUAL(interval->start.x, 0, L"Interval starts at column 0.");

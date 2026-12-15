@@ -218,7 +218,7 @@ namespace winrt::TerminalApp::implementation
 
         _RefreshThemeRoutine();
 
-        auto args = winrt::make_self<SystemMenuChangeArgs>(RS_(L"SettingsMenuItem"),
+        auto args = winrt::make_self<SystemMenuChangeArgs>(RS_(L"SystemMenuSettingsItem"),
                                                            SystemMenuChangeAction::Add,
                                                            SystemMenuItemHandler(this, &TerminalWindow::_OpenSettingsUI));
         SystemMenuChangeRequested.raise(*this, *args);
