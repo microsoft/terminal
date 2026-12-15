@@ -781,24 +781,13 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
     void ControlCore::UserScrollViewport(const int requestedViewTop, bool fromScrollBar)
     {
-        int viewHeight = 0, bufferSize = 0, finalScrollOffset = 0;
-        bool fire{ false };
-        {
-            // This is a scroll event that wasn't initiated by the terminal
-            //      itself - it was initiated by the mouse wheel, or the scrollbar.
-            const auto lock = _terminal->LockForWriting();
-            const auto previousScrollOffset = _terminal->GetScrollOffset();
+        // This is a scroll event that wasn't initiated by the terminal
+        //      itself - it was initiated by the mouse wheel, or the scrollbar.
+        const auto lock = _terminal->LockForWriting();
+        const auto previousScrollOffset = _terminal->GetScrollOffset();
 
-            _renderer->ResetCursorBlinkTimeout();
-            _terminal->UserScrollViewport(requestedViewTop);
-            // Checking viewTop against ScrollOffset would exclude cases where the
-            // terminal itself elected not to scroll (i.e. in the alt buffer).
-            finalScrollOffset = _terminal->GetScrollOffset();
-            fire = previousScrollOffset != finalScrollOffset;
-
-            viewHeight = _terminal->GetViewport().Dimensions().height;
-            bufferSize = _terminal->GetBufferHeight();
-        }
+        _renderer->ResetCursorBlinkTimeout();
+        _terminal->UserScrollViewport(requestedViewTop);
 
         // GH#20219: re-evaluate if we're hovering over a hyperlink after scrolling
         _refreshHoveredCell();
@@ -809,7 +798,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             (*shared->outputIdle)();
         }
 
-        if (!fire)
+        // Checking viewTop against ScrollOffset would exclude cases where the
+        // terminal itself elected not to scroll (i.e. in the alt buffer).
+        const auto finalScrollOffset = _terminal->GetScrollOffset();
+
+        if (previousScrollOffset == finalScrollOffset)
         {
             // Scrolling alone cannot change the buffer or viewport height, so
             // if the viewport top hasn't changed there is nothing to notify
@@ -817,6 +810,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             return;
         }
 
+        const auto viewHeight = _terminal->GetViewport().Dimensions().height;
+        const auto bufferSize = _terminal->GetBufferHeight();
         CoreScrollPositionUpdate update{
             .applyViewportTop = !fromScrollBar,
             .viewportTop = finalScrollOffset,
