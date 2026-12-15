@@ -227,6 +227,9 @@ namespace TerminalAppLocalTests
     void TabTests::_initializeTerminalPage(winrt::com_ptr<winrt::TerminalApp::implementation::TerminalPage>& page,
                                            CascadiaSettings initialSettings)
     {
+        bool verticalTabs;
+        VERIFY_SUCCEEDED(TestData::TryGetValue(L"verticalTabs", verticalTabs));
+
         // This is super wacky, but we can't just initialize the
         // com_ptr<impl::TerminalPage> in the lambda and assign it back out of
         // the lambda. We'll crash trying to get a weak_ref to the TerminalPage
@@ -242,7 +245,8 @@ namespace TerminalAppLocalTests
         _contentManager = winrt::make_self<winrt::TerminalApp::implementation::ContentManager>();
         winrt::TerminalApp::ContentManager contentManager = *_contentManager;
         Log::Comment(NoThrowString().Format(L"Construct the TerminalPage"));
-        auto result = RunOnUIThread([&projectedPage, &page, initialSettings, props, contentManager]() {
+        auto result = RunOnUIThread([&projectedPage, &page, initialSettings, props, contentManager, verticalTabs]() {
+            initialSettings.WindowSettingsDefaults().TabLayout(verticalTabs ? TabLayout::Vertical : TabLayout::Horizontal);
             projectedPage = winrt::TerminalApp::TerminalPage(props, contentManager);
             page.copy_from(winrt::get_self<winrt::TerminalApp::implementation::TerminalPage>(projectedPage));
             page->SetSettings(initialSettings, false);
@@ -303,6 +307,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TryInitializePage()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         // This is a very simple test to prove we can create settings and a
         // TerminalPage and not only create them successfully, but also create a
         // tab using those settings successfully.
@@ -353,6 +361,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TryDuplicateBadTab()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         // * Create a tab with a profile with GUID 1
         // * Reload the settings so that GUID 1 is no longer in the list of profiles
         // * Try calling _DuplicateFocusedTab on tab 1
@@ -443,6 +455,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TryDuplicateBadPane()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         // * Create a tab with a profile with GUID 1
         // * Reload the settings so that GUID 1 is no longer in the list of profiles
         // * Try calling _SplitPane(Duplicate) on tab 1
@@ -701,6 +717,7 @@ namespace TerminalAppLocalTests
     {
         BEGIN_TEST_METHOD_PROPERTIES()
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
         END_TEST_METHOD_PROPERTIES()
 
         auto page = _commonSetup();
@@ -740,6 +757,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::MoveFocusFromZoomedPane()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         auto page = _commonSetup();
 
         Log::Comment(L"Create a second pane");
@@ -785,6 +806,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::CloseZoomedPane()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         auto page = _commonSetup();
 
         Log::Comment(L"Create a second pane");
@@ -840,6 +865,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::SwapPanes()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         auto page = _commonSetup();
 
         Log::Comment(L"Setup 4 panes.");
@@ -1046,6 +1075,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::NextMRUTab()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         // This is a test for GH#8025 - we want to make sure that MRU tab
         // ordering works correctly and that in-order/disabled switching works.
         //
@@ -1155,6 +1188,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::VerifyCommandPaletteTabSwitcherOrder()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         // This is a test for GH#8188 - we want to make sure that the MRU
         // ordering is correctly maintained as tabs are selected.
         //
@@ -1236,6 +1273,7 @@ namespace TerminalAppLocalTests
     {
         BEGIN_TEST_METHOD_PROPERTIES()
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
         END_TEST_METHOD_PROPERTIES()
 
         auto page = _commonSetup();
@@ -1268,6 +1306,7 @@ namespace TerminalAppLocalTests
     {
         BEGIN_TEST_METHOD_PROPERTIES()
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
         END_TEST_METHOD_PROPERTIES()
 
         auto page = _commonSetup();
@@ -1291,6 +1330,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TestPreviewCommitScheme()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         Log::Comment(L"Preview a color scheme. Make sure it's applied, then committed accordingly");
 
         auto page = _commonSetup();
@@ -1353,6 +1396,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TestPreviewDismissScheme()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         Log::Comment(L"Preview a color scheme. Make sure it's applied, then dismissed accordingly");
 
         auto page = _commonSetup();
@@ -1401,6 +1448,10 @@ namespace TerminalAppLocalTests
 
     void TabTests::TestPreviewSchemeWhilePreviewing()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         Log::Comment(L"Preview a color scheme, then preview another scheme. ");
 
         Log::Comment(L"Preview a color scheme. Make sure it's applied, then committed accordingly");
@@ -1468,59 +1519,56 @@ namespace TerminalAppLocalTests
 
     void TabTests::TestClampSwitchToTab()
     {
+        BEGIN_TEST_METHOD_PROPERTIES()
+            TEST_METHOD_PROPERTY(L"Data:verticalTabs", L"{false, true}")
+        END_TEST_METHOD_PROPERTIES()
+
         Log::Comment(L"Test that switching to a tab index higher than the number of tabs just clamps to the last tab.");
 
-        for (const auto layout : { TabLayout::Horizontal, TabLayout::Vertical })
-        {
-            auto page = _commonSetup();
-            VERIFY_IS_NOT_NULL(page);
+        auto page = _commonSetup();
+        VERIFY_IS_NOT_NULL(page);
 
-            TestOnUIThread([&page, layout]() {
-                VERIFY_IS_TRUE(page->_ApplyTabLayout(layout));
-            });
+        Log::Comment(L"Create a second tab");
+        TestOnUIThread([&page]() {
+            NewTerminalArgs newTerminalArgs{ 1 };
+            page->_OpenNewTab(newTerminalArgs);
+        });
+        VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
 
-            Log::Comment(L"Create a second tab");
-            TestOnUIThread([&page]() {
-                NewTerminalArgs newTerminalArgs{ 1 };
-                page->_OpenNewTab(newTerminalArgs);
-            });
-            VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
+        Log::Comment(L"Create a third tab");
+        TestOnUIThread([&page]() {
+            NewTerminalArgs newTerminalArgs{ 2 };
+            page->_OpenNewTab(newTerminalArgs);
+        });
+        VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
 
-            Log::Comment(L"Create a third tab");
-            TestOnUIThread([&page]() {
-                NewTerminalArgs newTerminalArgs{ 2 };
-                page->_OpenNewTab(newTerminalArgs);
-            });
-            VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
+        TestOnUIThread([&page]() {
+            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+            VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
+        });
 
-            TestOnUIThread([&page]() {
-                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
-                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-                VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
-            });
+        TestOnUIThread([&page]() {
+            Log::Comment(L"Switch to the first tab");
+            page->_SelectTab(0);
+        });
 
-            TestOnUIThread([&page]() {
-                Log::Comment(L"Switch to the first tab");
-                page->_SelectTab(0);
-            });
+        TestOnUIThread([&page]() {
+            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
 
-            TestOnUIThread([&page]() {
-                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+            VERIFY_ARE_EQUAL(0u, focusedTabIndexOpt.value());
+        });
 
-                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-                VERIFY_ARE_EQUAL(0u, focusedTabIndexOpt.value());
-            });
+        TestOnUIThread([&page]() {
+            Log::Comment(L"Switch to the tab 6, which is greater than number of tabs. This should switch to the third tab");
+            page->_SelectTab(6);
+        });
 
-            TestOnUIThread([&page]() {
-                Log::Comment(L"Switch to the tab 6, which is greater than number of tabs. This should switch to the third tab");
-                page->_SelectTab(6);
-            });
-
-            TestOnUIThread([&page]() {
-                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
-                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-                VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
-            });
-        }
+        TestOnUIThread([&page]() {
+            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+            VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
+        });
     }
 }
