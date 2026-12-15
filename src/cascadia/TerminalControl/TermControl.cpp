@@ -1417,18 +1417,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _core->EnablePainting();
 
-        auto bufferHeight = _core->BufferHeight();
-
-        ScrollBar().Maximum(0);
-        ScrollBar().Minimum(0);
-        ScrollBar().Value(0);
-        ScrollBar().ViewportSize(bufferHeight);
-        ScrollBar().LargeChange(bufferHeight); // scroll one "screenful" at a time when the scroll bar is clicked
-
         // Now that the renderer is set up, update the appearance for initialization
         _UpdateAppearanceFromUIThread(_core->FocusedAppearance());
 
         _initializedTerminal = true;
+
+        _applyScrollbarUpdate({
+            .applyViewportTop = true,
+            .viewportTop = _core->ScrollOffset(),
+            .viewportHeight = _core->ViewportSize().Height,
+            .bufferHeight = _core->BufferHeight(),
+        });
 
         // Likewise, run the event handlers outside of lock (they could
         // be reentrant)
