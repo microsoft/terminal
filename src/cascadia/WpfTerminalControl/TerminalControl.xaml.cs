@@ -20,6 +20,7 @@ namespace Microsoft.Terminal.Wpf
     public partial class TerminalControl : UserControl
     {
         private int accumulatedDelta = 0;
+        private bool internalScrollbarUpdate;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TerminalControl"/> class.
@@ -286,23 +287,35 @@ namespace Microsoft.Terminal.Wpf
 
         private void TermControl_TerminalScrolled(object sender, (bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight) e)
         {
-            this.Dispatcher.InvokeAsync(() =>
+#if DEBUG
+            if (!this.Dispatcher.CheckAccess())
             {
-                this.scrollbar.Minimum = 0;
-                this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
-                this.scrollbar.ViewportSize = e.viewportHeight;
+                throw new Exception("DEVELOPER ERROR: Scroll callback received off main thread.");
+            }
+#endif
 
-                if (e.applyViewportTop)
-                {
-                    this.scrollbar.Value = e.viewportTop;
-                }
-            });
+            // By contract, the native terminal component dispatches this callback
+            // on our STA.
+            this.internalScrollbarUpdate = true;
+            this.scrollbar.Minimum = 0;
+            this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
+            this.scrollbar.ViewportSize = e.viewportHeight;
+            this.scrollbar.LargeChange = Math.Max(e.viewportHeight - 1, 0);
+
+            if (e.applyViewportTop)
+            {
+                this.scrollbar.Value = e.viewportTop;
+            }
+
+            this.internalScrollbarUpdate = false;
         }
 
-        private void Scrollbar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e)
+        private void Scrollbar_ValueChanged(object sender, EventArgs e)
         {
-            var viewTop = (int)e.NewValue;
-            this.termContainer.UserScroll(viewTop);
+            if (!this.internalScrollbarUpdate)
+            {
+                this.termContainer.UserScroll((int)this.scrollbar.Value);
+            }
         }
 
         private class TermControlAutomationPeer : UserControlAutomationPeer
