@@ -511,13 +511,20 @@ namespace Microsoft.Terminal.Wpf
 
         private void OnCopyToClipboard(IntPtr data, int size)
         {
-            string str = Marshal.PtrToStringUni(data, size);
-            Clipboard.SetText(str);
+            try
+            {
+                string str = Marshal.PtrToStringUni(data, size);
+                this.Dispatcher.InvokeAsync(() => Clipboard.SetText(str));
+            }
+            catch
+            {
+                // Prevent any exception from escaping ABI containment.
+            }
         }
 
         private void OnPasteRequested()
         {
-            this.PasteFromClipboard();
+            this.Dispatcher.InvokeAsync(() => this.PasteFromClipboard());
         }
     }
 }
