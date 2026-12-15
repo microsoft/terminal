@@ -295,8 +295,7 @@ namespace TerminalAppLocalTests
             // reliably in the unit tests.
             Log::Comment(L"Ensure we set the first tab as the selected one.");
             auto tab = page->_tabs.GetAt(0);
-            auto tabImpl = page->_GetTabImpl(tab);
-            page->_tabView.SelectedItem(tabImpl->TabViewItem());
+            page->_tabStrip.SelectedItem(tab);
             page->_UpdatedSelectedTab(tab);
         });
         VERIFY_SUCCEEDED(result);
@@ -1471,51 +1470,57 @@ namespace TerminalAppLocalTests
     {
         Log::Comment(L"Test that switching to a tab index higher than the number of tabs just clamps to the last tab.");
 
-        auto page = _commonSetup();
-        VERIFY_IS_NOT_NULL(page);
+        for (const auto layout : { TabLayout::Horizontal, TabLayout::Vertical })
+        {
+            auto page = _commonSetup();
+            VERIFY_IS_NOT_NULL(page);
 
-        Log::Comment(L"Create a second tab");
-        TestOnUIThread([&page]() {
-            NewTerminalArgs newTerminalArgs{ 1 };
-            page->_OpenNewTab(newTerminalArgs);
-        });
-        VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
+            TestOnUIThread([&page, layout]() {
+                VERIFY_IS_TRUE(page->_ApplyTabLayout(layout));
+            });
 
-        Log::Comment(L"Create a third tab");
-        TestOnUIThread([&page]() {
-            NewTerminalArgs newTerminalArgs{ 2 };
-            page->_OpenNewTab(newTerminalArgs);
-        });
-        VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
+            Log::Comment(L"Create a second tab");
+            TestOnUIThread([&page]() {
+                NewTerminalArgs newTerminalArgs{ 1 };
+                page->_OpenNewTab(newTerminalArgs);
+            });
+            VERIFY_ARE_EQUAL(2u, page->_tabs.Size());
 
-        TestOnUIThread([&page]() {
-            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
-            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-            VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
-        });
+            Log::Comment(L"Create a third tab");
+            TestOnUIThread([&page]() {
+                NewTerminalArgs newTerminalArgs{ 2 };
+                page->_OpenNewTab(newTerminalArgs);
+            });
+            VERIFY_ARE_EQUAL(3u, page->_tabs.Size());
 
-        TestOnUIThread([&page]() {
-            Log::Comment(L"Switch to the first tab");
-            page->_SelectTab(0);
-        });
+            TestOnUIThread([&page]() {
+                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+                VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
+            });
 
-        TestOnUIThread([&page]() {
-            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+            TestOnUIThread([&page]() {
+                Log::Comment(L"Switch to the first tab");
+                page->_SelectTab(0);
+            });
 
-            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-            VERIFY_ARE_EQUAL(0u, focusedTabIndexOpt.value());
-        });
+            TestOnUIThread([&page]() {
+                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
 
-        TestOnUIThread([&page]() {
-            Log::Comment(L"Switch to the tab 6, which is greater than number of tabs. This should switch to the third tab");
-            page->_SelectTab(6);
-        });
+                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+                VERIFY_ARE_EQUAL(0u, focusedTabIndexOpt.value());
+            });
 
-        TestOnUIThread([&page]() {
-            auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
-            VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
-            VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
-        });
+            TestOnUIThread([&page]() {
+                Log::Comment(L"Switch to the tab 6, which is greater than number of tabs. This should switch to the third tab");
+                page->_SelectTab(6);
+            });
+
+            TestOnUIThread([&page]() {
+                auto focusedTabIndexOpt{ page->_GetFocusedTabIndex() };
+                VERIFY_IS_TRUE(focusedTabIndexOpt.has_value());
+                VERIFY_ARE_EQUAL(2u, focusedTabIndexOpt.value());
+            });
+        }
     }
-
 }

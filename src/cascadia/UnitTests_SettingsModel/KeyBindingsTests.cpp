@@ -296,7 +296,10 @@ namespace SettingsModelUnitTests
             { "command": { "action": "copy" }, "id": "Test.CopyNullArgs", "keys": ["ctrl+shift+b"] },
 
             { "command": { "action": "adjustFontSize", "delta": 1 }, "id": "Test.EnlargeFont", "keys": ["ctrl+f"] },
-            { "command": { "action": "adjustFontSize", "delta": -1 }, "id": "Test.ReduceFont", "keys": ["ctrl+g"] }
+            { "command": { "action": "adjustFontSize", "delta": -1 }, "id": "Test.ReduceFont", "keys": ["ctrl+g"] },
+
+            { "command": "toggleSidebar", "id": "Test.Sidebar", "keys": ["ctrl+s"] },
+            { "command": { "action": "toggleSidebar" }, "id": "Test.SidebarObject", "keys": ["ctrl+shift+s"] }
 
         ])" };
 
@@ -305,7 +308,7 @@ namespace SettingsModelUnitTests
         auto actionMap = winrt::make_self<implementation::ActionMap>();
         VERIFY_ARE_EQUAL(0u, actionMap->_KeyMap.size());
         actionMap->LayerJson(bindings0Json, OriginTag::None);
-        VERIFY_ARE_EQUAL(10u, actionMap->_KeyMap.size());
+        VERIFY_ARE_EQUAL(12u, actionMap->_KeyMap.size());
 
         {
             Log::Comment(NoThrowString().Format(
@@ -422,6 +425,14 @@ namespace SettingsModelUnitTests
             const auto& realArgs = actionAndArgs.Args().as<AdjustFontSizeArgs>();
             // Verify the args have the expected value
             VERIFY_ARE_EQUAL(-1, realArgs.Delta());
+        }
+
+        for (const auto shift : { false, true })
+        {
+            const KeyChord kc{ true, false, shift, false, 'S', 0 };
+            const auto actionAndArgs = ::TestUtils::GetActionAndArgs(*actionMap, kc);
+            VERIFY_ARE_EQUAL(ShortcutAction::ToggleSidebar, actionAndArgs.Action());
+            VERIFY_IS_NULL(actionAndArgs.Args());
         }
     }
 

@@ -361,11 +361,15 @@ namespace SettingsModelUnitTests
     {
         static constexpr std::string_view inboxSettings{ R"({
             "alwaysShowTabs": true,
+            "tabLayout": "horizontal",
+            "tabLayoutVerticalWidth": 260,
             "initialCols" : 120,
             "initialRows" : 30
         })" };
         static constexpr std::string_view userSettings{ R"({
             "showTabsInTitlebar": false,
+            "tabLayout": "vertical",
+            "tabLayoutVerticalWidth": 320,
             "initialCols" : 240,
             "initialRows" : 60,
             "profiles": [
@@ -380,6 +384,8 @@ namespace SettingsModelUnitTests
         VERIFY_ARE_EQUAL(240, settings->WindowSettingsDefaults().InitialCols());
         VERIFY_ARE_EQUAL(60, settings->WindowSettingsDefaults().InitialRows());
         VERIFY_ARE_EQUAL(false, settings->WindowSettingsDefaults().ShowTabsInTitlebar());
+        VERIFY_ARE_EQUAL(TabLayout::Vertical, settings->WindowSettingsDefaults().TabLayout());
+        VERIFY_ARE_EQUAL(320, settings->WindowSettingsDefaults().TabLayoutVerticalWidth());
     }
 
     void DeserializationTests::ValidateProfileOrdering()

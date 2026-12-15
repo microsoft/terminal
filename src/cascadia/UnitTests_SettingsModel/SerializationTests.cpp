@@ -1396,6 +1396,8 @@ namespace SettingsModelUnitTests
         // Modify global settings
         settings->WindowSettingsDefaults().InitialRows(50);
         settings->WindowSettingsDefaults().AlwaysOnTop(true);
+        settings->WindowSettingsDefaults().TabLayout(TabLayout::Vertical);
+        settings->WindowSettingsDefaults().TabLayoutVerticalWidth(320);
 
         // Verify in-memory changes
         VERIFY_ARE_EQUAL(50, settings->WindowSettingsDefaults().InitialRows());
@@ -1405,6 +1407,8 @@ namespace SettingsModelUnitTests
         const auto result{ settings->ToJson() };
         VERIFY_ARE_EQUAL(50, result["initialRows"].asInt());
         VERIFY_ARE_EQUAL(true, result["alwaysOnTop"].asBool());
+        VERIFY_ARE_EQUAL("vertical", result["tabLayout"].asString());
+        VERIFY_ARE_EQUAL(320, result["tabLayoutVerticalWidth"].asInt());
     }
 
     void SerializationTests::ModifyColorSchemeAndRoundtrip()
