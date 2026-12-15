@@ -118,10 +118,10 @@
                           PointerExited="OnRowPointerExited"
                           Tapped="OnRowTapped">
                         <ToolTipService.ToolTip>
-                            <ToolTip AutomationProperties.Name="{x:Bind ToolTipText, Mode=OneWay}"
+                            <ToolTip AutomationProperties.Name="{x:Bind Presentation.ToolTipText, Mode=OneWay}"
                                      FlowDirection="LeftToRight">
                                 <TextBlock FlowDirection="{Binding FlowDirection, ElementName=HeaderRoot, Mode=OneWay}"
-                                           Text="{x:Bind ToolTipText, Mode=OneWay}"
+                                           Text="{x:Bind Presentation.ToolTipText, Mode=OneWay}"
                                            TextWrapping="Wrap" />
                             </ToolTip>
                         </ToolTipService.ToolTip>

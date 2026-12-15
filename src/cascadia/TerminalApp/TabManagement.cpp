@@ -185,7 +185,7 @@ namespace winrt::TerminalApp::implementation
             }
         });
 
-        _tabItems().InsertAt(insertPosition, newTabImpl.as<TerminalApp::Tab>());
+        _tabStrip.TabItems().InsertAt(insertPosition, newTabImpl.as<TerminalApp::Tab>());
 
         // Set this tab's icon to the icon from the content
         _UpdateTabIcon(*newTabImpl);
@@ -229,7 +229,7 @@ namespace winrt::TerminalApp::implementation
 
         // This kicks off the tab strip's SelectionChanged, in response to which
         // we'll attach the terminal's Xaml control to the Xaml root.
-        _selectedTabItem(*newTabImpl);
+        _tabStrip.SelectedItem(*newTabImpl);
     }
 
     // Method Description:
@@ -554,9 +554,9 @@ namespace winrt::TerminalApp::implementation
 
         _tabs.RemoveAt(tabIndex);
         uint32_t itemIndex{};
-        if (_tabItems().IndexOf(tab, itemIndex))
+        if (_tabStrip.TabItems().IndexOf(tab, itemIndex))
         {
-            _tabItems().RemoveAt(itemIndex);
+            _tabStrip.TabItems().RemoveAt(itemIndex);
         }
         _UpdateTabIndices();
 
@@ -578,7 +578,7 @@ namespace winrt::TerminalApp::implementation
 
             const auto newSelectedTab = _mruTabs.GetAt(0);
             _UpdatedSelectedTab(newSelectedTab);
-            _selectedTabItem(newSelectedTab);
+            _tabStrip.SelectedItem(newSelectedTab);
         }
 
         // GH#5559 - If we were in the middle of a drag/drop, end it by clearing
@@ -640,7 +640,7 @@ namespace winrt::TerminalApp::implementation
         // GH#11107 - Always just set the item directly first so that if
         // tab movement is done as part of multiple actions following calls
         // to _GetFocusedTab will return the correct tab.
-        _selectedTabItem(tab);
+        _tabStrip.SelectedItem(tab);
 
         if (_startupState == StartupState::InStartup)
         {
@@ -670,31 +670,6 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    IVector<IInspectable> TerminalPage::_tabItems() const
-    {
-        return _tabStrip.TabItems().as<IVector<IInspectable>>();
-    }
-
-    TerminalApp::Tab TerminalPage::_selectedTabItem() const
-    {
-        return _tabStrip.SelectedItem();
-    }
-
-    void TerminalPage::_selectedTabItem(const TerminalApp::Tab& tab)
-    {
-        _tabStrip.SelectedItem(tab);
-    }
-
-    bool TerminalPage::_IsActiveTabControl(const IInspectable& sender) const noexcept
-    {
-        if (_changingTabLayout || !sender)
-        {
-            return false;
-        }
-        const auto strip = sender.try_as<TerminalApp::TabStrip>();
-        return strip && strip == _tabStrip;
-    }
-
     // Method Description:
     // - Returns the index in our list of tabs of the currently focused tab. If
     //      no tab is currently selected, returns nullopt.
@@ -702,7 +677,7 @@ namespace winrt::TerminalApp::implementation
     // - the index of the currently focused tab if there is one, else nullopt
     std::optional<uint32_t> TerminalPage::_GetFocusedTabIndex() const noexcept
     {
-        return _GetTabIndex(_selectedTabItem());
+        return _GetTabIndex(_tabStrip.SelectedItem());
     }
 
     // Method Description:
@@ -768,7 +743,7 @@ namespace winrt::TerminalApp::implementation
             uint32_t tabIndex{};
             if (_tabs.IndexOf(tab, tabIndex))
             {
-                _selectedTabItem(tab);
+                _tabStrip.SelectedItem(tab);
             }
         }
     }
@@ -1020,9 +995,9 @@ namespace winrt::TerminalApp::implementation
     // Arguments:
     // - sender: the control that originated this event
     // - eventArgs: the event's constituent arguments
-    void TerminalPage::_OnTabItemsChanged(const IInspectable& sender, const Windows::Foundation::Collections::IVectorChangedEventArgs& eventArgs)
+    void TerminalPage::_OnTabItemsChanged(const IInspectable&, const Windows::Foundation::Collections::IVectorChangedEventArgs& eventArgs)
     {
-        if (!_IsActiveTabControl(sender) || _mutatingTabCollections)
+        if (_changingTabLayout || _mutatingTabCollections)
         {
             return;
         }
@@ -1110,12 +1085,9 @@ namespace winrt::TerminalApp::implementation
     // Arguments:
     // - sender: the control that originated this event
     // - eventArgs: the event's constituent arguments
-    void TerminalPage::_OnTabStripSelectionChanged(const IInspectable& sender, const IInspectable&)
+    void TerminalPage::_OnTabStripSelectionChanged(const IInspectable&, const IInspectable&)
     {
-        if (_IsActiveTabControl(sender))
-        {
-            _OnSelectionChangedCore();
-        }
+        _OnSelectionChangedCore();
     }
 
     void TerminalPage::_OnSelectionChangedCore()
@@ -1178,7 +1150,7 @@ namespace winrt::TerminalApp::implementation
         auto newTabIndex = gsl::narrow_cast<uint32_t>(std::clamp<int32_t>(suggestedNewTabIndex, 0, _tabs.Size() - 1));
         if (currentTabIndex != newTabIndex)
         {
-            const auto previousSelection = _selectedTabItem();
+            const auto previousSelection = _tabStrip.SelectedItem();
             _mutatingTabCollections = true;
             auto endMutation = wil::scope_exit([&]() { _mutatingTabCollections = false; });
             auto tab = _tabs.GetAt(currentTabIndex);
@@ -1187,7 +1159,7 @@ namespace winrt::TerminalApp::implementation
             _UpdateTabIndices();
 
             get_self<implementation::TabStrip>(_tabStrip)->MoveTabItem(currentTabIndex, newTabIndex);
-            _selectedTabItem(tab);
+            _tabStrip.SelectedItem(tab);
             _mutatingTabCollections = false;
             endMutation.release();
             if (previousSelection != tab)
@@ -1208,24 +1180,18 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    void TerminalPage::_TabDragStarted(const IInspectable& sender,
-                                       const IInspectable& /*eventArgs*/)
+    void TerminalPage::_BeginTabRearrangement()
     {
-        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
-            !_tabStrip.CanDragTabs())
-        {
-            return;
-        }
-        _tabDragSelectedItem = _selectedTabItem();
+        _tabDragSelectedItem = _tabStrip.SelectedItem();
         _rearranging = true;
         _rearrangeFrom = std::nullopt;
         _rearrangeTo = std::nullopt;
     }
 
-    void TerminalPage::_TabDragCompleted(const IInspectable& sender,
+    void TerminalPage::_TabDragCompleted(const IInspectable&,
                                          const IInspectable& /*eventArgs*/)
     {
-        if (!_IsActiveTabControl(sender))
+        if (_changingTabLayout)
         {
             return;
         }
@@ -1246,7 +1212,7 @@ namespace winrt::TerminalApp::implementation
                                   *from >= 0 && *to >= 0 &&
                                   *from < gsl::narrow_cast<int32_t>(_tabs.Size()) &&
                                   *to < gsl::narrow_cast<int32_t>(_tabs.Size()) &&
-                                  _tabItems().Size() == _tabs.Size() && _tabDragDropEnabled() &&
+                                  _tabStrip.TabItems().Size() == _tabs.Size() && _tabDragDropEnabled() &&
                                   _tabStrip.CanReorderTabs();
 
         if (validReorder && to != from)
@@ -1263,10 +1229,10 @@ namespace winrt::TerminalApp::implementation
         }
         else
         {
-            bool outOfSync = _tabItems().Size() != _tabs.Size();
+            bool outOfSync = _tabStrip.TabItems().Size() != _tabs.Size();
             for (uint32_t index = 0; !outOfSync && index < _tabs.Size(); ++index)
             {
-                outOfSync = _tabItems().GetAt(index) != _tabs.GetAt(index);
+                outOfSync = _tabStrip.TabItems().GetAt(index) != _tabs.GetAt(index);
             }
             if (outOfSync)
             {
@@ -1286,14 +1252,14 @@ namespace winrt::TerminalApp::implementation
 
         if (validReorder)
         {
-            _selectedTabItem(_tabs.GetAt(gsl::narrow_cast<uint32_t>(*to)));
+            _tabStrip.SelectedItem(_tabs.GetAt(gsl::narrow_cast<uint32_t>(*to)));
         }
         else
         {
             uint32_t index{};
             if (_tabDragSelectedItem && _tabs.IndexOf(_tabDragSelectedItem, index))
             {
-                _selectedTabItem(_tabDragSelectedItem);
+                _tabStrip.SelectedItem(_tabDragSelectedItem);
             }
         }
         if (const auto selected = _GetFocusedTab();

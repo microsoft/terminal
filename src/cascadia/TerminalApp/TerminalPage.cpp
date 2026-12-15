@@ -577,12 +577,9 @@ namespace winrt::TerminalApp::implementation
 
     void TerminalPage::_ApplyPendingTabLayout()
     {
-        if (_pendingTabLayout && !_changingTabLayout && !_rearranging &&
-            !get_self<implementation::TabStrip>(_tabStrip)->IsDragging() &&
-            !_receivingContent && !_mutatingTabCollections && !_removing)
+        if (_pendingTabLayout)
         {
             const auto layout = *_pendingTabLayout;
-            _pendingTabLayout.reset();
             _ApplyTabLayout(layout);
         }
     }
@@ -5098,7 +5095,7 @@ namespace winrt::TerminalApp::implementation
         }
         else
         {
-            _selectedTabItem(_settingsTab);
+            _tabStrip.SelectedItem(_settingsTab);
         }
     }
 
@@ -6392,15 +6389,15 @@ namespace winrt::TerminalApp::implementation
         }
     }
 
-    void TerminalPage::_OnTabStripDragStarting(const IInspectable& sender, const TerminalApp::TabStripDragStartingEventArgs& args)
+    void TerminalPage::_OnTabStripDragStarting(const IInspectable&, const TerminalApp::TabStripDragStartingEventArgs& args)
     {
-        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() || !_tabStrip.CanDragTabs() ||
+        if (_changingTabLayout || !_tabDragDropEnabled() || !_tabStrip.CanDragTabs() ||
             !_OnTabDragStartingCore(args.Tab(), args.Data()))
         {
             args.Cancel(true);
             return;
         }
-        _TabDragStarted(sender, nullptr);
+        _BeginTabRearrangement();
     }
 
     bool TerminalPage::_OnTabDragStartingCore(const TerminalApp::Tab& tab, const DataPackage& data)
@@ -6445,10 +6442,10 @@ namespace winrt::TerminalApp::implementation
         return window.Value();
     }
 
-    void TerminalPage::_onTabStripDragOver(const winrt::Windows::Foundation::IInspectable& sender,
+    void TerminalPage::_onTabStripDragOver(const winrt::Windows::Foundation::IInspectable&,
                                            const winrt::Windows::UI::Xaml::DragEventArgs& e)
     {
-        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
+        if (_changingTabLayout || !_tabDragDropEnabled() ||
             !_tabStrip.CanReorderTabs())
         {
             e.AcceptedOperation(DataPackageOperation::None);
@@ -6475,10 +6472,10 @@ namespace winrt::TerminalApp::implementation
     // - Called on the TARGET of a tab drag/drop. We'll unpack the DataPackage
     //   to find who the tab came from. We'll then ask the Monarch to ask the
     //   sender to move that tab to us.
-    void TerminalPage::_onTabStripDrop(winrt::Windows::Foundation::IInspectable sender,
+    void TerminalPage::_onTabStripDrop(winrt::Windows::Foundation::IInspectable,
                                        winrt::Windows::UI::Xaml::DragEventArgs e)
     {
-        if (!_IsActiveTabControl(sender) || !_tabDragDropEnabled() ||
+        if (_changingTabLayout || !_tabDragDropEnabled() ||
             !_tabStrip.CanReorderTabs())
         {
             e.AcceptedOperation(DataPackageOperation::None);
@@ -6508,7 +6505,7 @@ namespace winrt::TerminalApp::implementation
         const auto strip = _tabStrip.as<UIElement>();
         const auto rightToLeft = !_isVerticalLayout && _tabStrip.FlowDirection() == FlowDirection::RightToLeft;
         auto afterLastRealized = -1;
-        for (auto i = 0u; i < _tabItems().Size(); ++i)
+        for (auto i = 0u; i < _tabStrip.TabItems().Size(); ++i)
         {
             const auto container = _tabStrip.ContainerFromIndex(i);
             if (const auto item = container.try_as<FrameworkElement>(); item && item.ActualWidth() > 0 && item.ActualHeight() > 0)
@@ -6525,7 +6522,7 @@ namespace winrt::TerminalApp::implementation
             }
         }
         // An explicit vertical insertion index must override newTabPosition at the end too.
-        return _isVerticalLayout ? (afterLastRealized >= 0 ? afterLastRealized : gsl::narrow_cast<int32_t>(_tabItems().Size())) : -1;
+        return _isVerticalLayout ? (afterLastRealized >= 0 ? afterLastRealized : gsl::narrow_cast<int32_t>(_tabStrip.TabItems().Size())) : -1;
     }
 
     // Method Description:
@@ -6554,9 +6551,9 @@ namespace winrt::TerminalApp::implementation
         _sendDraggedTabToWindow(winrt::to_hstring(args.TargetWindow()), args.TabIndex(), std::nullopt);
     }
 
-    void TerminalPage::_OnTabStripDroppedOutside(const IInspectable& sender, const TerminalApp::Tab& tab)
+    void TerminalPage::_OnTabStripDroppedOutside(const IInspectable&, const TerminalApp::Tab& tab)
     {
-        if (_IsActiveTabControl(sender) && _stashed.draggedTab && *_stashed.draggedTab == tab)
+        if (!_changingTabLayout && _stashed.draggedTab && *_stashed.draggedTab == tab)
         {
             _OnTabDroppedOutsideCore(CoreWindow::GetForCurrentThread().PointerPosition());
         }

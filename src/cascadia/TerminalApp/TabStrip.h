@@ -41,7 +41,7 @@ namespace winrt::TerminalApp::implementation
         explicit TabStripDisplayItem(const winrt::TerminalApp::Tab& tab);
 
         winrt::TerminalApp::Tab Tab() const noexcept { return _tab; }
-        WINRT_OBSERVABLE_PROPERTY(winrt::TerminalApp::TabHeaderPresentation, Presentation, PropertyChanged.raise, nullptr);
+        winrt::TerminalApp::TabHeaderPresentation Presentation() const { return _tab.Presentation(); }
         WINRT_OBSERVABLE_PROPERTY(winrt::Microsoft::UI::Xaml::Controls::IconSource, IconSource, PropertyChanged.raise, nullptr);
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Visibility, IconVisibility, PropertyChanged.raise, winrt::Windows::UI::Xaml::Visibility::Collapsed);
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Visibility, CloseVisibility, PropertyChanged.raise, winrt::Windows::UI::Xaml::Visibility::Collapsed);
@@ -50,7 +50,6 @@ namespace winrt::TerminalApp::implementation
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Visibility, CompactBellVisibility, PropertyChanged.raise, winrt::Windows::UI::Xaml::Visibility::Collapsed);
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Media::Brush, RowBackground, PropertyChanged.raise, nullptr);
         WINRT_OBSERVABLE_PROPERTY(winrt::Windows::UI::Xaml::Media::Brush, RowForeground, PropertyChanged.raise, nullptr);
-        WINRT_OBSERVABLE_PROPERTY(winrt::hstring, ToolTipText, PropertyChanged.raise);
         WINRT_OBSERVABLE_PROPERTY(double, ItemWidth, PropertyChanged.raise, std::numeric_limits<double>::quiet_NaN());
         WINRT_OBSERVABLE_PROPERTY(double, ItemMinHeight, PropertyChanged.raise, 40);
         WINRT_OBSERVABLE_PROPERTY(double, CloseButtonWidth, PropertyChanged.raise, 28);
@@ -127,14 +126,12 @@ namespace winrt::TerminalApp::implementation
         TabStripListView() = default;
 
         winrt::Windows::UI::Xaml::DependencyObject GetContainerForItemOverride();
-        bool IsItemItsOwnContainerOverride(const winrt::Windows::Foundation::IInspectable& item);
         winrt::Windows::UI::Xaml::Automation::Peers::AutomationPeer OnCreateAutomationPeer();
     };
 
     struct TabStrip : TabStripT<TabStrip>
     {
         TabStrip();
-        ~TabStrip();
 
         winrt::Windows::UI::Xaml::Controls::Orientation Orientation() const noexcept { return _orientation; }
         void Orientation(winrt::Windows::UI::Xaml::Controls::Orientation value);
@@ -144,8 +141,6 @@ namespace winrt::TerminalApp::implementation
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::Windows::Foundation::IInspectable> TabItems() const { return _tabItems; }
         TerminalApp::Tab SelectedItem();
         void SelectedItem(const TerminalApp::Tab& value);
-        int32_t SelectedIndex();
-        void SelectedIndex(int32_t value);
         winrt::Windows::UI::Xaml::DependencyObject ContainerFromIndex(int32_t index);
         winrt::Microsoft::UI::Xaml::Controls::TabViewCloseButtonOverlayMode CloseButtonOverlayMode() const noexcept { return _closeButtonOverlayMode; }
         void CloseButtonOverlayMode(winrt::Microsoft::UI::Xaml::Controls::TabViewCloseButtonOverlayMode value);
@@ -211,9 +206,8 @@ namespace winrt::TerminalApp::implementation
         friend struct TabStripItem;
         struct HeaderSubscription
         {
-            winrt::weak_ref<TerminalApp::TabHeaderControl> Header;
-            winrt::event_token TitleChangeRequested;
-            winrt::event_token RenameEnded;
+            TerminalApp::TabHeaderControl::TitleChangeRequested_revoker TitleChangeRequested;
+            TerminalApp::TabHeaderControl::RenameEnded_revoker RenameEnded;
         };
 
         winrt::Windows::Foundation::Collections::IObservableVector<winrt::Windows::Foundation::IInspectable> _tabItems;
@@ -254,7 +248,6 @@ namespace winrt::TerminalApp::implementation
         void _OnDisplayItemPresentationChanged(const TerminalApp::TabStripDisplayItem& display, const winrt::Windows::Foundation::IInspectable&);
         void _UpdateContainerAutomation(const winrt::Windows::UI::Xaml::Controls::Primitives::SelectorItem& container, const TerminalApp::TabStripDisplayItem& display);
         void _UpdateAutomationSetInfo();
-        void _UnhookHeader(const TerminalApp::TabHeaderControl& header);
         void _RefreshColors();
         void _UpdateDragState();
         void _UpdateOrientation();

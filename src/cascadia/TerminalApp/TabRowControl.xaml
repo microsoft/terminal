@@ -160,10 +160,8 @@
                              AllowDrop="True"
                              AutomationProperties.AccessibilityView="Control"
                              BorderThickness="0"
-                             Click="OnNewTabButtonClick"
                              Content="&#xE710;"
                              DragOver="OnNewTabButtonDragOver"
-                             Drop="OnNewTabButtonDrop"
                              FontFamily="{ThemeResource SymbolThemeFontFamily}"
                              FontSize="12"
                              Loaded="OnNewTabButtonLoaded">

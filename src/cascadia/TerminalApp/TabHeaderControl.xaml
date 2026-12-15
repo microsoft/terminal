@@ -27,51 +27,51 @@
                               MinWidth="0"
                               MinHeight="0"
                               Margin="3,0,8,0"
-                              IsActive="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
-                              IsIndeterminate="{x:Bind TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
-                              Visibility="{x:Bind TabStatus.IsProgressRingActive, Mode=OneWay}"
-                              Value="{x:Bind TabStatus.ProgressValue, Mode=OneWay}" />
+                              IsActive="{x:Bind Presentation.TabStatus.IsProgressRingActive, Mode=OneWay}"
+                              IsIndeterminate="{x:Bind Presentation.TabStatus.IsProgressRingIndeterminate, Mode=OneWay}"
+                              Visibility="{x:Bind Presentation.TabStatus.IsProgressRingActive, Mode=OneWay}"
+                              Value="{x:Bind Presentation.TabStatus.ProgressValue, Mode=OneWay}" />
             <FontIcon x:Name="HeaderBellIndicator"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
                       Glyph="&#xEA8F;"
-                      Visibility="{x:Bind TabStatus.BellIndicator, Mode=OneWay}" />
+                      Visibility="{x:Bind Presentation.TabStatus.BellIndicator, Mode=OneWay}" />
             <FontIcon x:Name="HeaderZoomIcon"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
                       Glyph="&#xE8A3;"
-                      Visibility="{x:Bind TabStatus.IsPaneZoomed, Mode=OneWay}" />
+                      Visibility="{x:Bind Presentation.TabStatus.IsPaneZoomed, Mode=OneWay}" />
             <FontIcon x:Name="HeaderLockIcon"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
                       Glyph="&#xE72E;"
-                      Visibility="{x:Bind TabStatus.IsReadOnlyActive, Mode=OneWay}" />
+                      Visibility="{x:Bind Presentation.TabStatus.IsReadOnlyActive, Mode=OneWay}" />
             <FontIcon x:Name="HeaderClosedIcon"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
                       Glyph="&#xEA39;"
-                      Visibility="{x:Bind TabStatus.IsConnectionClosed, Mode=OneWay}" />
+                      Visibility="{x:Bind Presentation.TabStatus.IsConnectionClosed, Mode=OneWay}" />
             <FontIcon x:Name="HeaderBroadcastIcon"
                       Margin="0,0,8,0"
                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
                       FontSize="12"
                       Glyph="&#xEC05;"
-                      Visibility="{x:Bind TabStatus.IsInputBroadcastActive, Mode=OneWay}" />
+                      Visibility="{x:Bind Presentation.TabStatus.IsInputBroadcastActive, Mode=OneWay}" />
         </StackPanel>
         <TextBlock x:Name="HeaderTextBlock"
                    Grid.Column="1"
-                   Text="{x:Bind Title, Mode=OneWay}"
+                   Text="{x:Bind Presentation.Title, Mode=OneWay}"
                    TextTrimming="CharacterEllipsis"
                    Visibility="Visible" />
         <TextBox x:Name="HeaderRenamerTextBox"
                  Grid.Column="1"
                  Height="24"
                  MinHeight="0"
-                 MaxWidth="{x:Bind RenamerMaxWidth, Mode=OneWay}"
+                 MaxWidth="{x:Bind Presentation.RenamerMaxWidth, Mode=OneWay}"
                  Padding="4,4,4,3"
                  FontSize="12"
                  IsSpellCheckEnabled="False"

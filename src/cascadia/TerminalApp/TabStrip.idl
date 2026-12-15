@@ -18,7 +18,6 @@ namespace TerminalApp
         Windows.UI.Xaml.Visibility CompactBellVisibility { get; };
         Windows.UI.Xaml.Media.Brush RowBackground { get; };
         Windows.UI.Xaml.Media.Brush RowForeground { get; };
-        String ToolTipText { get; };
         Double ItemWidth { get; };
         Double ItemMinHeight { get; };
         Double CloseButtonWidth { get; };
@@ -62,7 +61,6 @@ namespace TerminalApp
         Microsoft.UI.Xaml.Controls.TabViewWidthMode TabWidthMode;
         Windows.Foundation.Collections.IObservableVector<Object> TabItems { get; };
         Tab SelectedItem;
-        Int32 SelectedIndex;
         Boolean CanDragTabs;
         Boolean CanReorderTabs;
         Microsoft.UI.Xaml.Controls.TabViewCloseButtonOverlayMode CloseButtonOverlayMode;

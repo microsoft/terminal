@@ -77,7 +77,6 @@ namespace winrt::TerminalApp::implementation
         _tab{ tab }
     {
         THROW_HR_IF(E_INVALIDARG, !tab);
-        Presentation(tab.Presentation());
         _presentationChanged = Presentation().PropertyChanged(auto_revoke, [weakThis = get_weak()](auto&&, const Data::PropertyChangedEventArgs& args) {
             if (const auto self = weakThis.get())
             {
@@ -85,7 +84,7 @@ namespace winrt::TerminalApp::implementation
                 {
                     self->_ObserveStatus();
                 }
-                else if (args.PropertyName() == L"Title")
+                else if (args.PropertyName() == L"Title" || args.PropertyName() == L"ToolTipText" || args.PropertyName() == L"ContextFlyout")
                 {
                     self->PresentationChanged.raise(*self, nullptr);
                 }
@@ -97,15 +96,6 @@ namespace winrt::TerminalApp::implementation
                 {
                     self->_UpdateCloseVisibility();
                 }
-                else if (args.PropertyName() == L"ToolTipText")
-                {
-                    self->ToolTipText(self->Presentation().ToolTipText());
-                    self->PresentationChanged.raise(*self, nullptr);
-                }
-                else if (args.PropertyName() == L"ContextFlyout")
-                {
-                    self->PresentationChanged.raise(*self, nullptr);
-                }
                 else if (args.PropertyName() == L"Background")
                 {
                     self->_UpdateColors();
@@ -115,7 +105,6 @@ namespace winrt::TerminalApp::implementation
         _ObserveStatus();
         _UpdateCloseVisibility();
         _UpdateColors();
-        ToolTipText(Presentation().ToolTipText());
     }
 
     void TabStripDisplayItem::_ObserveStatus()
@@ -235,7 +224,6 @@ namespace winrt::TerminalApp::implementation
         _tabWidthMode = value;
         _UpdateLayoutMetrics();
         _UpdateIcon();
-        _UpdateCloseVisibility();
     }
 
     void TabStripDisplayItem::SetRailCollapsed(const bool value)
@@ -413,11 +401,6 @@ namespace winrt::TerminalApp::implementation
         return winrt::make<TabStripItem>();
     }
 
-    bool TabStripListView::IsItemItsOwnContainerOverride(const IInspectable& item)
-    {
-        return static_cast<bool>(item.try_as<TerminalApp::TabStripItem>());
-    }
-
     Automation::Peers::AutomationPeer TabStripListView::OnCreateAutomationPeer()
     {
         return winrt::make<TabStripListViewAutomationPeer>(*this);
@@ -449,22 +432,6 @@ namespace winrt::TerminalApp::implementation
             }
             CATCH_LOG();
         });
-    }
-
-    TabStrip::~TabStrip()
-    {
-        for (const auto& [_, subscription] : _headerSubscriptions)
-        {
-            if (const auto header = subscription.Header.get())
-            {
-                try
-                {
-                    header.TitleChangeRequested(subscription.TitleChangeRequested);
-                    header.RenameEnded(subscription.RenameEnded);
-                }
-                CATCH_LOG();
-            }
-        }
     }
 
     void TabStrip::_RefreshColors()
@@ -703,17 +670,6 @@ namespace winrt::TerminalApp::implementation
         uint32_t index{};
         THROW_HR_IF(E_INVALIDARG, !_tabItems.IndexOf(value, index));
         ItemsList().SelectedItem(_displayItems.GetAt(index));
-    }
-
-    int32_t TabStrip::SelectedIndex()
-    {
-        return ItemsList().SelectedIndex();
-    }
-
-    void TabStrip::SelectedIndex(const int32_t value)
-    {
-        THROW_HR_IF(E_BOUNDS, value < -1 || value >= gsl::narrow_cast<int32_t>(_tabItems.Size()));
-        ItemsList().SelectedIndex(value);
     }
 
     DependencyObject TabStrip::ContainerFromIndex(const int32_t index)
@@ -1041,7 +997,7 @@ namespace winrt::TerminalApp::implementation
             return;
         }
         const auto weakHeader = make_weak(header);
-        const auto titleChanged = header.TitleChangeRequested([weakThis = get_weak(), weakHeader](const hstring& title) {
+        auto titleChanged = header.TitleChangeRequested(auto_revoke, [weakThis = get_weak(), weakHeader](const hstring& title) {
             const auto self = weakThis.get();
             const auto view = weakHeader.get();
             const auto display = view ? _DisplayItemFromElement(view) : nullptr;
@@ -1052,7 +1008,7 @@ namespace winrt::TerminalApp::implementation
                 self->HeaderTitleChangeRequested.raise(display.Tab(), title);
             }
         });
-        const auto renameEnded = header.RenameEnded([weakThis = get_weak(), weakHeader](auto&&, auto&&) {
+        auto renameEnded = header.RenameEnded(auto_revoke, [weakThis = get_weak(), weakHeader](auto&&, auto&&) {
             const auto self = weakThis.get();
             const auto view = weakHeader.get();
             const auto display = view ? _DisplayItemFromElement(view) : nullptr;
@@ -1062,17 +1018,7 @@ namespace winrt::TerminalApp::implementation
                 self->TabFocusRequested.raise(*self, display.Tab());
             }
         });
-        _headerSubscriptions.emplace(get_abi(header), HeaderSubscription{ weakHeader, titleChanged, renameEnded });
-    }
-
-    void TabStrip::_UnhookHeader(const TerminalApp::TabHeaderControl& header)
-    {
-        if (const auto found = _headerSubscriptions.find(get_abi(header)); found != _headerSubscriptions.end())
-        {
-            header.TitleChangeRequested(found->second.TitleChangeRequested);
-            header.RenameEnded(found->second.RenameEnded);
-            _headerSubscriptions.erase(found);
-        }
+        _headerSubscriptions.emplace(get_abi(header), HeaderSubscription{ std::move(titleChanged), std::move(renameEnded) });
     }
 
     void TabStrip::OnRowHeaderUnloaded(const IInspectable& sender, const RoutedEventArgs&)
@@ -1085,7 +1031,7 @@ namespace winrt::TerminalApp::implementation
             impl->SetPointerOver(false);
             impl->SetKeyboardFocused(false);
         }
-        _UnhookHeader(header);
+        _headerSubscriptions.erase(get_abi(header));
     }
 
     void TabStrip::OnRowPointerEntered(const IInspectable& sender, const Input::PointerRoutedEventArgs&)

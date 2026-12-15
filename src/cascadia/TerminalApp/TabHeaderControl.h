@@ -41,18 +41,11 @@ namespace winrt::TerminalApp::implementation
         til::property_changed_event PropertyChanged;
         winrt::TerminalApp::TabHeaderPresentation Presentation() const noexcept { return _presentation; }
         void Presentation(const winrt::TerminalApp::TabHeaderPresentation& value);
-        winrt::hstring Title() const { return _presentation.Title(); }
-        void Title(const winrt::hstring& value) { _presentation.Title(value); }
-        double RenamerMaxWidth() const { return _presentation.RenamerMaxWidth(); }
-        void RenamerMaxWidth(double value) { _presentation.RenamerMaxWidth(value); }
-        winrt::TerminalApp::TerminalTabStatus TabStatus() const { return _presentation.TabStatus(); }
-        void TabStatus(const winrt::TerminalApp::TerminalTabStatus& value) { _presentation.TabStatus(value); }
 
     private:
         bool _receivedKeyDown{ false };
         bool _renameCancelled{ false };
         winrt::TerminalApp::TabHeaderPresentation _presentation{ nullptr };
-        winrt::Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _presentationChanged;
 
         void _CloseRenameBox(bool notify = true);
     };

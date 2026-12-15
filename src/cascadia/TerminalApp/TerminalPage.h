@@ -415,10 +415,6 @@ namespace winrt::TerminalApp::implementation
         void _UpdateTabIcon(Tab& tab);
         void _UpdateTabView();
         void _UpdateTabWidthMode();
-        Windows::Foundation::Collections::IVector<Windows::Foundation::IInspectable> _tabItems() const;
-        TerminalApp::Tab _selectedTabItem() const;
-        void _selectedTabItem(const TerminalApp::Tab& tab);
-        bool _IsActiveTabControl(const Windows::Foundation::IInspectable& sender) const noexcept;
         void _OnSelectionChangedCore();
         void _UpdateTabLayout();
         void _UpdateTabLayoutHost();
@@ -541,7 +537,7 @@ namespace winrt::TerminalApp::implementation
 
         bool _tabDragDropEnabled() const;
         void _UpdateTabDragDrop();
-        void _TabDragStarted(const IInspectable& sender, const IInspectable& eventArgs);
+        void _BeginTabRearrangement();
         void _TabDragCompleted(const IInspectable& sender, const IInspectable& eventArgs);
 
         void _OnTabItemsChanged(const IInspectable& sender, const Windows::Foundation::Collections::IVectorChangedEventArgs& eventArgs);

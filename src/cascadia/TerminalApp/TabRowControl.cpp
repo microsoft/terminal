@@ -136,22 +136,6 @@ namespace winrt::TerminalApp::implementation
     }
 
     // Method Description:
-    // - Bound in the Xaml editor to the [+] button.
-    // Arguments:
-    // <unused>
-    void TabRowControl::OnNewTabButtonClick(const IInspectable&, const Controls::SplitButtonClickEventArgs&)
-    {
-    }
-
-    // Method Description:
-    // - Bound in Drag&Drop of the Xaml editor to the [+] button.
-    // Arguments:
-    // <unused>
-    void TabRowControl::OnNewTabButtonDrop(const IInspectable&, const winrt::Windows::UI::Xaml::DragEventArgs&)
-    {
-    }
-
-    // Method Description:
     // - Bound in Drag-over of the Xaml editor to the [+] button.
     // Allows drop of 'StorageItems' which will be used as StartingDirectory
     // Arguments:

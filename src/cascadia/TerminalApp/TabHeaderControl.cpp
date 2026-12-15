@@ -70,18 +70,8 @@ namespace winrt::TerminalApp::implementation
             _renameCancelled = true;
             _CloseRenameBox(false);
         }
-        _presentationChanged.revoke();
         _presentation = value;
-        _presentationChanged = value.PropertyChanged(winrt::auto_revoke, [weakThis = get_weak()](auto&&, const auto& args) {
-            if (const auto self = weakThis.get())
-            {
-                self->PropertyChanged.raise(*self, args);
-            }
-        });
-        for (const auto name : { L"Presentation", L"Title", L"RenamerMaxWidth", L"TabStatus" })
-        {
-            PropertyChanged.raise(*this, Windows::UI::Xaml::Data::PropertyChangedEventArgs{ name });
-        }
+        PropertyChanged.raise(*this, Windows::UI::Xaml::Data::PropertyChangedEventArgs{ L"Presentation" });
     }
 
     // Method Description:
@@ -107,7 +97,7 @@ namespace winrt::TerminalApp::implementation
         HeaderTextBlock().Visibility(Windows::UI::Xaml::Visibility::Collapsed);
         HeaderRenamerTextBox().Visibility(Windows::UI::Xaml::Visibility::Visible);
 
-        HeaderRenamerTextBox().Text(Title());
+        HeaderRenamerTextBox().Text(Presentation().Title());
         HeaderRenamerTextBox().SelectAll();
         HeaderRenamerTextBox().Focus(Windows::UI::Xaml::FocusState::Programmatic);
 

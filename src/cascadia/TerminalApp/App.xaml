@@ -43,11 +43,6 @@
                     <SolidColorBrush x:Name="ErrorTextBrush"
                                      Color="{ThemeResource SystemErrorTextColor}" />
 
-                    <!--  Suppress top padding  -->
-                    <Thickness x:Key="TabViewHeaderPadding">0,0,0,0</Thickness>
-
-                    <Thickness x:Key="TabViewItemBorderThickness">1,1,1,0</Thickness>
-
                     <!--  Shadow that can be used by any control.  -->
                     <ThemeShadow x:Name="SharedShadow" />
 
