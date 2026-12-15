@@ -3,37 +3,15 @@
 
 #include "precomp.h"
 
-#ifndef CON_USERPRIVAPI_INDIRECT
-#include <user32p.h>
-#endif
-
 #include "ConsoleControl.hpp"
 
 #include "../../interactivity/inc/ServiceLocator.hpp"
 
 using namespace Microsoft::Console::Interactivity::Win32;
 
-#ifdef CON_USERPRIVAPI_INDIRECT
-ConsoleControl::ConsoleControl()
-{
-    // NOTE: GetModuleHandleW is rather expensive, but GetProcAddress is quite cheap.
-    const auto user32 = GetModuleHandleW(L"user32.dll");
-    _consoleControl = reinterpret_cast<PfnConsoleControl>(GetProcAddress(user32, "ConsoleControl"));
-    _enterReaderModeHelper = reinterpret_cast<PfnEnterReaderModeHelper>(GetProcAddress(user32, "EnterReaderModeHelper"));
-    _translateMessageEx = reinterpret_cast<PfnTranslateMessageEx>(GetProcAddress(user32, "TranslateMessageEx"));
-}
-#endif
-
 void ConsoleControl::Control(ControlType command, PVOID ptr, DWORD len) noexcept
 {
-#ifdef CON_USERPRIVAPI_INDIRECT
-    if (_consoleControl)
-    {
-        LOG_IF_FAILED(_consoleControl(command, ptr, len));
-    }
-#else
-    LOG_IF_FAILED(::ConsoleControl(command, ptr, len));
-#endif
+    User32::Instance().Control(command, ptr, len);
 }
 
 void ConsoleControl::NotifyWinEvent(DWORD event, HWND hwnd, LONG idObject, LONG idChild) noexcept
@@ -78,20 +56,38 @@ void ConsoleControl::SetWindowOwner(HWND hwnd, DWORD processId, DWORD threadId) 
     Control(ControlType::ConsoleSetWindowOwner, &ConsoleOwner, sizeof(ConsoleOwner));
 }
 
-BOOL ConsoleControl::EnterReaderModeHelper(_In_ HWND hwnd)
+const User32& User32::Instance() noexcept
 {
-#ifdef CON_USERPRIVAPI_INDIRECT
-    return _enterReaderModeHelper ? _enterReaderModeHelper(hwnd) : FALSE;
-#else
-    return ::EnterReaderModeHelper(hwnd);
-#endif
+    static const User32 instance;
+    return instance;
 }
 
-BOOL ConsoleControl::TranslateMessageEx(const MSG* pmsg, _In_ UINT flags)
+User32::User32() noexcept
 {
-#ifdef CON_USERPRIVAPI_INDIRECT
+    // The same inbox conhost binary must load on OneCore without User32.
+    // These three functions have no API sets we can delay-load, so resolve them at runtime.
+    if (const auto user32 = GetModuleHandleW(L"user32.dll"))
+    {
+        _consoleControl = reinterpret_cast<PfnConsoleControl>(GetProcAddress(user32, "ConsoleControl"));
+        _enterReaderModeHelper = reinterpret_cast<PfnEnterReaderModeHelper>(GetProcAddress(user32, "EnterReaderModeHelper"));
+        _translateMessageEx = reinterpret_cast<PfnTranslateMessageEx>(GetProcAddress(user32, "TranslateMessageEx"));
+    }
+}
+
+void User32::Control(ControlType command, PVOID ptr, DWORD len) const noexcept
+{
+    if (_consoleControl)
+    {
+        LOG_IF_FAILED(_consoleControl(command, ptr, len));
+    }
+}
+
+BOOL User32::EnterReaderModeHelper(HWND hwnd) const noexcept
+{
+    return _enterReaderModeHelper ? _enterReaderModeHelper(hwnd) : FALSE;
+}
+
+BOOL User32::TranslateMessageEx(const MSG* pmsg, UINT flags) const noexcept
+{
     return _translateMessageEx ? _translateMessageEx(pmsg, flags) : FALSE;
-#else
-    return ::TranslateMessageEx(pmsg, flags);
-#endif
 }
