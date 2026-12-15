@@ -8,12 +8,23 @@
                   xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
                   xmlns:local="using:TerminalApp"
                   xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-                  xmlns:mtu="using:Microsoft.Terminal.UI"
                   xmlns:mux="using:Microsoft.UI.Xaml.Controls"
                   Background="{ThemeResource TabViewBackground}"
                   mc:Ignorable="d">
 
     <ContentPresenter.Resources>
+        <Style x:Key="VerticalChromeButtonStyle"
+               TargetType="Button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style x:Key="HorizontalWorkspaceButtonStyle"
+               TargetType="Button">
+            <Setter Property="Margin" Value="4,0,0,4" />
+            <Setter Property="Padding" Value="8,0,0,0" />
+        </Style>
         <DataTemplate x:Key="VerticalChromeTemplate">
             <Grid Height="40"
                   HorizontalAlignment="Left">
@@ -23,12 +34,10 @@
                 </Grid.ColumnDefinitions>
 
                 <Button x:Name="VerticalToggleButton"
-                        Width="40"
-                        Height="40"
-                        Padding="0"
                         Background="Transparent"
                         BorderThickness="0"
-                        Click="OnRailCollapseClick">
+                        Click="OnRailCollapseClick"
+                        Style="{StaticResource VerticalChromeButtonStyle}">
                     <FontIcon Width="14"
                               Height="14"
                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
@@ -112,26 +121,30 @@
             <!--  Workspace/windows button  -->
             <Button x:Name="WorkspaceDropdown"
                     x:Uid="WorkspaceDropdown"
-                    Margin="4,0,0,4"
-                    Padding="8,0,0,0"
                     VerticalAlignment="Stretch"
                     Background="Transparent"
                     BorderThickness="0"
+                    Style="{StaticResource HorizontalWorkspaceButtonStyle}"
                     Visibility="{x:Bind ShowWorkspacesButton, Mode=OneWay}">
                 <Button.Content>
-                    <StackPanel Orientation="Horizontal"
-                                Spacing="8">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <!--  EE40 is the "TaskViewSettings" glyph  -->
                         <FontIcon FontFamily="{ThemeResource SymbolThemeFontFamily}"
                                   FontSize="12"
                                   Glyph="&#xEE40;" />
                         <TextBlock x:Name="WorkspaceNameText"
+                                   Grid.Column="1"
+                                   Margin="8,0,0,0"
                                    Padding="0,0,8,0"
                                    VerticalAlignment="Center"
                                    FontSize="12"
                                    Text="{x:Bind WorkspaceName, Mode=OneWay}"
-                                   Visibility="{x:Bind mtu:Converters.StringNotEmptyToVisibility(WorkspaceName), Mode=OneWay}" />
-                    </StackPanel>
+                                   Visibility="Collapsed" />
+                    </Grid>
                 </Button.Content>
                 <Button.Flyout>
                     <MenuFlyout x:Name="WorkspaceFlyout" />

@@ -24,9 +24,9 @@ namespace winrt::TerminalApp::implementation
     {
         InitializeComponent();
         PropertyChanged([weakThis = get_weak()](auto&&, auto&&) {
-            if (const auto self = weakThis.get(); self && self->_isVerticalLayout)
+            if (const auto self = weakThis.get())
             {
-                self->_UpdateVerticalLeadingChrome();
+                self->_UpdateLeadingChrome();
             }
         });
     }
@@ -103,10 +103,8 @@ namespace winrt::TerminalApp::implementation
             destination.Children().Append(element);
         }
         _isVerticalLayout = vertical;
-        if (vertical)
-        {
-            _UpdateVerticalLeadingChrome();
-        }
+        WorkspaceDropdown().Style(Resources().Lookup(box_value(vertical ? L"VerticalChromeButtonStyle" : L"HorizontalWorkspaceButtonStyle")).as<WUX::Style>());
+        _UpdateLeadingChrome();
         HorizontalChromeRoot().Visibility(vertical ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
     }
 
@@ -116,13 +114,13 @@ namespace winrt::TerminalApp::implementation
         return _verticalNewTabButton;
     }
 
-    void TabRowControl::_UpdateVerticalLeadingChrome()
+    void TabRowControl::_UpdateLeadingChrome()
     {
         // The detached TabRow may never receive Loading to initialize x:Bind.
         ElevationShieldIcon().Visibility(ShowElevationShield() ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
         WorkspaceDropdown().Visibility(ShowWorkspacesButton() ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
         WorkspaceNameText().Text(WorkspaceName());
-        WorkspaceNameText().Visibility(WorkspaceName().empty() ? WUX::Visibility::Collapsed : WUX::Visibility::Visible);
+        WorkspaceNameText().Visibility(!_isVerticalLayout && !WorkspaceName().empty() ? WUX::Visibility::Visible : WUX::Visibility::Collapsed);
     }
 
     void TabRowControl::SetVerticalRailState(const bool visible, const bool collapsed, const double width)

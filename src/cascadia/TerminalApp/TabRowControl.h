@@ -38,7 +38,7 @@ namespace winrt::TerminalApp::implementation
         winrt::Microsoft::UI::Xaml::Controls::SplitButton _verticalNewTabButton{ nullptr };
 
         void _EnsureVerticalChrome();
-        void _UpdateVerticalLeadingChrome();
+        void _UpdateLeadingChrome();
     };
 }
 
