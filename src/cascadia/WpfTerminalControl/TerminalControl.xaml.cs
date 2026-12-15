@@ -293,7 +293,7 @@ namespace Microsoft.Terminal.Wpf
                 this.scrollbar.Minimum = 0;
                 this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
                 this.scrollbar.ViewportSize = e.viewportHeight;
-                this.scrollbar.LargeChange = e.viewportHeight;
+                this.scrollbar.LargeChange = Math.Max(e.viewportHeight - 1, 0);
 
                 if (e.applyViewportTop)
                 {
