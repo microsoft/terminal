@@ -307,8 +307,7 @@ void AccessibilityNotifier::ApplicationStart(DWORD pid) const noexcept
 {
     if (_msaaEnabled)
     {
-        const auto cc = ServiceLocator::LocateConsoleControl<IConsoleControl>();
-        cc->NotifyWinEvent(EVENT_CONSOLE_START_APPLICATION, _hwnd, pid, 0);
+        ServiceLocator::LocateConsoleControl()->NotifyWinEvent(EVENT_CONSOLE_START_APPLICATION, _hwnd, pid, 0);
     }
 }
 
@@ -316,8 +315,7 @@ void AccessibilityNotifier::ApplicationEnd(DWORD pid) const noexcept
 {
     if (_msaaEnabled)
     {
-        const auto cc = ServiceLocator::LocateConsoleControl<IConsoleControl>();
-        cc->NotifyWinEvent(EVENT_CONSOLE_END_APPLICATION, _hwnd, pid, 0);
+        ServiceLocator::LocateConsoleControl()->NotifyWinEvent(EVENT_CONSOLE_END_APPLICATION, _hwnd, pid, 0);
     }
 }
 
@@ -370,7 +368,7 @@ void NTAPI AccessibilityNotifier::_timerEmitMSAA(PTP_CALLBACK_INSTANCE, PVOID co
 
 void AccessibilityNotifier::_emitEvents(State& state) const noexcept
 {
-    const auto cc = ServiceLocator::LocateConsoleControl<IConsoleControl>();
+    const auto cc = ServiceLocator::LocateConsoleControl();
     const auto provider = _uiaProvider.load(std::memory_order_relaxed);
     LONG updateRegionBeg = 0;
     LONG updateRegionEnd = 0;
