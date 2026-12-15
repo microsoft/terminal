@@ -573,6 +573,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         scrollBar.LargeChange(gsl::narrow_cast<double>(std::max(update.viewportHeight - 1, 0)));
 
         _isInternalScrollBarUpdate = false;
+
+        _redrawScrollbarMarks();
     }
 
     void TermControl::_redrawScrollbarMarks()
@@ -2422,7 +2424,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     void TermControl::_ScrollPositionChanged(const CoreScrollPositionUpdate& update)
     {
         _applyScrollbarUpdate(update);
-        _redrawScrollbarMarks();
 
         // If we have a selection with markers (exposed via selection mode),
         //   update the position of the markers
