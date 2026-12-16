@@ -302,3 +302,15 @@ bool RenderData::IsUiaDataInitialized() const noexcept
 {
     return true;
 }
+
+// Routine Description:
+// - Retrieves the word delimiters conhost was configured with, so that UIA word
+//   navigation matches the rest of the host. Note that whitespace is always a
+//   delimiter (see ROW::DelimiterClassAt), so it is intentionally absent here.
+// Return Value:
+// - The configured word delimiters.
+std::wstring_view RenderData::GetWordDelimiters() const noexcept
+{
+    const auto& delimiters = ServiceLocator::LocateGlobals().WordDelimiters;
+    return { delimiters.data(), delimiters.size() };
+}
