@@ -357,7 +357,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
             break;
         case WM_KILLFOCUS:
             _interactivity->LostFocus();
-            _focused = true;
+            _focused = false;
             _core->ApplyAppearance(_focused);
             break;
         }
@@ -442,7 +442,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         if (!_initialized)
             return S_FALSE;
 
-        SetWindowPos(_hwnd.get(), nullptr, 0, 0, width, height, 0);
+        SetWindowPos(_hwnd.get(), nullptr, 0, 0, width, height, SWP_NOACTIVATE | SWP_NOZORDER);
 
         // **NOTE** The sizes we get here are unscaled ...
         auto dpi = GetDpiForWindow(_hwnd.get());
