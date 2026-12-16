@@ -32,7 +32,7 @@ jobs:
     steps:
       - name: Dispatch
         id: dispatch
-        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        uses: check-spelling/check-spelling@6906cab59e3e835f3d8d4907423c2900c48f059e # v0.0.28 prerelease (for replace-action-versions)
         with:
           replace-action-versions: |
             {
@@ -54,7 +54,7 @@ jobs:
     if: ${{ needs.dispatcher.outputs.followup && contains(needs.dispatcher.outputs.trigger, 'pull_request') }}
     steps:
       - name: Report
-        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        uses: check-spelling/check-spelling@6906cab59e3e835f3d8d4907423c2900c48f059e # v0.0.28 prerelease (for replace-action-versions)
         with:
           replace-action-versions: |
             {
@@ -76,7 +76,7 @@ jobs:
       security-events: write
     steps:
       - name: Report
-        uses: check-spelling/check-spelling@06e9a32cab02b2ea42209eb654ea8bc9b57c5870 # v0.0.28 prerelease (for replace-action-versions)
+        uses: check-spelling/check-spelling@6906cab59e3e835f3d8d4907423c2900c48f059e # v0.0.28 prerelease (for replace-action-versions)
         with:
           replace-action-versions: |
             {
