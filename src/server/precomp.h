@@ -48,7 +48,15 @@ Abstract:
 #include <ntcon.h>
 
 // TODO: MSFT 9355094 Find a better way of doing this. http://osgvsowi/9355094
-[[nodiscard]] inline NTSTATUS NTSTATUS_FROM_HRESULT(HRESULT hr)
+[[nodiscard]] constexpr NTSTATUS NTSTATUS_FROM_HRESULT(HRESULT hr) noexcept
 {
+    if (WI_IsFlagSet(hr, FACILITY_NT_BIT))
+    {
+        return hr & ~FACILITY_NT_BIT;
+    }
+    if (hr == E_NOTIMPL)
+    {
+        return STATUS_NOT_IMPLEMENTED;
+    }
     return NTSTATUS_FROM_WIN32(HRESULT_CODE(hr));
 }

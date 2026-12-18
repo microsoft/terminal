@@ -13,6 +13,7 @@
 #include "misc.h"
 
 #include "../interactivity/inc/ServiceLocator.hpp"
+#include "../server/ApiSorter.h"
 
 using namespace Microsoft::Console::Types;
 using namespace WEX::Logging;
@@ -819,5 +820,24 @@ class ApiRoutinesTests
         // ZZZBZ
 
         ValidateComplexScreen(si, background, fill, scrollRect, Viewport::FromInclusive(scroll), destination, clipViewport);
+    }
+
+    TEST_METHOD(ApiDeprecatedReturnsNotImplemented)
+    {
+        CONSOLE_API_MSG msg{};
+        msg.Descriptor.Function = CONSOLE_IO_USER_DEFINED;
+        msg.Descriptor.InputSize = sizeof(CONSOLE_MSG_HEADER) + sizeof(CONSOLE_GETNUMBEROFFONTS_MSG);
+        msg.msgHeader.ApiNumber = CONSOLE_FIRST_API_NUMBER(3) | 0; // GetNumberOfConsoleFonts (deprecated)
+        msg.msgHeader.ApiDescriptorSize = sizeof(CONSOLE_GETNUMBEROFFONTS_MSG);
+
+        const auto reply = ApiSorter::ConsoleDispatchRequest(&msg);
+        VERIFY_ARE_EQUAL(&msg, reply);
+        VERIFY_ARE_EQUAL(STATUS_NOT_IMPLEMENTED, msg.Complete.IoStatus.Status);
+        VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_INVALID_FUNCTION), RtlNtStatusToDosError(msg.Complete.IoStatus.Status));
+
+        VERIFY_ARE_EQUAL(STATUS_NOT_IMPLEMENTED, NTSTATUS_FROM_HRESULT(E_NOTIMPL));
+        VERIFY_ARE_EQUAL(STATUS_NOT_IMPLEMENTED, NTSTATUS_FROM_HRESULT(HRESULT_FROM_NT(STATUS_NOT_IMPLEMENTED)));
+        VERIFY_ARE_EQUAL(NTSTATUS_FROM_WIN32(ERROR_INVALID_PARAMETER), NTSTATUS_FROM_HRESULT(E_INVALIDARG));
+        VERIFY_ARE_EQUAL(STATUS_SUCCESS, NTSTATUS_FROM_HRESULT(S_OK));
     }
 };
