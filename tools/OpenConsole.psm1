@@ -452,3 +452,23 @@ Function New-ConhostIngestionArchive() {
     }
     Get-Item $Path
 }
+
+Function Sync-PreviewReleaseNotesToStable() {
+    $writerSettings = [System.Xml.XmlWriterSettings]::new()
+    $writerSettings.NewLineChars = "`r`n"
+    $writerSettings.NewLineHandling = 'None'
+    $writerSettings.Indent = $true
+    $writerSettings.Encoding = [System.Text.UTF8Encoding]::new($false) # suppress the BOM
+    Get-Item (Join-Path (Find-OpenConsoleRoot) build\StoreSubmission\Preview\PDPs\*\*.xml) | ForEach-Object {
+        $StablePath = $_.FullName -replace "Preview","Stable"
+        $PreviewXml = [xml](Get-Content $_)
+        $StableXml = [xml](Get-Content $StablePath)
+        $PreviewElement = $PreviewXml.ProductDescription.ChildNodes | Where-Object LocalName -eq "ReleaseNotes"
+        $StableElement = $StableXml.ProductDescription.ChildNodes | Where-Object LocalName -eq "ReleaseNotes"
+        $StableElement.InnerXml = $PreviewElement.InnerXml
+        $Writer = [System.Xml.XmlWriter]::Create($StablePath, $writerSettings)
+        $StableXml.Save($Writer)
+        $Writer.Flush()
+        $Writer.Close()
+    }
+}

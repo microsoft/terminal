@@ -18,6 +18,7 @@
         'Invoke-OpenConsoleTests',
         'Invoke-OpenConsoleBuild',
         'Start-OpenConsole',
+        'Sync-PreviewReleaseNotesToStable',
         'Debug-OpenConsole',
         'Invoke-CodeFormat',
         'Invoke-XamlFormat',
