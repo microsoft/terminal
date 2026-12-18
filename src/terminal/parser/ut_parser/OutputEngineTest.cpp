@@ -3571,4 +3571,26 @@ class StateMachineExternalTest final
 
         pDispatch->ClearState();
     }
+
+    TEST_METHOD(TestRepeatCharacterSupplementaryPlane)
+    {
+        auto dispatch = std::make_unique<StatefulDispatch>();
+        auto pDispatch = dispatch.get();
+        auto engine = std::make_unique<OutputStateMachineEngine>(std::move(dispatch));
+        StateMachine mach(std::move(engine));
+
+        Log::Comment(L"REP after a surrogate pair repeats the whole pair");
+        mach.ProcessString(L"\xD83E\xDF81\x1b[2b");
+        VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
+
+        pDispatch->ClearState();
+
+        Log::Comment(L"REP after a surrogate pair split across two strings repeats the whole pair");
+        mach.ProcessString(L"\xD83E");
+        mach.ProcessString(L"\xDF81");
+        mach.ProcessString(L"\x1b[2b");
+        VERIFY_ARE_EQUAL(pDispatch->_printString, L"\xD83E\xDF81\xD83E\xDF81\xD83E\xDF81");
+
+        pDispatch->ClearState();
+    }
 };
