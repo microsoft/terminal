@@ -19,6 +19,7 @@
         'Invoke-OpenConsoleBuild',
         'Save-DartBuildArtifacts',
         'Start-OpenConsole',
+        'Sync-PreviewReleaseNotesToStable',
         'Debug-OpenConsole',
         'Invoke-CodeFormat',
         'Invoke-XamlFormat',
