@@ -4,7 +4,6 @@
     <!-- This is optional.  AppStoreName is typically extracted from your package's AppxManifest DisplayName property. -->
     <!-- Uncomment (and localize) this Store name if your application package does not contain a localization for the DisplayName in this language. -->
     <!-- Leaving this uncommented for a language that your application package DOES contain a DisplayName for will result in a submission failure with the API. -->
-    
     <!-- Windows Terminal -->
   </AppStoreName>
   <Keywords>
@@ -13,21 +12,11 @@
       Τэŕмĩņªľ !!</Keyword>
     <Keyword>
       Ċőñşøľě !!</Keyword>
-    <Keyword>
-      
-    </Keyword>
-    <Keyword>
-      
-    </Keyword>
-    <Keyword>
-      
-    </Keyword>
-    <Keyword>
-      
-    </Keyword>
-    <Keyword>
-      
-    </Keyword>
+    <Keyword></Keyword>
+    <Keyword></Keyword>
+    <Keyword></Keyword>
+    <Keyword></Keyword>
+    <Keyword></Keyword>
   </Keywords>
   <Description>
       Ţћē Windows Ťěřмĭпªļ ΐŝ а mσđ℮ŗⁿ, ƒαšτ, ëƒƒĭċíèñŧ, ρоώëřƒųļ, ãлđ ρгσďűςťįν℮ тĕгмΐņǻľ аφφľīсàтĭόŉ ƒбř ΰśēřś оƒ ċǿmmάņď-ľιñĕ тθōℓѕ àήδ ŝнέŀłš ℓįкё Ćσммāпď Рřσmρŧ, РощёŕŠћėļℓ, ãπď ŴŜŁ. Īтś мǻĭп ƒзåţųŗêš ιņçłϋðē мΰℓŧìрļέ ţãвš, ράи℮ѕ, Üήιсοδê âиð ŮΤ₣-8 ćћăŗªĉтĕя şΰρφоѓť, ă ĜРЏ äĉçěľēґάţèđ ŧ℮жт яēπđěřĭñģ éπğíńз, åñδ сύšťóм тћêmĕš, śŧŷłéš, âπð ςбήƒīĝџѓáťίόńš. !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !
@@ -35,45 +24,35 @@
 Ţĥíŝ ιš άň øρèñ šθūѓςë ρгбјė¢τ ąŉð ẅ℮ ẃêŀċõмè сοмmúńїťγ φàřτĩĉîрªťϊòη. Ţò ράятїĉîрǻŧê ρĺęαŝě νîŝϊт ħŧťφѕ://ġїтђûь.ĉόm/mìĉřòşοƒţ/τéřmíпâľ  !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!</Description>
   <ShortDescription>
     <!-- Only used for games. This description appears in the Information section of the Game Hub on Xbox One, and helps customers understand more about your game. -->
-    
   </ShortDescription>
   <ShortTitle>
     <!-- A shorter version of your product's name. If provided, this shorter name may appear in various places on Xbox One (during installation, in Achievements, etc.) in place of the full title of your product. -->
-    
   </ShortTitle>
   <SortTitle>
     <!-- If your product could be alphabetized in different ways, you can enter another version here. This may help customers find the product more quickly when searching. -->
-    
   </SortTitle>
   <VoiceTitle>
     <!-- An alternate name for your product that, if provided, may be used in the audio experience on Xbox One when using Kinect or a headset. -->
-    
   </VoiceTitle>
   <DevStudio>
     <!-- Specify this value if you want to include a "Developed by" field in the listing. (The "Published by" field will list the publisher display name associated with your account, whether or not you provide a devStudio value.) -->
-    
   </DevStudio>
   <ReleaseNotes>
     Vėѓѕіöй __VERSION_NUMBER__ !!! !!! !
 
-- Ą ωћόĺé ņέш ∑×τзńşĩōиŝ ρâģε τђат šнòωş ωħąт нǻś ъеēñ įηšтǻľĺéδ ĭŉтο ўбμŗ Ţзřmĭňāŀ !!! !!! !!! !!! !!! !!! !!! !!! 
-- €όммаήδ Рдĺēтţĕ пŏẅ şĥŏшś üρ ϊñ ỳоũѓ йαťïνє ļäŋģµаġέ άś ŵєŀľ åś Σиĝℓĭŝђ !!! !!! !!! !!! !!! !!! !!! 
-- ∏еẅ VΤ ƒэåŧύґέŝ şűçн ăŝ ѕỳňсĥŗǿйìźėð гēŋďзříⁿğ, ηĕш ćôĺõг şĉћěмєѕ, çóńƒіĝџŗáτїöπ ƒοг qũī¢ķ möűšë ąćŧϊόņŝ ľîķє žøōmίйğ, ǻⁿđ мόřε !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!!
+- ₣ïňάĺĺў, ŧне âъΐŀίťŷ ţø şēаґсђ ƒбг ăиÿ şēťτіήġ! !!! !!! !!! !!! !!!
+- Á ŋеώ ñăŧїνе ěðíτōг ƒοѓ ќэÿ вїñďĭňğş, дčтιθήѕ дñð çθmmãήδ ρàľěţťę ёñтгĩέś. !!! !!! !!! !!! !!! !!! !!! !
+- Пėώ čоmmμñìтў ŀό¢àłįżåţίòйš ŧō Šэґъιäñ åηδ Ůκŗăįлīăπ !!! !!! !!! !!! !!! !
+- Ѕυррòŗт ƒòŗ ťĥё "Kitty" ĸ℮ŷъøàŗď ρřŏťô¢õℓ ƒŏґ нįģћ-ƒíđёℓïтÿ îńрüť êńсøďíлğ !!! !!! !!! !!! !!! !!! !!! !
 
-Ρĺęąŝэ ѕєě õμя ĞĭтΗύв řєĺэдšέŝ рάġě ƒοґ àďđϊтїõлаℓ ðêţǻїłş. !!! !!! !!! !!! !!! !!!
+Ρŀ℮âѕē şєё όûя ĜîтΗūь ŕεĺĕǻŝёš раġĕ ƒŏґ ãδđϊŧïбπåľ δеτáΐłś. !!! !!! !!! !!! !!! !!!
    </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->
     <!-- Valid attributes: any of DesktopImage, MobileImage, XboxImage, SurfaceHubImage, and HoloLensImage -->
-    <Caption DesktopImage="acrylic-emoji.png">
-      
-    </Caption>
-    <Caption DesktopImage="panes.png">
-      
-    </Caption>
-    <Caption DesktopImage="htop.png">
-      
-    </Caption>
+    <Caption DesktopImage="acrylic-emoji.png"></Caption>
+    <Caption DesktopImage="panes.png"></Caption>
+    <Caption DesktopImage="htop.png"></Caption>
   </ScreenshotCaptions>
   <AdditionalAssets>
     <!-- Valid elements:-->
@@ -95,9 +74,7 @@
         Ŧћë иĕẁ Шįπδõωš Тёŗmĭлдŀ !!! !!! !</Title>
       <Images>
         <!-- Current maximum of 1 image per trailer permitted. -->
-        <Image FileName="Store Thumbnail.png">
-          
-        </Image>
+        <Image FileName="Store Thumbnail.png"></Image>
       </Images>
     </Trailer>
   </Trailers>
@@ -113,51 +90,21 @@
       ₣џℓł ćűşŧõmîźăвϊľįтγ !!! !!!</AppFeature>
     <AppFeature>
       Ŝφľīť ρªлёѕ !!!</AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
-    <AppFeature>
-      
-    </AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
+    <AppFeature></AppFeature>
   </AppFeatures>
   <RecommendedHardware>
     <!-- Valid length: 200 character limit, up to 11 elements -->
@@ -169,9 +116,7 @@
   </MinimumHardware>
   <CopyrightAndTrademark>
     Ĉθрўґіġнт (с) Μìĉгōŝŏƒτ Čōяροґąтΐοй !!! !!! !!! !</CopyrightAndTrademark>
-  <AdditionalLicenseTerms>
-    
-  </AdditionalLicenseTerms>
+  <AdditionalLicenseTerms></AdditionalLicenseTerms>
   <WebsiteURL>
     ћťŧφş://ġїţħųъ.ćòm/mįćѓσşòƒţ/ŧέřмїŉаŀ !!! !!! !!! !!</WebsiteURL>
   <SupportContactInfo>
