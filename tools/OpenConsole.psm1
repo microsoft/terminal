@@ -452,3 +452,39 @@ Function New-ConhostIngestionArchive() {
     }
     Get-Item $Path
 }
+
+# Generally, should be kept in sync with whatever the Azure DevOps build system produces
+$script:BuildArtifactNames = @(
+    "appxbundle-Release",
+    "build-x86-Release",
+    "build-x64-Release",
+    "build-arm64-Release",
+    "conpty-nupkg-Release",
+    "wpf-nupkg-Release"
+)
+
+Function Save-DartBuildArtifacts([string[]]$Builds, [string]$Path = ".") {
+    If ($null -Eq (Get-Command az -ErrorAction:Ignore)) {
+        Throw "Please install the Azure CLI (az) and make sure to log in with az login."
+    }
+
+	$TempDir = [System.IO.Path]::Combine($Env:TEMP, "artifacts$(Get-Random)")
+	New-Item -ItemType:Directory -Path:"$TempDir" -ErrorAction:Stop > $Null
+    $Builds | ForEach-Object {
+        $BuildId=$_
+        $script:BuildArtifactNames | ForEach-Object {
+            az pipelines runs artifact download --path $TempDir --org https://dev.azure.com/microsoft --project Dart --artifact-name $_ --run-id $BuildId
+        }
+    }
+
+    New-Item -Type Directory $Path -ErrorAction:Ignore | Out-Null
+    If ($null -Eq (Get-Item $Path -ErrorAction:Ignore)) {
+        Throw "Could not find or create output directory '$Path'"
+    }
+
+    $Items = Get-ChildItem $TempDir -Recurse -Include *.msixbundle,*.zip,*.nupkg | Move-Item -Destination $Path -PassThru
+
+    Remove-Item $TempDir -Recurse -Force
+
+    $Items
+}

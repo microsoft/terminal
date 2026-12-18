@@ -17,6 +17,7 @@
         'Set-MsbuildDevEnvironment',
         'Invoke-OpenConsoleTests',
         'Invoke-OpenConsoleBuild',
+        'Save-DartBuildArtifacts',
         'Start-OpenConsole',
         'Debug-OpenConsole',
         'Invoke-CodeFormat',
