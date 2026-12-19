@@ -90,10 +90,20 @@ struct CallbackBasedConnection : public winrt::implements<CallbackBasedConnectio
         }
     }
 
+    void Resize(uint32_t r, uint32_t c)
+    {
+        if (_pfnResizeCallback)
+        {
+            _pfnResizeCallback({
+                gsl::narrow_cast<til::CoordType>(c),
+                gsl::narrow_cast<til::CoordType>(r),
+            });
+        }
+    }
+
     // Stubs
     void Initialize(const IInspectable&) {}
     void Start() {}
-    void Resize(uint32_t r, uint32_t c) {}
     void Close() {}
     winrt::guid SessionId() { return {}; }
     void SessionId(const winrt::guid&) {}
@@ -105,6 +115,8 @@ struct CallbackBasedConnection : public winrt::implements<CallbackBasedConnectio
 
 public:
     PSTRINGANDLENGTHCB _pfnWriteCallback{ nullptr };
+    PSIZECB _pfnResizeCallback{ nullptr };
+
     void OriginateOutputFromConnection(const wchar_t* data)
     {
         std::wstring_view str{ data };
@@ -179,12 +191,6 @@ struct BasicTerminalSettings : winrt::implements<BasicTerminalSettings, MT::Cont
     winrt::Microsoft::Terminal::Core::CursorStyle CursorShape() const
     {
         return static_cast<winrt::Microsoft::Terminal::Core::CursorStyle>(_theme.CursorStyle);
-    }
-
-    // TODO GH#20827 Prevent the control from resizing the connection until we have connection callbacks hooked up
-    bool ScrollToZoom() const
-    {
-        return false;
     }
 
 public:
@@ -513,6 +519,12 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         _interactivity->UpdateSettings();
         _core->ScaleChanged((static_cast<float>(newDpi) / USER_DEFAULT_SCREEN_DPI));
         _core->ApplyAppearance(_focused);
+        return S_OK;
+    }
+
+    HRESULT RegisterConnectionSizeChangedCallback(PSIZECB callback)
+    {
+        _connection->_pfnResizeCallback = callback;
         return S_OK;
     }
 

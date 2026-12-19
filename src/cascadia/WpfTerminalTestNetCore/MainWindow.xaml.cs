@@ -15,6 +15,7 @@ namespace WpfTerminalTestNetCore
 
         public void Resize(uint rows, uint columns)
         {
+            TerminalOutput.Invoke(this, new TerminalOutputEventArgs($"SIZE TO {columns}x{rows}\r\n"));
             return;
         }
 
