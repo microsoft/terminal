@@ -4,6 +4,7 @@
     <!-- This is optional.  AppStoreName is typically extracted from your package's AppxManifest DisplayName property. -->
     <!-- Uncomment (and localize) this Store name if your application package does not contain a localization for the DisplayName in this language. -->
     <!-- Leaving this uncommented for a language that your application package DOES contain a DisplayName for will result in a submission failure with the API. -->
+    
     <!-- Windows Terminal -->
   </AppStoreName>
   <Keywords>
@@ -12,11 +13,21 @@
       Терминал</Keyword>
     <Keyword>
       Консоль</Keyword>
-    <Keyword></Keyword>
-    <Keyword></Keyword>
-    <Keyword></Keyword>
-    <Keyword></Keyword>
-    <Keyword></Keyword>
+    <Keyword>
+      
+    </Keyword>
+    <Keyword>
+      
+    </Keyword>
+    <Keyword>
+      
+    </Keyword>
+    <Keyword>
+      
+    </Keyword>
+    <Keyword>
+      
+    </Keyword>
   </Keywords>
   <Description>
     Это предварительная сборка Windows Terminal, которая содержит новейшие функции по мере их разработки. Windows Terminal - это современное, быстрое, эффективное, мощное и продуктивное терминальное приложение для пользователей инструментов командной строки и оболочек, таких как командная строка, PowerShell и WSL. Его основные функции включают в себя несколько вкладок, панелей, поддержку символов Unicode и UTF-8, движок рендеринга текста с GPU-ускорением, а также настраиваемые темы, стили и конфигурации. 
@@ -24,30 +35,41 @@
 Это проект с открытым исходным кодом, и мы приветствуем участие сообщества. Для участия, пожалуйста, посетите https://github.com/microsoft/terminal </Description>
   <ShortDescription>
     <!-- Only used for games. This description appears in the Information section of the Game Hub on Xbox One, and helps customers understand more about your game. -->
+    
   </ShortDescription>
   <ShortTitle>
     <!-- A shorter version of your product's name. If provided, this shorter name may appear in various places on Xbox One (during installation, in Achievements, etc.) in place of the full title of your product. -->
+    
   </ShortTitle>
   <SortTitle>
     <!-- If your product could be alphabetized in different ways, you can enter another version here. This may help customers find the product more quickly when searching. -->
+    
   </SortTitle>
   <VoiceTitle>
     <!-- An alternate name for your product that, if provided, may be used in the audio experience on Xbox One when using Kinect or a headset. -->
+    
   </VoiceTitle>
   <DevStudio>
     <!-- Specify this value if you want to include a "Developed by" field in the listing. (The "Published by" field will list the publisher display name associated with your account, whether or not you provide a devStudio value.) -->
+    
   </DevStudio>
   <ReleaseNotes>
-    <!-- _locComment_text="{MaxLength=1500} {Locked=__VERSION_NUMBER__}{Locked=wt.exe}{Locked=Kitty} App Release Note" -->Version __VERSION_NUMBER__
+    Version __VERSION_NUMBER__
 
 Please see our GitHub releases page for additional details.
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->
     <!-- Valid attributes: any of DesktopImage, MobileImage, XboxImage, SurfaceHubImage, and HoloLensImage -->
-    <Caption DesktopImage="acrylic-emoji.png"></Caption>
-    <Caption DesktopImage="panes.png"></Caption>
-    <Caption DesktopImage="htop.png"></Caption>
+    <Caption DesktopImage="acrylic-emoji.png">
+      
+    </Caption>
+    <Caption DesktopImage="panes.png">
+      
+    </Caption>
+    <Caption DesktopImage="htop.png">
+      
+    </Caption>
   </ScreenshotCaptions>
   <AdditionalAssets>
     <!-- Valid elements:-->
@@ -58,9 +80,9 @@ Please see our GitHub releases page for additional details.
     <!--   ChallengePromoIcon, RewardDisplayIcon, Icon150X150, Icon71X71,-->
     <!--   BoxArt, BrandedKeyArt, PosterArt, FeaturedPromotionalArt, PromotionalArt16x9, TitledHeroArt-->
     <!-- There is no content for any of these elements, just a single attribute called FileName. -->
-    <PosterArt FileName="Store Poster Art.png" />
-    <BoxArt FileName="Store Box Art.png" />
-    <PromotionalArt16x9 FileName="Store Thumbnail.png" />
+    <PosterArt FileName="Store Poster Art.png"/>
+    <BoxArt FileName="Store Box Art.png"/>
+    <PromotionalArt16x9 FileName="Store Thumbnail.png"/>
   </AdditionalAssets>
   <Trailers>
     <!-- Maximum number of trailers permitted: 15 -->
@@ -69,7 +91,9 @@ Please see our GitHub releases page for additional details.
         Новый Терминал Windows</Title>
       <Images>
         <!-- Current maximum of 1 image per trailer permitted. -->
-        <Image FileName="Store Thumbnail.png"></Image>
+        <Image FileName="Store Thumbnail.png">
+          
+        </Image>
       </Images>
     </Trailer>
   </Trailers>
@@ -85,21 +109,51 @@ Please see our GitHub releases page for additional details.
       Полная настройка</AppFeature>
     <AppFeature>
       Разделение областей</AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
-    <AppFeature></AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
+    <AppFeature>
+      
+    </AppFeature>
   </AppFeatures>
   <RecommendedHardware>
     <!-- Valid length: 200 character limit, up to 11 elements -->
@@ -111,7 +165,9 @@ Please see our GitHub releases page for additional details.
   </MinimumHardware>
   <CopyrightAndTrademark>
     (C) Корпорация Майкрософт (Microsoft Corporation)</CopyrightAndTrademark>
-  <AdditionalLicenseTerms></AdditionalLicenseTerms>
+  <AdditionalLicenseTerms>
+    
+  </AdditionalLicenseTerms>
   <WebsiteURL>
     https://github.com/microsoft/terminal</WebsiteURL>
   <SupportContactInfo>
