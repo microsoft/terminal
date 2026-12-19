@@ -120,12 +120,14 @@ static int32_t parseNumericCode(const std::wstring_view& str, const std::wstring
 // Arguments:
 // - hstr: the string to parse into a keychord.
 // Return Value:
+// - nullopt if the input string is empty
 // - a newly constructed KeyChord
-static KeyChord _fromString(std::wstring_view wstr)
+// - Throws if the string cannot be parsed (e.g. "ctrl+")
+static std::optional<ParsedKeyChord> _parse(std::wstring_view wstr)
 {
     if (wstr.empty())
     {
-        return nullptr;
+        return std::nullopt;
     }
 
     using nameToVkeyPair = std::pair<std::wstring_view, int32_t>;
@@ -147,9 +149,11 @@ static KeyChord _fromString(std::wstring_view wstr)
         // clang-format on
     };
 
-    auto modifiers = VirtualKeyModifiers::None;
-    auto vkey = 0;
-    auto scanCode = 0;
+    ParsedKeyChord parsed;
+    auto& modifiers = parsed.modifiers;
+    auto& vkey = parsed.vkey;
+    auto& scanCode = parsed.scanCode;
+    auto& character = parsed.character;
 
     for (const auto& part : til::split_iterator{ wstr, L'+' })
     {
@@ -171,7 +175,7 @@ static KeyChord _fromString(std::wstring_view wstr)
         }
         else
         {
-            if (vkey || scanCode)
+            if (vkey || scanCode || character)
             {
                 throw winrt::hresult_invalid_argument(L"Key bindings like Ctrl+A+B are not valid");
             }
@@ -210,27 +214,51 @@ static KeyChord _fromString(std::wstring_view wstr)
                 continue;
             }
 
-            // If we haven't found a key, attempt a keyboard mapping
-            if (part.size() == 1)
+            if (part.size() == 1 && part[0] != L'\0')
             {
-                const auto oemVk = VkKeyScanW(part[0]);
-                if (oemVk != -1)
-                {
-                    vkey = oemVk & 0xff;
-                    const auto oemModifiers = oemVk >> 8;
-                    // NOTE: WI_UpdateFlag _replaces_ a bit. This code _adds_ a bit.
-                    WI_SetFlagIf(modifiers, VirtualKeyModifiers::Shift, WI_IsFlagSet(oemModifiers, 1U));
-                    WI_SetFlagIf(modifiers, VirtualKeyModifiers::Control, WI_IsFlagSet(oemModifiers, 2U));
-                    WI_SetFlagIf(modifiers, VirtualKeyModifiers::Menu, WI_IsFlagSet(oemModifiers, 4U));
-                    continue;
-                }
+                character = part[0];
+                continue;
             }
 
             throw winrt::hresult_invalid_argument(L"Invalid key binding");
         }
     }
 
-    return KeyChord{ modifiers, vkey, scanCode };
+    if (!vkey && !scanCode && !character)
+    {
+        throw winrt::hresult_invalid_argument(L"Invalid key binding");
+    }
+
+    parsed.layoutDependent = scanCode || character;
+    return parsed;
+}
+
+std::optional<KeyChord> ParsedKeyChord::Resolve() const
+{
+    auto resolvedModifiers = modifiers;
+    auto resolvedVkey = vkey;
+    if (character)
+    {
+        const auto oemVk = VkKeyScanW(character);
+        if (oemVk == -1)
+        {
+            return std::nullopt;
+        }
+
+        resolvedVkey = oemVk & 0xff;
+        const auto oemModifiers = oemVk >> 8;
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Shift, WI_IsFlagSet(oemModifiers, 1U));
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Control, WI_IsFlagSet(oemModifiers, 2U));
+        WI_SetFlagIf(resolvedModifiers, VirtualKeyModifiers::Menu, WI_IsFlagSet(oemModifiers, 4U));
+    }
+
+    return KeyChord{ resolvedModifiers, resolvedVkey, scanCode };
+}
+
+static std::optional<KeyChord> _fromString(std::wstring_view wstr)
+{
+    const auto parsed = KeyChordSerialization::TryParseBinding(wstr);
+    return parsed ? parsed->Resolve() : std::nullopt;
 }
 
 // Function Description:
@@ -240,7 +268,7 @@ static KeyChord _fromString(std::wstring_view wstr)
 //   names listed in the vkeyNamePairs vector above, or is one of 0-9a-z.
 // Return Value:
 // - a string which is an equivalent serialization of this object.
-static std::wstring _toString(const KeyChord& chord)
+static std::wstring _toString(const KeyChord& chord, bool mapVirtualKey = true)
 {
     using vkeyToNamePair = std::pair<int32_t, std::wstring_view>;
     static constexpr til::static_map vkeyToName{
@@ -304,7 +332,7 @@ static std::wstring _toString(const KeyChord& chord)
         return buffer;
     }
 
-    const auto mappedChar = MapVirtualKeyW(vkey, MAPVK_VK_TO_CHAR);
+    const auto mappedChar = mapVirtualKey ? MapVirtualKeyW(vkey, MAPVK_VK_TO_CHAR) : 0;
     if (mappedChar != 0)
     {
         buffer.push_back(gsl::narrow_cast<wchar_t>(mappedChar));
@@ -324,12 +352,35 @@ static std::wstring _toString(const KeyChord& chord)
 
 KeyChord KeyChordSerialization::FromString(const winrt::hstring& hstr)
 {
-    return _fromString(hstr);
+    auto chord = _fromString(hstr);
+    if (!chord && !hstr.empty())
+    {
+        throw winrt::hresult_invalid_argument(L"Invalid key binding");
+    }
+    return std::move(chord).value_or(nullptr);
 }
 
 winrt::hstring KeyChordSerialization::ToString(const KeyChord& chord)
 {
     return hstring{ _toString(chord) };
+}
+
+std::optional<ParsedKeyChord> KeyChordSerialization::TryParseBinding(std::wstring_view text)
+{
+    try
+    {
+        return _parse(text);
+    }
+    catch (const winrt::hresult_invalid_argument&)
+    {
+        return std::nullopt;
+    }
+}
+
+winrt::hstring KeyChordSerialization::ToBindingString(const KeyChord& chord)
+{
+    // A chord from the editor has a virtual key or scan code, not a character literal.
+    return hstring{ _toString(chord, false) };
 }
 
 KeyChord ConversionTrait<KeyChord>::FromJson(const Json::Value& json)
@@ -351,7 +402,7 @@ KeyChord ConversionTrait<KeyChord>::FromJson(const Json::Value& json)
         {
             throw winrt::hresult_invalid_argument{};
         }
-        return _fromString(til::u8u16(keyChordText));
+        return _fromString(til::u8u16(keyChordText)).value_or(nullptr);
     }
     catch (...)
     {
