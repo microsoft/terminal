@@ -69,6 +69,9 @@ variables:
     parameters:
       branding: ${{ parameters.branding }}
   - template: templates-v2/variables-onebranch-config.yml
+    parameters:
+      # Once MSVC 14.52 is no longer broken, undo this, or your build will fail after some time.
+      containerVersion: '20261028.1.170611762'
 
 extends:
   template: templates-v2/pipeline-onebranch-full-release-build.yml
