@@ -569,13 +569,18 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         _isInternalScrollBarUpdate = false;
 
-        if (_showMarksInScrollbar)
+        if (_showMarksInScrollbar && scrollBar.Visibility() == Visibility::Visible)
         {
             const auto scaleFactor = DisplayInformation::GetForCurrentView().RawPixelsPerViewPixel();
             const auto scrollBarWidthInDIP = scrollBar.ActualWidth();
             const auto scrollBarHeightInDIP = scrollBar.ActualHeight();
             const auto scrollBarWidthInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarWidthInDIP * scaleFactor));
             const auto scrollBarHeightInPx = gsl::narrow_cast<int32_t>(lrint(scrollBarHeightInDIP * scaleFactor));
+
+            if (scrollBarWidthInPx <= 0 || scrollBarHeightInPx <= 0)
+            {
+                return;
+            }
 
             const auto canvas = FindName(L"ScrollBarCanvas").as<Controls::Image>();
             auto source = canvas.Source().try_as<Media::Imaging::WriteableBitmap>();
