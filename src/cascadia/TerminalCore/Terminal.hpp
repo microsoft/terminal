@@ -87,7 +87,9 @@ public:
                vkey != VK_RSHIFT &&
                vkey != VK_LWIN &&
                vkey != VK_RWIN &&
-               vkey != VK_SNAPSHOT;
+               vkey != VK_SNAPSHOT &&
+               // GH#5366 - browser, volume, media and app-launch keys don't type any text, so they shouldn't scroll the viewport either.
+               (vkey < VK_BROWSER_BACK || vkey > VK_LAUNCH_APP2);
     }
 
     Terminal();
