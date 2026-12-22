@@ -2377,7 +2377,7 @@
           ]
         },
         "keys": {
-          "description": "Defines the key combinations used to call the command. It must be composed of...\n -any number of modifiers (ctrl/alt/shift)\n -a non-modifier key",
+          "description": "A single key combination, such as ctrl+shift+v. To bind multiple shortcuts to the same action, add a separate keybinding for each shortcut with the same id.",
           "oneOf": [
             {
               "$ref": "#/$defs/KeyChordSegment"
@@ -2387,6 +2387,7 @@
                 "$ref": "#/$defs/KeyChordSegment"
               },
               "minItems": 1,
+              "maxItems": 1,
               "type": "array"
             }
           ]
