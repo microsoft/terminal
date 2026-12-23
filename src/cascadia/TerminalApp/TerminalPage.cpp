@@ -3592,7 +3592,7 @@ namespace winrt::TerminalApp::implementation
         co_return pkgList;
     }
 
-    Windows::Foundation::IAsyncAction TerminalPage::_SearchMissingCommandHandler(const IInspectable /*sender*/, const Microsoft::Terminal::Control::SearchMissingCommandEventArgs args)
+    Windows::Foundation::IAsyncAction TerminalPage::_SearchMissingCommandHandler(const IInspectable& /*sender*/, const Microsoft::Terminal::Control::SearchMissingCommandEventArgs args)
     {
         if (!Feature_QuickFix::IsEnabled())
         {
