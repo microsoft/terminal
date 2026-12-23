@@ -1018,6 +1018,15 @@
     <value>Size of the font in points.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Line height in pixels.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Use Windows Console font sizing</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Instead of setting a font scale in points, the classic Windows Console scales the font to fit a target line height in pixels. Pairing this with ClearType antialiasing is recommended.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Line height</value>
     <comment>Header for a control that sets the text line height.</comment>

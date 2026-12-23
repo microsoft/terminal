@@ -294,7 +294,8 @@
                 The cards below only apply to the default appearance.
                 Group them in a single group to avoid phantom spacing when collapsed.
             -->
-            <StackPanel Margin="0,4,0,0"
+            <StackPanel Margin="0,2,0,0"
+                        Spacing="0"
                         Style="{StaticResource SettingsStackStyle}"
                         Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
                 <!--  Font Face  -->
@@ -307,7 +308,7 @@
                                         x:Uid="Profile_FontFace"
                                         Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
 
-                        <StackPanel Margin="0,8,0,0">
+                        <StackPanel Spacing="4">
                             <StackPanel Style="{StaticResource SettingControlStackStyle}">
                                 <AutoSuggestBox x:Uid="Profile_FontFaceBox"
                                                 GotFocus="FontFaceBox_GotFocus"
@@ -329,7 +330,7 @@
                     </local:SettingsCard>
                     <local:SettingsCard x:Name="MissingFontFaces"
                                         x:Uid="Profile_MissingFontFaces"
-                                        Margin="0,6,0,0"
+                                        Margin="0,2,0,0"
                                         search:Ignore="True"
                                         Background="{ThemeResource SettingContainerErrorSeverityBackgroundBrush}"
                                         Description="{x:Bind Appearance.MissingFontFaces, Mode=OneWay}"
@@ -344,7 +345,7 @@
                     </local:SettingsCard>
                     <local:SettingsCard x:Name="ProportionalFontFaces"
                                         x:Uid="Profile_ProportionalFontFaces"
-                                        Margin="0,6,0,0"
+                                        Margin="0,2,0,0"
                                         search:Ignore="True"
                                         Background="{ThemeResource SettingContainerWarningSeverityBackgroundBrush}"
                                         Description="{x:Bind Appearance.ProportionalFontFaces, Mode=OneWay}"
@@ -360,27 +361,48 @@
                 </StackPanel>
 
                 <!--  Font Size  -->
-                <local:SettingsCard x:Name="FontSize"
-                                    x:Uid="Profile_FontSize"
-                                    Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
-                    <StackPanel Style="{StaticResource SettingControlStackStyle}">
-                        <muxc:NumberBox x:Name="_fontSizeBox"
-                                        x:Uid="Profile_FontSizeBox"
-                                        LargeChange="10"
-                                        Maximum="128"
-                                        Minimum="1"
-                                        SmallChange="1"
-                                        Style="{StaticResource NumberBoxSettingStyle}"
-                                        Value="{x:Bind Appearance.FontSize, Mode=TwoWay}" />
-                        <local:SettingResetButton SettingName="FontSize"
-                                                  Target="{x:Bind Appearance}" />
-                    </StackPanel>
-                </local:SettingsCard>
+                <local:SettingsExpander x:Name="FontSize"
+                                        x:Uid="Profile_FontSize"
+                                        Margin="0,2,0,0"
+                                        Description="{x:Bind Appearance.FontSizeDescription, Mode=OneWay}"
+                                        IsExpanded="True">
+                    <local:SettingsExpander.Content>
+                        <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                            <muxc:NumberBox x:Name="_fontSizeBox"
+                                            x:Uid="Profile_FontSizeBox"
+                                            LargeChange="10"
+                                            Maximum="128"
+                                            Minimum="1"
+                                            SmallChange="1"
+                                            Style="{StaticResource NumberBoxSettingStyle}"
+                                            Value="{x:Bind Appearance.FontSize, Mode=TwoWay}" />
+                            <local:SettingResetButton SettingName="FontSize"
+                                                      Target="{x:Bind Appearance}" />
+                        </StackPanel>
+                    </local:SettingsExpander.Content>
+                    <local:SettingsExpander.Items>
+                        <local:SettingsCard ContentAlignment="Left">
+                            <StackPanel Orientation="Vertical">
+                                <CheckBox x:Name="ConhostFontSize"
+                                          x:Uid="Profile_ConhostFontSize"
+                                          search:Label="True"
+                                          IsChecked="{x:Bind Appearance.ConhostFontSize, Mode=TwoWay}" />
+                                <TextBlock x:Uid="Profile_ConhostFontSizeDescription"
+                                           Margin="28,0,0,4"
+                                           FontSize="{ThemeResource SettingsCardDescriptionFontSize}"
+                                           Style="{ThemeResource SecondaryTextBlockStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </local:SettingsCard>
+                    </local:SettingsExpander.Items>
+                </local:SettingsExpander>
 
                 <!--  Line Height  -->
                 <local:SettingsCard x:Name="LineHeight"
                                     x:Uid="Profile_LineHeight"
-                                    Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
+                                    Margin="0,2,0,0"
+                                    Style="{StaticResource ExpanderAlignedSettingsCardStyle}"
+                                    Visibility="{x:Bind mtu:Converters.InvertedBooleanToVisibility(Appearance.ConhostFontSize), Mode=OneWay}">
                     <StackPanel Style="{StaticResource SettingControlStackStyle}">
                         <muxc:NumberBox x:Name="_lineHeightBox"
                                         x:Uid="Profile_LineHeightBox"
@@ -398,6 +420,7 @@
                 <!--  Cell Width  -->
                 <local:SettingsCard x:Name="CellWidth"
                                     x:Uid="Profile_CellWidth"
+                                    Margin="0,2,0,0"
                                     Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                     <StackPanel Style="{StaticResource SettingControlStackStyle}">
                         <muxc:NumberBox x:Name="_cellWidthBox"
@@ -416,6 +439,7 @@
                 <!--  Font Weight  -->
                 <local:SettingsCard x:Name="FontWeight"
                                     x:Uid="Profile_FontWeight"
+                                    Margin="0,2,0,0"
                                     Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                     <StackPanel>
                         <StackPanel Style="{StaticResource SettingControlStackStyle}">
@@ -455,7 +479,7 @@
             </StackPanel>
             <local:SettingsExpander x:Name="FontAxes"
                                     x:Uid="Profile_FontAxes"
-                                    Margin="0,4,0,0">
+                                    Margin="0,2,0,0">
                 <local:SettingsExpander.Content>
                     <local:SettingResetButton SettingName="FontAxes"
                                               Target="{x:Bind Appearance}" />
@@ -488,7 +512,7 @@
             </local:SettingsExpander>
             <local:SettingsExpander x:Name="FontFeatures"
                                     x:Uid="Profile_FontFeatures"
-                                    Margin="0,4,0,0">
+                                    Margin="0,2,0,0">
                 <local:SettingsExpander.Content>
                     <local:SettingResetButton SettingName="FontFeatures"
                                               Target="{x:Bind Appearance}" />
@@ -523,7 +547,7 @@
             <!--  Builtin Glyphs  -->
             <local:SettingsCard x:Name="EnableBuiltinGlyphs"
                                 x:Uid="Profile_EnableBuiltinGlyphs"
-                                Margin="0,4,0,0"
+                                Margin="0,2,0,0"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ToggleSwitch VerticalAlignment="Center"
@@ -537,7 +561,7 @@
             <!--  Color Glyphs  -->
             <local:SettingsCard x:Name="EnableColorGlyphs"
                                 x:Uid="Profile_EnableColorGlyphs"
-                                Margin="0,4,0,0"
+                                Margin="0,2,0,0"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ToggleSwitch VerticalAlignment="Center"
@@ -551,7 +575,7 @@
             <!--  Retro Terminal Effect  -->
             <local:SettingsCard x:Name="RetroTerminalEffect"
                                 x:Uid="Profile_RetroTerminalEffect"
-                                Margin="0,4,0,0"
+                                Margin="0,2,0,0"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ToggleSwitch VerticalAlignment="Center"
@@ -565,7 +589,7 @@
             <!--  Adjust Indistinguishable Colors  -->
             <local:SettingsCard x:Name="AdjustIndistinguishableColors"
                                 x:Uid="Profile_AdjustIndistinguishableColors"
-                                Margin="0,4,0,0"
+                                Margin="0,2,0,0"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ComboBox AutomationProperties.AccessibilityView="Content"
@@ -582,9 +606,11 @@
         <!--  Grouping: Cursor  -->
         <TextBlock x:Uid="Profile_CursorHeader"
                    Style="{StaticResource TextBlockSubHeaderStyle}" />
-        <StackPanel Style="{StaticResource SettingsStackStyle}">
+        <StackPanel Spacing="0"
+                    Style="{StaticResource SettingsStackStyle}">
             <local:SettingsCard x:Name="CursorBlinking"
                                 x:Uid="Profile_CursorBlinking"
+                                Margin="0,0,0,2"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}"
                                 Visibility="{x:Bind Appearance.IsDefault, Mode=OneWay}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
@@ -599,6 +625,7 @@
             <!--  Cursor Shape  -->
             <local:SettingsCard x:Name="CursorShape"
                                 x:Uid="Profile_CursorShape"
+                                Margin="0,0,0,2"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <StackPanel Style="{StaticResource SettingControlStackStyle}">
                     <ComboBox AutomationProperties.AccessibilityView="Content"
@@ -614,6 +641,7 @@
             <!--  Cursor Height  -->
             <local:SettingsCard x:Name="CursorHeight"
                                 x:Uid="Profile_CursorHeight"
+                                Margin="0,0,0,2"
                                 IsEnabled="{x:Bind IsVintageCursor, Mode=OneWay}"
                                 Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
                 <Grid Style="{StaticResource CustomSliderControlGridStyle}">
@@ -669,8 +697,7 @@
             <local:SettingsExpander x:Name="BackgroundImageContainer"
                                     x:Uid="Profile_BackgroundImage">
                 <local:SettingsExpander.Content>
-                    <StackPanel Margin="0,8,0,0"
-                                Orientation="Vertical">
+                    <StackPanel Spacing="4">
                         <StackPanel Style="{StaticResource SettingControlStackStyle}">
                             <TextBox x:Uid="Profile_BackgroundImageBox"
                                      IsEnabled="{x:Bind mtu:Converters.InvertBoolean(Appearance.UseDesktopBGImage), Mode=OneWay}"
@@ -690,7 +717,6 @@
                         </StackPanel>
                         <CheckBox x:Name="UseDesktopImageCheckBox"
                                   x:Uid="Profile_UseDesktopImage"
-                                  Margin="0,4,0,0"
                                   IsChecked="{x:Bind Appearance.UseDesktopBGImage, Mode=TwoWay}" />
                     </StackPanel>
                 </local:SettingsExpander.Content>
