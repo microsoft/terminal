@@ -1304,6 +1304,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
     }
 
     // Method Description:
+    // - Returns the accumulated font size delta applied to the control.
+    // Arguments:
+    // - <none>
+    // Return Value:
+    // - The current accumulated font size delta.
+    float ControlCore::FontSizeDelta() const noexcept
+    {
+        return _accumulatedFontSizeDelta;
+    }
+
+    // Method Description:
     // - Process a resize event that was initiated by the user. This can either
     //   be due to the user resizing the window (causing the swapchain to
     //   resize) or due to the DPI changing (causing us to need to resize the

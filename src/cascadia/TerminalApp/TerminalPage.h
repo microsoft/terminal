@@ -568,6 +568,8 @@ namespace winrt::TerminalApp::implementation
         void _PreviewColorScheme(const Microsoft::Terminal::Settings::Model::SetColorSchemeArgs& args);
         void _PreviewAdjustOpacity(const Microsoft::Terminal::Settings::Model::AdjustOpacityArgs& args);
         void _PreviewSendInput(const Microsoft::Terminal::Settings::Model::SendInputArgs& args);
+        void _PreviewAdjustFontSize(const Microsoft::Terminal::Settings::Model::AdjustFontSizeArgs& args);
+        void _PreviewResetFontSize();
 
         winrt::Microsoft::Terminal::Settings::Model::ActionAndArgs _lastPreviewedAction{ nullptr };
         std::vector<std::function<void()>> _restorePreviewFuncs{};

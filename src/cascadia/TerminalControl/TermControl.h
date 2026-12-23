@@ -131,6 +131,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void AdjustFontSize(float fontSizeDelta);
         void ResetFontSize();
+        float FontSizeDelta() const noexcept;
         winrt::Windows::Foundation::Size GetFontSize() const;
 
         void WriteInputString(const winrt::hstring& wstr, WriteInputStringType type);

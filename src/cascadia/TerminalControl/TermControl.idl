@@ -145,6 +145,7 @@ namespace Microsoft.Terminal.Control
 
         void AdjustFontSize(Single fontSizeDelta);
         void ResetFontSize();
+        Single FontSizeDelta { get; };
 
         void ToggleShaderEffects();
         Boolean RawWriteKeyEvent(UInt16 vkey, UInt16 scanCode, Microsoft.Terminal.Core.ControlKeyStates modifiers, Boolean keyDown);
