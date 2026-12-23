@@ -71,11 +71,19 @@ int AppCommandlineArgs::ParseCommand(const Commandline& command)
 
         // attempt to parse the commandline prefix of the form [options][subcommand]
         _app.parse(args);
+
         auto remainingParams = _app.remaining_size();
+        const auto noCommandsProvided = _noCommandsProvided();
+
+        // Below, if noCommandsProvided is true, a commandline without subcommands gets
+        // turned into a new-tab action. However, it's only an "explicit" request for a tab
+        // (_hasExplicitActions), if it has additional arguments (e.g. `-d .` or `pwsh.exe`).
+        // Otherwise, it's just a default tab (e.g. `wt -w name`).
+        _hasExplicitActions |= !noCommandsProvided || remainingParams != 0;
 
         // If we parsed the commandline, and _no_ subcommands were provided, try
         // parse the remaining suffix as a "new-tab" command.
-        if (_noCommandsProvided())
+        if (noCommandsProvided)
         {
             _newTabCommand.subcommand->parse(args);
             remainingParams = _newTabCommand.subcommand->remaining_size();
@@ -970,6 +978,11 @@ std::vector<ActionAndArgs>& AppCommandlineArgs::GetStartupActions()
     return _startupActions;
 }
 
+bool AppCommandlineArgs::HasExplicitActions() const noexcept
+{
+    return _hasExplicitActions;
+}
+
 // Method Description:
 // - Get the string of text that should be displayed to the user on exit. This
 //   is usually helpful for cases where the user entered some sort of invalid
@@ -1189,6 +1202,7 @@ void AppCommandlineArgs::FullResetState()
     _currentCommandline = nullptr;
     _launchMode = std::nullopt;
     _startupActions.clear();
+    _hasExplicitActions = false;
     _exitMessage = "";
     _shouldExitEarly = false;
 
