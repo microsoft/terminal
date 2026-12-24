@@ -2184,6 +2184,17 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         _core->AdjustFontSize(fontSizeDelta);
     }
 
+    // Method Description:
+    // - Returns the accumulated font size delta applied to the terminal control.
+    // Arguments:
+    // - <none>
+    // Return Value:
+    // - The current accumulated font size delta.
+    float TermControl::FontSizeDelta() const noexcept
+    {
+        return _core->FontSizeDelta();
+    }
+
     void TermControl::_ScrollbarChangeHandler(const Windows::Foundation::IInspectable& /*sender*/,
                                               const Controls::Primitives::RangeBaseValueChangedEventArgs& args)
     {

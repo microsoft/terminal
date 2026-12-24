@@ -50,6 +50,8 @@ namespace winrt::TerminalApp::implementation
         case ShortcutAction::SetColorScheme:
         case ShortcutAction::AdjustOpacity:
         case ShortcutAction::SendInput:
+        case ShortcutAction::AdjustFontSize:
+        case ShortcutAction::ResetFontSize:
         {
             _RunRestorePreviews();
             break;
@@ -153,6 +155,49 @@ namespace winrt::TerminalApp::implementation
         });
     }
 
+    void TerminalPage::_PreviewAdjustFontSize(const Settings::Model::AdjustFontSizeArgs& args)
+    {
+        if (!args)
+        {
+            return;
+        }
+
+        // Restore any previous preview first so switching between font size commands does not accumulate deltas.
+        _RunRestorePreviews();
+
+        _ApplyToActiveControls([&](const auto& control) {
+            const auto originalDelta{ control.FontSizeDelta() };
+            control.AdjustFontSize(args.Delta());
+
+            _restorePreviewFuncs.emplace_back([control, originalDelta]() {
+                const auto deltaToRestore = originalDelta - control.FontSizeDelta();
+                if (deltaToRestore != 0.f)
+                {
+                    control.AdjustFontSize(deltaToRestore);
+                }
+            });
+        });
+    }
+
+    void TerminalPage::_PreviewResetFontSize()
+    {
+        // Restore any previous preview first so Esc returns to the pre-palette zoom level.
+        _RunRestorePreviews();
+
+        _ApplyToActiveControls([&](const auto& control) {
+            const auto originalDelta{ control.FontSizeDelta() };
+            control.ResetFontSize();
+
+            _restorePreviewFuncs.emplace_back([control, originalDelta]() {
+                const auto deltaToRestore = originalDelta - control.FontSizeDelta();
+                if (deltaToRestore != 0.f)
+                {
+                    control.AdjustFontSize(deltaToRestore);
+                }
+            });
+        });
+    }
+
     void TerminalPage::_PreviewAction(const Settings::Model::ActionAndArgs& args)
     {
         switch (args.Action())
@@ -165,6 +210,12 @@ namespace winrt::TerminalApp::implementation
             break;
         case ShortcutAction::SendInput:
             _PreviewSendInput(args.Args().try_as<SendInputArgs>());
+            break;
+        case ShortcutAction::AdjustFontSize:
+            _PreviewAdjustFontSize(args.Args().try_as<AdjustFontSizeArgs>());
+            break;
+        case ShortcutAction::ResetFontSize:
+            _PreviewResetFontSize();
             break;
         default:
             _EndPreview();
