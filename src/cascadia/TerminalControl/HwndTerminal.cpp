@@ -546,7 +546,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
         auto handled = _core->TrySendKeyEvent(vkey, scanCode, getControlKeyState(), keyDown);
         if (keyDown)
         {
-            if (handled)
+            if (handled && scanCode)
             {
                 til::at(_suppressedScanCodes, _suppressedScanCodeIndex++ & 3) = scanCode;
             }
@@ -572,7 +572,7 @@ struct HwndTerminal : public Microsoft::Console::Types::IControlAccessibilityInf
 
     HRESULT SendCharEvent(wchar_t ch, WORD scanCode, WORD flags)
     {
-        if (std::find(_suppressedScanCodes.begin(), _suppressedScanCodes.end(), scanCode) != _suppressedScanCodes.end())
+        if (scanCode && std::find(_suppressedScanCodes.begin(), _suppressedScanCodes.end(), scanCode) != _suppressedScanCodes.end())
         {
             return S_OK;
         }
@@ -696,7 +696,7 @@ private:
     bool _focused{ false };
 
     std::array<WORD, 4> _suppressedScanCodes{};
-    size_t _suppressedScanCodeIndex;
+    size_t _suppressedScanCodeIndex{};
 
     void _scrollPositionChanged(const MT::Control::implementation::CoreScrollPositionUpdate& update)
     {
