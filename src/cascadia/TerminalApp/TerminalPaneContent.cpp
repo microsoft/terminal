@@ -189,7 +189,7 @@ namespace winrt::TerminalApp::implementation
     safe_void_coroutine TerminalPaneContent::_controlConnectionStateChangedHandler(const winrt::Windows::Foundation::IInspectable& sender,
                                                                                    const winrt::Windows::Foundation::IInspectable& args)
     {
-        ConnectionStateChanged.raise(sender, args);
+        ConnectionStateChanged.raise(*this, args);
         auto newConnectionState = ConnectionState::Closed;
         if (const auto coreState = sender.try_as<ICoreState>())
         {
