@@ -365,7 +365,7 @@ Here's the AppxManifest we're using:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<Package xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap">
+<Package xmlns:rescap="https://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns="https://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="https://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap">
 
   <Identity Name="TerminalApp.Unit.Tests.Package"
           ProcessorArchitecture="neutral"
