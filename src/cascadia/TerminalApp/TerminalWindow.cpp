@@ -206,6 +206,20 @@ namespace winrt::TerminalApp::implementation
             _root->SetStartupActions(_settingsStartupArgs);
         }
 
+        // GH#14932: Track whether this window was launched with no explicit
+        // commandline arguments, persisted layout, startup connection/content,
+        // or custom startupActions. When elevating the default profile on such
+        // a launch with session persistence enabled, we should launch the
+        // elevated Terminal without arguments so it can restore its own
+        // persisted session instead of spawning an extra window or tab.
+        const auto isImplicitDefaultStartup = !_startupConnection &&
+                                              _initialContentArgs.empty() &&
+                                              !LoadPersistedLayout() &&
+                                              _appArgs &&
+                                              !_hasCommandLineArguments &&
+                                              !_gotSettingsStartupActions;
+        _root->SetIsImplicitDefaultStartup(isImplicitDefaultStartup);
+
         _root->SetSettings(_settings, false); // We're on our UI thread right now, so this is safe
         _root->Loaded({ get_weak(), &TerminalWindow::_OnLoaded });
         _root->Initialized({ get_weak(), &TerminalWindow::_pageInitialized });
