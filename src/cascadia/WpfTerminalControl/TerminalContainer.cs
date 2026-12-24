@@ -30,6 +30,8 @@ namespace Microsoft.Terminal.Wpf
 
         private NativeMethods.NullaryCallback pasteRequestedCallback;
 
+        private NativeMethods.SizeCallback connectionSizeCallback;
+
         private DispatcherWrapper dispatcherWrapper;
 
         // These callbacks are provided to CreateTerminal so that the terminal
@@ -377,7 +379,9 @@ namespace Microsoft.Terminal.Wpf
             this.scrollCallback = this.OnScroll;
             this.writeCallback = this.OnWrite;
             this.pasteRequestedCallback = this.OnPasteRequested;
+            this.connectionSizeCallback = this.OnConnectionSizeChanged;
 
+            NativeMethods.TerminalRegisterConnectionSizeChangedCallback(this.terminal, this.connectionSizeCallback);
             NativeMethods.TerminalRegisterCopyToClipboardCallback(this.terminal, this.clipboardCallback);
             NativeMethods.TerminalRegisterPasteRequestedCallback(this.terminal, this.pasteRequestedCallback);
             NativeMethods.TerminalRegisterScrollCallback(this.terminal, this.scrollCallback);
@@ -525,6 +529,11 @@ namespace Microsoft.Terminal.Wpf
         private void OnPasteRequested()
         {
             this.Dispatcher.InvokeAsync(() => this.PasteFromClipboard());
+        }
+
+        private void OnConnectionSizeChanged(NativeMethods.TilSize dimensions)
+        {
+            this.Connection?.Resize((uint)dimensions.Y, (uint)dimensions.X);
         }
     }
 }
