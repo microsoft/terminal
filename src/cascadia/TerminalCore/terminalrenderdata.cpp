@@ -216,6 +216,12 @@ void Terminal::UnlockConsole() noexcept
     _readWriteLock.unlock();
 }
 
+std::wstring_view Terminal::GetWordDelimiters() const noexcept
+{
+    _assertLocked();
+    return _wordDelimiters;
+}
+
 bool Terminal::IsUiaDataInitialized() const noexcept
 {
     // GH#11135: Windows Terminal needs to create and return an automation peer
