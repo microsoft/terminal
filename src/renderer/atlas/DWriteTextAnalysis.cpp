@@ -248,4 +248,3 @@ HRESULT TextAnalysisBidiSink::SetNumberSubstitution(UINT32 textPosition, UINT32 
 {
     return E_NOTIMPL;
 }
-

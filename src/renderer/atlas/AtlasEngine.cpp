@@ -485,23 +485,23 @@ CATCH_RETURN()
 
 constexpr bool isBidiControl(const wchar_t wch) noexcept
 {
-        return wch == L'\u061C' ||                 // ALM
-               (wch >= L'\u200E' && wch <= L'\u200F') || // LRM, RLM
-               (wch >= L'\u202A' && wch <= L'\u202E') || // LRE, RLE, PDF, LRO, RLO
-               (wch >= L'\u2066' && wch <= L'\u2069');   // LRI, RLI, FSI, PDI
+    return wch == L'\u061C' || // ALM
+           (wch >= L'\u200E' && wch <= L'\u200F') || // LRM, RLM
+           (wch >= L'\u202A' && wch <= L'\u202E') || // LRE, RLE, PDF, LRO, RLO
+           (wch >= L'\u2066' && wch <= L'\u2069'); // LRI, RLI, FSI, PDI
 }
 
 // True if the character can make a row take the bidi path: a strong right-to-left
 // character, or an explicit directional formatting character.
 constexpr bool isBidiRelevant(const wchar_t wch) noexcept
 {
-    return (wch >= 0x0590 && wch <= 0x08FF) ||  // Hebrew, Arabic incl. U+061C, Syriac, Thaana, ...
-           (wch >= 0xFB1D && wch <= 0xFDFF) ||  // presentation forms A
-           (wch >= 0xFE70 && wch <= 0xFEFF) ||  // presentation forms B
-           (isBidiControl(wch))             ||
-           wch == 0xD802                    ||  // lead surrogate of U+10800..U+10FFF (non-BMP RTL)
-           wch == 0xD803                    ||  
-           wch == 0xD83A                    ||
+    return (wch >= 0x0590 && wch <= 0x08FF) || // Hebrew, Arabic incl. U+061C, Syriac, Thaana, ...
+           (wch >= 0xFB1D && wch <= 0xFDFF) || // presentation forms A
+           (wch >= 0xFE70 && wch <= 0xFEFF) || // presentation forms B
+           (isBidiControl(wch)) ||
+           wch == 0xD802 || // lead surrogate of U+10800..U+10FFF (non-BMP RTL)
+           wch == 0xD803 ||
+           wch == 0xD83A ||
            wch == 0xD83B;
 }
 
@@ -1010,7 +1010,7 @@ void AtlasEngine::_analyzeBidi()
     _patchControlLevels();
 }
 
-void AtlasEngine::_patchControlLevels()
+void AtlasEngine::_patchControlLevels() noexcept
 {
     const size_t textLength = _api.bufferLine.size();
     for (size_t i = 1; i < textLength; ++i)
@@ -1125,7 +1125,7 @@ void AtlasEngine::_emitBidiUnits(ShapedRow& row)
 
 void AtlasEngine::_mapBuiltinGlyphsBidi(size_t offBeg, size_t offEnd)
 {
-    auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
+    const auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
     const auto shift = gsl::narrow_cast<u8>(row.lineRendition != LineRendition::SingleWidth);
     const auto colors = _p.foregroundBitmap.begin() + _p.colorBitmapRowStride * _api.lastPaintBufferLineCoord.y;
     const auto base = reinterpret_cast<const u16*>(_api.bufferLineShaped.data());
@@ -1175,8 +1175,7 @@ void AtlasEngine::_mapRegularTextBidi(size_t offBeg, size_t offEnd)
     }
 }
 
-void AtlasEngine::_shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength,
-    const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine)
+void AtlasEngine::_shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength, const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine)
 {
     auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
 
@@ -1470,7 +1469,7 @@ void AtlasEngine::_mapRegularText(size_t offBeg, size_t offEnd)
                     }
                 }
                 else
-                { 
+                {
                     _mapComplex(mappedFontFace, idx, complexityLength, row, _api.bufferLine);
                 }
             }

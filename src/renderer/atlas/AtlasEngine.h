@@ -88,12 +88,11 @@ namespace Microsoft::Console::Render::Atlas
         void _mapLineSegments();
 
         void _analyzeBidi();
-        void _patchControlLevels();
+        void _patchControlLevels() noexcept;
         void _buildBufferLineShaped();
         void _mapRegularTextBidi(size_t offBeg, size_t offEnd);
         void _mapBuiltinGlyphsBidi(size_t offBeg, size_t offEnd);
-        void _shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength,
-            const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine);
+        void _shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength, const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine);
         void _mergeBidiFragments();
         void _emitBidiUnits(ShapedRow& row);
 
