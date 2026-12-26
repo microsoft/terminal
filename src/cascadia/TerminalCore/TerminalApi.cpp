@@ -100,10 +100,10 @@ void Terminal::SetWindowTitle(const std::wstring_view title)
     }
 }
 
-CursorType Terminal::GetUserDefaultCursorStyle() const noexcept
+std::pair<CursorType, bool> Terminal::GetUserDefaultCursorStyle() const noexcept
 {
     _assertLocked();
-    return _defaultCursorShape;
+    return { _defaultCursorShape, _defaultCursorBlinking };
 }
 
 bool Terminal::ResizeWindow(const til::CoordType width, const til::CoordType height)
@@ -244,7 +244,8 @@ void Terminal::UseAlternateScreenBuffer(const TextAttribute& attrs)
     _assertLocked();
 
     // the new alt buffer is exactly the size of the viewport.
-    _altBufferSize = _mutableViewport.Dimensions();
+    // Using the active viewport ensures that re-entering the alt buffer doesn't use the stale main viewport dimensions.
+    _altBufferSize = _GetMutableViewport().Dimensions();
 
     const auto cursorSize = _mainBuffer->GetCursor().GetSize();
 
@@ -414,7 +415,10 @@ void Terminal::NotifyBufferRotation(const int delta)
     }
 
     // manually erase our pattern intervals since the locations have changed now
-    _patternIntervalTree = {};
+    if (!_patternIntervalTree.empty())
+    {
+        _patternIntervalTree = {};
+    }
 
     const auto oldScrollOffset = _scrollOffset;
     _PreserveUserScrollOffset(delta);

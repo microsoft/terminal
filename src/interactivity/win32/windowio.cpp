@@ -130,6 +130,11 @@ void HandleKeyEvent(const HWND hWnd,
     const BOOL bKeyDown = WI_IsFlagClear(lParam, KEY_TRANSITION_UP);
     const bool IsCharacterMessage = (Message == WM_CHAR || Message == WM_SYSCHAR || Message == WM_DEADCHAR || Message == WM_SYSDEADCHAR);
 
+    // If a composition just ended, its text is still queued up inside TSF. Write it to the
+    // input buffer now, so that a key the IME passed on to us can't reach the input buffer
+    // before the text it finalized. GH#20244
+    g.tsf.FlushPendingComposition();
+
     // Make sure we retrieve the key info first, or we could chew up
     // unneeded space in the key info table if we bail out early.
     if (IsCharacterMessage)
@@ -752,8 +757,7 @@ BOOL HandleMouseEvent(const SCREEN_INFORMATION& ScreenInfo,
         }
         else if (Message == WM_MBUTTONDOWN)
         {
-            ServiceLocator::LocateConsoleControl<Microsoft::Console::Interactivity::Win32::ConsoleControl>()
-                ->EnterReaderModeHelper(ServiceLocator::LocateConsoleWindow()->GetWindowHandle());
+            User32::Instance().EnterReaderModeHelper(ServiceLocator::LocateConsoleWindow()->GetWindowHandle());
         }
         else if (Message == WM_MOUSEMOVE)
         {
@@ -959,6 +963,8 @@ DWORD WINAPI ConsoleInputThreadProcWin32(LPVOID /*lpParameter*/)
 
     ServiceLocator::LocateGlobals().hConsoleInputInitEvent.SetEvent();
 
+    const auto& user32 = User32::Instance();
+
     for (;;)
     {
         MSG msg;
@@ -988,7 +994,7 @@ DWORD WINAPI ConsoleInputThreadProcWin32(LPVOID /*lpParameter*/)
         //      so they can be faithfully represented as a user "typing" into the client application. The vision would be we leverage the knowledge from
         //      clipboard to build a transcoder capable of doing the reverse at this point so TranslateMessage would be completely unnecessary for us.
         // Until that future point in time.... this is LOAD BEARING CODE and should not be hastily modified or removed!
-        if (!ServiceLocator::LocateConsoleControl<Microsoft::Console::Interactivity::Win32::ConsoleControl>()->TranslateMessageEx(&msg, TM_POSTCHARBREAKS))
+        if (!user32.TranslateMessageEx(&msg, TM_POSTCHARBREAKS))
         {
             DispatchMessageW(&msg);
         }

@@ -20,6 +20,7 @@ namespace Microsoft.Terminal.Wpf
     public partial class TerminalControl : UserControl
     {
         private int accumulatedDelta = 0;
+        private bool internalScrollbarUpdate;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TerminalControl"/> class.
@@ -29,7 +30,6 @@ namespace Microsoft.Terminal.Wpf
             this.InitializeComponent();
 
             this.termContainer.TerminalScrolled += this.TermControl_TerminalScrolled;
-            this.termContainer.UserScrolled += this.TermControl_UserScrolled;
             this.scrollbar.MouseWheel += this.Scrollbar_MouseWheel;
 
             this.GotFocus += this.TerminalControl_GotFocus;
@@ -72,6 +72,18 @@ namespace Microsoft.Terminal.Wpf
         }
 
         /// <summary>
+        /// Gets the selected text in the terminal, if there is any. If there is none, returns an empty string.
+        /// </summary>
+        /// <returns>Selected text, empty string if no content is selected.</returns>
+        public string SelectedText => this.termContainer.GetSelectedText();
+
+        /// <summary>
+        /// Gets a value indicating whether the terminal contains an active selection.
+        /// </summary>
+        /// <returns>true if there is an active selection; otherwise, false.</returns>
+        public bool IsSelectionActive => this.termContainer.IsSelectionActive();
+
+        /// <summary>
         /// Sets the theme for the terminal. This includes font family, size, color, as well as background and foreground colors.
         /// </summary>
         /// <param name="theme">The color theme to use in the terminal.</param>
@@ -103,13 +115,25 @@ namespace Microsoft.Terminal.Wpf
         }
 
         /// <summary>
-        /// Gets the selected text in the terminal, clearing the selection. Otherwise, returns an empty string.
+        /// Gets the selected text in the terminal, if there is any. If there is none, returns an empty string.
         /// </summary>
         /// <returns>Selected text, empty string if no content is selected.</returns>
+        /// <remarks>New code should prefer the property accessor SelectedText.</remarks>
         public string GetSelectedText()
         {
             return this.termContainer.GetSelectedText();
         }
+
+        /// <summary>
+        /// Copies the selected text, if there is any, to the system clipboard.
+        /// </summary>
+        public void CopySelectionToClipboard() => this.termContainer.CopySelectionToClipboard();
+
+        /// <summary>
+        /// Reads the text or a list of files on the system clipboard and inserts it into
+        /// the input buffer of the terminal.
+        /// </summary>
+        public void PasteFromClipboard() => this.termContainer.PasteFromClipboard();
 
         /// <summary>
         /// Resizes the terminal to the specified rows and columns.
@@ -242,13 +266,9 @@ namespace Microsoft.Terminal.Wpf
 
         private void Scrollbar_MouseWheel(object sender, MouseWheelEventArgs e)
         {
-            this.TermControl_UserScrolled(sender, e.Delta);
-        }
-
-        private void TermControl_UserScrolled(object sender, int delta)
-        {
+            // WPF scrollbars do not natively support wheel events, apparently, so we do this ourselves.
             var lineDelta = 120 / SystemParameters.WheelScrollLines;
-            this.accumulatedDelta += delta;
+            this.accumulatedDelta += e.Delta;
 
             if (this.accumulatedDelta < lineDelta && this.accumulatedDelta > -lineDelta)
             {
@@ -265,21 +285,37 @@ namespace Microsoft.Terminal.Wpf
             });
         }
 
-        private void TermControl_TerminalScrolled(object sender, (int viewTop, int viewHeight, int bufferSize) e)
+        private void TermControl_TerminalScrolled(object sender, (bool applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight) e)
         {
-            this.Dispatcher.InvokeAsync(() =>
+#if DEBUG
+            if (!this.Dispatcher.CheckAccess())
             {
-                this.scrollbar.Minimum = 0;
-                this.scrollbar.Maximum = e.bufferSize - e.viewHeight;
-                this.scrollbar.Value = e.viewTop;
-                this.scrollbar.ViewportSize = e.viewHeight;
-            });
+                throw new Exception("DEVELOPER ERROR: Scroll callback received off main thread.");
+            }
+#endif
+
+            // By contract, the native terminal component dispatches this callback
+            // on our STA.
+            this.internalScrollbarUpdate = true;
+            this.scrollbar.Minimum = 0;
+            this.scrollbar.Maximum = e.bufferHeight - e.viewportHeight;
+            this.scrollbar.ViewportSize = e.viewportHeight;
+            this.scrollbar.LargeChange = Math.Max(e.viewportHeight - 1, 0);
+
+            if (e.applyViewportTop)
+            {
+                this.scrollbar.Value = e.viewportTop;
+            }
+
+            this.internalScrollbarUpdate = false;
         }
 
-        private void Scrollbar_Scroll(object sender, System.Windows.Controls.Primitives.ScrollEventArgs e)
+        private void Scrollbar_ValueChanged(object sender, EventArgs e)
         {
-            var viewTop = (int)e.NewValue;
-            this.termContainer.UserScroll(viewTop);
+            if (!this.internalScrollbarUpdate)
+            {
+                this.termContainer.UserScroll((int)this.scrollbar.Value);
+            }
         }
 
         private class TermControlAutomationPeer : UserControlAutomationPeer

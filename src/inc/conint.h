@@ -29,10 +29,6 @@ namespace Microsoft::Console::Internal
     {
         [[nodiscard]] HRESULT CheckAppModelPolicy(const HANDLE hToken,
                                                   bool& fIsWrongWayBlocked) noexcept;
-
-        [[nodiscard]] HRESULT CheckIntegrityLevelPolicy(const HANDLE hOtherToken,
-                                                        bool& fIsWrongWayBlocked) noexcept;
-
     }
 
     namespace Theming

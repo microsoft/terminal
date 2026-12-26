@@ -54,14 +54,9 @@
     <!-- _locComment_text="{MaxLength=255} App DevStudio" -->
   </DevStudio>
   <ReleaseNotes _locID="App_ReleaseNotes">
-    <!-- _locComment_text="{MaxLength=1500} {Locked=__VERSION_NUMBER__}{Locked=wt.exe}{Locked=Kitty} App Release Note" -->Верзија __VERSION_NUMBER__
+    <!-- _locComment_text="{MaxLength=1500} {Locked=__VERSION_NUMBER__}{Locked=wt.exe}{Locked=Kitty} App Release Note" -->Version __VERSION_NUMBER__
 
-- Коначно, могућност претраге било ког подешавања!
-- Нови својствени едитор ставки пречица на тастатури, акција и командне палете
-- Нова локализација заједнице на српски и украјински језик
-- Подршка за „Kitty” протокол тастатуре који омогућава верно кодирање уноса
-
-За више детаља, молимо вас да посетите нашу GitHub страницу издања.
+Please see our GitHub releases page for additional details.
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->

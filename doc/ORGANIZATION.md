@@ -105,7 +105,6 @@
 	* `Registry.cpp`
 * Connects to our relatively recently extracted renderer LIB to give it data about console state and user prefs
 	* `renderData.cpp`
-	* `renderFontDefaults.cpp`
 * Maintains most of the information about what we should present inside the window on the screen (sizes, dimensions, also holds a text buffer instance and a cursor instance and a selection instance)
 	* `screenInfo.cpp`
 * Handles some aspects of scrolling with the mouse and keyboard
@@ -120,7 +119,6 @@
 	* `Telemetry.cpp`
 	* `Tracing.cpp`
 * Private calls into the Windows Window Manager to perform privileged actions related to the console process (working to eliminate) or for High DPI stuff (also working to eliminate)
-	* `Userprivapi.cpp`
 	* `Windowdpiapi.cpp`
 * Window resizing/layout/management/window messaging loops and all that other stuff that has us interact with Windows to create a visual display surface and control the user interaction entry point
 	* `Window.cpp`

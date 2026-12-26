@@ -56,12 +56,7 @@
   <ReleaseNotes>
     バージョン __VERSION_NUMBER__
 
-- 最後に、任意の設定を検索する機能です。
-- キー バインド、アクション、コマンド パレット エントリ用の新しいネイティブ エディター。
-- セルビア語とウクライナ語への新しいコミュニティ ローカライズ
-- 高忠実度入力エンコード用の "Kitty" キーボード プロトコルのサポート
-
-詳細については、GitHub リリース ページをご覧ください。
+詳細については、GitHub リリースのページをご覧ください。
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->

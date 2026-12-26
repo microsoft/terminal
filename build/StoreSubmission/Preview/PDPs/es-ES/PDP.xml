@@ -54,14 +54,9 @@ Este es un proyecto de fuente abierta y animamos a la comunidad a participar. Pa
     
   </DevStudio>
   <ReleaseNotes>
-    Version __VERSION_NUMBER__
+    Versión __VERSION_NUMBER__
 
-- Por último, la capacidad de buscar cualquier configuración.
-- Nuevo editor nativo para asignaciones de teclas, acciones y entradas de la paleta de comandos.
-- Nuevas localizaciones comunitarias para serbio y ucraniano
-- Soporte para el protocolo de teclado "Kitty" para codificación de entrada de alta fidelidad
-
-Consulta la página de versiones de GitHub para más información.
+Para más información, consulte nuestra página de versiones de GitHub.
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->

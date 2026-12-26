@@ -56,12 +56,7 @@ Il s’agit d’un projet open source et nous vous invitons à participer dans l
   <ReleaseNotes>
     Version __VERSION_NUMBER__
 
-- Enfin, la possibilité de rechercher n’importe quel paramètre !
-- Un nouvel éditeur natif pour les raccourcis clavier, les actions et les entrées de la palette de commandes.
-- De nouvelles localisations communautaires en serbe et en ukrainien
-- Une prise en charge du protocole clavier « Kitty » pour un encodage d’entrée à haute fidélité
-
-Consultez notre page des versions de GitHub pour plus de détails.
+Consultez la page des versions de GitHub pour plus d’informations.
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->

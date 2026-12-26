@@ -54,14 +54,9 @@ Este é um projeto de código aberto e a participação da comunidade é bem-vin
     
   </DevStudio>
   <ReleaseNotes>
-    Version __VERSION_NUMBER__
+    Versão __VERSION_NUMBER__
 
-- Finalmente, a possibilidade de pesquisar qualquer configuração!
-- Um novo editor nativo para combinações de teclas, ações e entradas na paleta de comandos.
-- Novas localizações da comunidade para sérvio e ucraniano
-- Suporte para o protocolo de teclado "Kitty" para codificação de entrada de alta fidelidade
-
-Confira nossa página de lançamentos no GitHub para obter mais detalhes.
+Consulte nossa página de lançamentos do GitHub para obter detalhes adicionais.
   </ReleaseNotes>
   <ScreenshotCaptions>
     <!-- Valid length: 200 character limit, up to 9 elements per platform -->

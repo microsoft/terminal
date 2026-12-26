@@ -42,10 +42,9 @@ public:
     IWaitRoutine& operator=(const IWaitRoutine&) & = delete;
     IWaitRoutine& operator=(IWaitRoutine&&) & = delete;
 
-    virtual const SCREEN_INFORMATION* GetScreenBuffer() const noexcept
-    {
-        return nullptr;
-    }
+    // Waiters that hold a SCREEN_INFORMATION must return it here,
+    // so that they get cancelled before the buffer is deleted.
+    virtual const SCREEN_INFORMATION* GetScreenBuffer() const noexcept = 0;
     virtual void MigrateUserBuffersOnTransitionToBackgroundWait(const void* oldBuffer, void* newBuffer) = 0;
 
     virtual bool Notify(const WaitTerminationReason TerminationReason,

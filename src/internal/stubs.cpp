@@ -14,13 +14,6 @@ using namespace Microsoft::Console::Internal;
     return S_OK;
 }
 
-[[nodiscard]] HRESULT ProcessPolicy::CheckIntegrityLevelPolicy(const HANDLE /*hOtherToken*/,
-                                                               bool& fIsWrongWayBlocked) noexcept
-{
-    fIsWrongWayBlocked = false;
-    return S_OK;
-}
-
 [[nodiscard]] HRESULT Theming::TrySetDarkMode(HWND /*hwnd*/) noexcept
 {
     return S_FALSE;

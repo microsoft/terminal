@@ -345,39 +345,6 @@ const size_t RegistrySerialization::s_GlobalPropMappingsSize = ARRAYSIZE(s_Globa
 }
 
 // Routine Description:
-// - Enumerates the values for the given key
-// Arguments:
-// - hKey - Handle to a registry key
-// - dwIndex - Index of value within this key to return
-// - cbValueLength - Length of the provided value name buffer.
-// - pwszValueName - Value name buffer to be filled with null terminated string name of value.
-// - cbDataLength - Length of the provided value data buffer.
-// - pbData - Value data buffer to be filled based on data type. Will be null terminated for string types. (REG_SZ, REG_MULTI_SZ, REG_EXPAND_SZ)
-// Return Value:
-// - STATUS_SUCCESSFUL or appropriate NTSTATUS reply for registry operations.
-[[nodiscard]] NTSTATUS RegistrySerialization::s_EnumValue(const HKEY hKey,
-                                                          const DWORD dwIndex,
-                                                          const DWORD cbValueLength,
-                                                          _Out_writes_bytes_(cbValueLength) PWSTR const pwszValueName,
-                                                          const DWORD cbDataLength,
-                                                          _Out_writes_bytes_(cbDataLength) BYTE* const pbData)
-{
-    DWORD cchValueName = cbValueLength / sizeof(WCHAR);
-    auto cbData = cbDataLength;
-
-#pragma prefast(suppress : 26015, "prefast doesn't realize that cbData == cbDataLength and cchValueName == cbValueLength/2")
-    const auto result = RegEnumValueW(hKey,
-                                      dwIndex,
-                                      pwszValueName,
-                                      &cchValueName,
-                                      nullptr,
-                                      nullptr,
-                                      pbData,
-                                      &cbData);
-    return NTSTATUS_FROM_WIN32(result);
-}
-
-// Routine Description:
 // - Updates the value in a given key
 // - NOTE: For the console registry, if we're filling a console subkey and the default matches, the subkey copy will be deleted.
 //         We only store settings in subkeys if they differ from the defaults.

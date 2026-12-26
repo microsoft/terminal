@@ -15,7 +15,6 @@
 
 #pragma once
 
-#include "ControlCore.g.h"
 #include "SelectionColor.g.h"
 #include "CommandHistoryContext.g.h"
 
@@ -23,6 +22,8 @@
 #include "../../buffer/out/search.h"
 #include "../../cascadia/TerminalCore/Terminal.hpp"
 #include "../../renderer/inc/FontInfoDesired.hpp"
+
+#include <functional>
 
 namespace Microsoft::Console::Render::Atlas
 {
@@ -76,17 +77,30 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
     };
 
-    struct ControlCore : ControlCoreT<ControlCore>
+    struct CoreScrollPositionUpdate
+    {
+        bool applyViewportTop;
+        int viewportTop;
+        int viewportHeight;
+        int bufferHeight;
+    };
+
+    struct ControlCore : winrt::implements<ControlCore, winrt::Windows::Foundation::IInspectable, ICoreState>
     {
     public:
         ControlCore(Control::IControlSettings settings,
                     Control::IControlAppearance unfocusedAppearance,
-                    TerminalConnection::ITerminalConnection connection);
+                    TerminalConnection::ITerminalConnection connection,
+                    Windows::System::DispatcherQueue dispatcher = nullptr);
         ~ControlCore();
 
         bool Initialize(const float actualWidth,
                         const float actualHeight,
                         const float compositionScale);
+        bool InitializeWithHwnd(const float actualWidth,
+                                const float actualHeight,
+                                const float compositionScale,
+                                const uint64_t hwnd);
         void EnablePainting();
 
         void Detach();
@@ -104,7 +118,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void SetOverrideColorScheme(const Core::ICoreScheme&);
 
         ::Microsoft::Console::Render::Renderer* GetRenderer() const noexcept;
-        uint64_t SwapChainHandle() const;
+        HANDLE SwapChainHandle() const;
         void AttachToNewControl();
 
         void SizeChanged(const float width, const float height);
@@ -122,8 +136,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::color ForegroundColor() const;
         til::color BackgroundColor() const;
 
-        void SendInput(std::wstring_view wstr);
-        void PasteText(const winrt::hstring& hstr);
+        void WriteInputString(const std::wstring_view& str, WriteInputStringType type);
         bool CopySelectionToClipboard(bool singleLine, bool withControlSequences, const CopyFormat formats);
         void SelectAll();
         void ClearSelection();
@@ -144,9 +157,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         void SetHoveredCell(Core::Point terminalPosition);
         void ClearHoveredCell();
-        winrt::hstring GetHyperlink(const Core::Point position) const;
+        std::wstring GetHyperlink(const Core::Point position) const;
         winrt::hstring HoveredUriText() const;
-        Windows::Foundation::IReference<Core::Point> HoveredCell() const;
+        til::rect HoveredHyperlinkRect() const noexcept;
 
         ::Microsoft::Console::Render::IRenderData* GetRenderData() const;
 
@@ -171,7 +184,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         TerminalConnection::ConnectionState ConnectionState() const;
 
         int ScrollOffset();
-        int ViewHeight() const;
+        Core::Size ViewportSize() const;
         int BufferHeight() const;
 
         bool HasSelection() const;
@@ -206,7 +219,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                             const ::Microsoft::Terminal::Core::ControlKeyStates states,
                             const short wheelDelta,
                             const ::Microsoft::Console::VirtualTerminal::TerminalInput::MouseButtonState state);
-        void UserScrollViewport(const int viewTop);
+        void UserScrollViewport(const int viewTop, bool fromScrollBar = false);
+        void ResetCursorBlinkTimeout();
 
         void ClearBuffer(Control::ClearBufferType clearType);
 
@@ -249,6 +263,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void AdjustOpacity(const float opacity, const bool relative);
 
         void WindowVisibilityChanged(const bool showOrHide);
+        void ContentVisibilityChanged(const bool visible);
 
         uint64_t OwningHwnd();
         void OwningHwnd(uint64_t owner);
@@ -262,11 +277,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         bool ShouldShowSelectCommand();
         bool ShouldShowSelectOutput();
 
+        winrt::Windows::Foundation::Size RenderedSize();
+        void ResizeToDimensions(uint32_t width, uint32_t height, winrt::Windows::Foundation::Size& newSizeInPixels);
+
         void PreviewInput(std::wstring_view input);
+
+        using TimerHandle = ::Microsoft::Console::Render::TimerHandle;
+        TimerHandle RegisterRenderTimer(const char* name, std::function<void()> callback);
+        bool IsRenderTimerRunning(TimerHandle h);
+        void StartRepeatingRenderTimer(TimerHandle h, uint64_t micros);
+        void StopRenderTimer(TimerHandle h);
 
         RUNTIME_SETTING(float, Opacity, _settings.Opacity());
         RUNTIME_SETTING(float, FocusedOpacity, FocusedAppearance().Opacity());
         RUNTIME_SETTING(bool, UseAcrylic, _settings.UseAcrylic());
+
+        // -------------------------------- Events ---------------------------------------
+        std::function<void(CoreScrollPositionUpdate)> ScrollPositionChanged;
 
         // -------------------------------- WinRT Events ---------------------------------
         // clang-format off
@@ -277,7 +304,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::typed_event<> WarningBell;
         til::typed_event<> TabColorChanged;
         til::typed_event<> BackgroundColorChanged;
-        til::typed_event<IInspectable, Control::ScrollPositionChangedArgs> ScrollPositionChanged;
         til::typed_event<> TaskbarProgressChanged;
         til::typed_event<> ConnectionStateChanged;
         til::typed_event<> HoveredHyperlinkChanged;
@@ -298,8 +324,6 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
         til::typed_event<> CloseTerminalRequested;
         til::typed_event<> RestartTerminalRequested;
-
-        til::typed_event<> Attached;
         // clang-format on
 
     private:
@@ -307,20 +331,24 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         {
             std::unique_ptr<til::throttled_func<>> outputIdle;
             std::unique_ptr<til::throttled_func<bool>> focusChanged;
-            std::shared_ptr<ThrottledFunc<Control::ScrollPositionChangedArgs>> updateScrollBar;
+            std::shared_ptr<ThrottledFunc<CoreScrollPositionUpdate>> updateScrollBar;
         };
 
         void _setupDispatcherAndCallbacks();
         void _closeConnection();
 
-        bool _setFontSizeUnderLock(float fontSize);
+        bool _setFontSizeUnderLock();
         void _updateFont();
+        void _raiseFontSizeChanged();
         void _refreshSizeUnderLock();
         void _updateSelectionUI();
         bool _shouldTryUpdateSelection(const WORD vkey);
 
         void _handleControlC();
         void _sendInputToConnection(std::wstring_view wstr);
+        void _sendInput(std::wstring_view wstr);
+
+        void _emitScrollUpdate(const SharedState&, const CoreScrollPositionUpdate& update);
 
 #pragma region TerminalCoreCallbacks
         void _terminalWarningBell();
@@ -353,6 +381,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         void _connectionOutputHandler(winrt::array_view<const char16_t> str);
         void _connectionStateChangedHandler(const TerminalConnection::ITerminalConnection&, const Windows::Foundation::IInspectable&);
         void _updateHoveredCell(const std::optional<til::point> terminalPosition);
+        void _refreshHoveredCell();
         void _setOpacity(const float opacity, const bool focused = true);
 
         bool _isBackgroundTransparent();
@@ -403,10 +432,12 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         float _compositionScale{ 0 };
         uint8_t _renderFailures{ 0 };
         bool _forceCursorVisible = false;
+        bool _windowVisible = true;
+        bool _contentVisible = true;
 
         // Audio stuff.
         MidiAudio _midiAudio;
-        winrt::Windows::System::DispatcherQueueTimer _midiAudioSkipTimer{ nullptr };
+        wil::unique_threadpool_timer _midiAudioSkipTimer{}; // destroyed before _midiAudio
 
         // Other stuff.
         winrt::Windows::System::DispatcherQueue _dispatcher{ nullptr };
@@ -417,10 +448,9 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         til::point _contextMenuBufferPosition{ 0, 0 };
         Windows::Foundation::Collections::IVector<hstring> _cachedQuickFixes{ nullptr };
         ::Search _searcher;
-        std::optional<interval_tree::IntervalTree<til::point, size_t>::interval> _lastHoveredInterval;
         std::optional<wchar_t> _leadingSurrogate;
         std::optional<til::point> _lastHoveredCell;
-        uint16_t _lastHoveredId{ 0 };
+        ::Microsoft::Terminal::Core::Terminal::HyperlinkInfo _lastHoveredLink;
         std::atomic<bool> _initializedTerminal{ false };
         bool _isReadOnly{ false };
         bool _closing{ false };
@@ -469,6 +499,5 @@ namespace winrt::Microsoft::Terminal::Control::implementation
 
 namespace winrt::Microsoft::Terminal::Control::factory_implementation
 {
-    BASIC_FACTORY(ControlCore);
     BASIC_FACTORY(SelectionColor);
 }

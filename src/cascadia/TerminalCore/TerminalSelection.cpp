@@ -266,7 +266,7 @@ void Terminal::_SetSelectionEnd(SelectionInfo* selection, const til::point viewp
 // - the new start/end for a selection
 std::pair<til::point, til::point> Terminal::_PivotSelection(const til::point targetPos, bool& targetStart) const noexcept
 {
-    if (targetStart = targetPos <= _selection->pivot)
+    if ((targetStart = targetPos <= _selection->pivot))
     {
         // target is before pivot
         // treat target as start
@@ -962,7 +962,7 @@ Terminal::TextCopyData Terminal::RetrieveSelectedTextFromBuffer(const bool singl
     {
         const auto bgColor = _renderSettings.GetAttributeColors({}).second;
         const auto isIntenseBold = _renderSettings.GetRenderMode(::Microsoft::Console::Render::RenderSettings::Mode::IntenseIsBold);
-        const auto fontSizePt = _fontInfo.GetUnscaledSize().height; // already in points
+        const auto fontSizePt = _fontInfo.GetFontSizeInPt();
         const auto& fontName = _fontInfo.GetFaceName();
 
         if (html)

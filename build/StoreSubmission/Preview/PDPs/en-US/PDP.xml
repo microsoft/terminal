@@ -56,11 +56,6 @@ This is an open source project and we welcome community participation. To partic
   <ReleaseNotes _locID="App_ReleaseNotes">
     <!-- _locComment_text="{MaxLength=1500} {Locked=__VERSION_NUMBER__}{Locked=wt.exe}{Locked=Kitty} App Release Note" -->Version __VERSION_NUMBER__
 
-- Finally, the ability to search for any setting!
-- A new native editor for key bindings, actions and command palette entries.
-- New community localizations to Serbian and Ukrainian
-- Support for the "Kitty" keyboard protocol for high-fidelity input encoding
-
 Please see our GitHub releases page for additional details.
   </ReleaseNotes>
   <ScreenshotCaptions>

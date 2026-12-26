@@ -111,6 +111,10 @@ Model::CascadiaSettings CascadiaSettings::Copy() const
         }
 
         settings->_globals = _globals->Copy();
+        // temporary: instantiate a new window settings shim
+        // will be removed when we have real per-window settings
+        settings->_windowSettings = winrt::make_self<implementation::WindowSettings>();
+        settings->_windowSettings->Initialize(settings->_globals);
         settings->_allProfiles = winrt::single_threaded_observable_vector(std::move(allProfiles));
         settings->_activeProfiles = winrt::single_threaded_observable_vector(std::move(activeProfiles));
 
@@ -207,6 +211,19 @@ Model::ActionMap CascadiaSettings::ActionMap() const noexcept
 Model::GlobalAppSettings CascadiaSettings::GlobalSettings() const
 {
     return *_globals;
+}
+
+Model::WindowSettings CascadiaSettings::WindowSettingsDefaults() const
+{
+    return *_windowSettings;
+}
+
+Model::WindowSettings CascadiaSettings::WindowSettings(const winrt::hstring& /*windowName*/) const
+{
+    // In the WIP implementation, we always return the same WindowSettings
+    // object regardless of window name, since per-window settings
+    // storage is not yet implemented.
+    return *_windowSettings;
 }
 
 // Method Description:
@@ -429,7 +446,7 @@ winrt::com_ptr<Profile> CascadiaSettings::_createNewProfile(const std::wstring_v
 // - Attempts to validate this settings structure. If there are critical errors
 //   found, they'll be thrown as a SettingsLoadError. Non-critical errors, such
 //   as not finding the default profile, will only result in an error. We'll add
-//   all these warnings to our list of warnings, and the application can chose
+//   all these warnings to our list of warnings, and the application can choose
 //   to display these to the user.
 // Arguments:
 // - <none>
@@ -557,15 +574,7 @@ static void _resolveSingleMediaResourceInner(Model::OriginTag origin, std::wstri
             }
             else if (til::equals_insensitive_ascii(scheme, L"file"))
             {
-                const auto uriPath{ resourceUri.Path() };
-                if (uriPath.size() < 2)
-                {
-                    resource.Reject();
-                    return;
-                }
-                // Uri mangles file paths to begin with a / (ala /C:/) and escapes special characters such as Space.
-                // Try to un-mangle it.
-                resourcePath = til::safe_slice_abs(winrt::Windows::Foundation::Uri::UnescapeComponent(uriPath), 1, SIZE_T_MAX);
+                resourcePath = Utils::FileUriToPath(resourcePath);
                 // FALL THROUGH TO TRY FILESYSTEM PATHS
             }
             else if (!til::starts_with_insensitive_ascii(scheme, L"ms-"))
@@ -775,7 +784,7 @@ Model::Profile CascadiaSettings::GetProfileForArgs(const Model::NewTerminalArgs&
     // Case 2 above could be the result of a "nt" or "sp" invocation that doesn't specify anything.
     // TODO GH#10952: Detect the profile based on the commandline (add matching support)
     return (!newTerminalArgs || newTerminalArgs.Commandline().empty()) ?
-               FindProfile(GlobalSettings().DefaultProfile()) :
+               FindProfile(_globals->DefaultProfile()) :
                ProfileDefaults();
 }
 

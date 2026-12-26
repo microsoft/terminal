@@ -61,6 +61,7 @@
 // implicitly through the includes above. If RESOURCE_SUPPRESS_STL is gone, the order doesn't matter anymore.
 #include <wil/result.h>
 #include <wil/nt_result_macros.h>
+#include <wil/token_helpers.h>
 
 // GSL
 #include <gsl/narrow>

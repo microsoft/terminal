@@ -30,7 +30,7 @@
     </Keyword>
   </Keywords>
   <Description>
-      Windows 终端程序是一款新式、快速、高效、强大且高效的终端应用程序，适用于命令行工具和命令提示符，PowerShell和 WSL 等 Shell 用户。主要功能包括多个选项卡、窗格、Unicode、和 UTF-8 字符支持，GPU 加速文本渲染引擎以及自定义主题、样式和配置。
+    Windows 终端程序是一款新式、快速、高效、强大且高效的终端应用程序，适用于命令行工具和命令提示符，PowerShell和 WSL 等 Shell 用户。主要功能包括多个选项卡、窗格、Unicode、和 UTF-8 字符支持，GPU 加速文本渲染引擎以及自定义主题、样式和配置。
 
 这是一个开源项目，我们欢迎社区参与。如要参与，请访问 https://github.com/microsoft/terminal </Description>
   <ShortDescription>
@@ -56,9 +56,10 @@
   <ReleaseNotes>
     Version __VERSION_NUMBER__
 
-- 一个全新的“扩展”页，显示已安装到终端的内容
-- 命令面板现在以你的母语和英语显示
-- 新的 VT 功能，例如同步渲染、新配色方案、快速鼠标操作(如缩放)的配置等
+- 终于可以搜索任何设置了!
+- 新增用于键绑定、操作和命令面板条目的原生编辑器。
+- 新增塞尔维亚语和乌克兰语社区本地化支持
+- 支持 "Kitty" 键盘协议，实现高保真输入编码
 
 有关其他详细信息，请参阅我们的 GitHub 发布页面。
   </ReleaseNotes>

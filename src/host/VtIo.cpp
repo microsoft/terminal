@@ -192,6 +192,13 @@ bool VtIo::IsUsingVt() const
             {
                 writer.WriteDSRCPR();
             }
+            else
+            {
+                // For compatibility with earlier versions of ConPTY, which homed the
+                // cursor and cleared the screen, we pretty much have to do that here.
+                // ED 2 (Erase in Display, All), CUP to 1;1
+                writer.WriteUTF8("\x1b[2J\x1b[H");
+            }
 
             // GH#4999 - Send a sequence to the connected terminal to request
             // win32-input-mode from them. This will enable the connected terminal to
@@ -206,11 +213,14 @@ bool VtIo::IsUsingVt() const
             writer.Submit();
         }
 
+        // NOTE: The PTY host may not be a terminal and may never respond
+        // to our DA1 request. It's better to not wait for a response.
+        if (_lookingForCursorPosition)
         {
             // Allow the input thread to momentarily gain the console lock.
             auto& gci = ServiceLocator::LocateGlobals().getConsoleInformation();
             const auto suspension = gci.SuspendLock();
-            _deviceAttributes = _pVtInputThread->WaitUntilDA1(3000);
+            _pVtInputThread->WaitUntilDA1(1000);
         }
     }
 

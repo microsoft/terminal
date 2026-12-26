@@ -54,12 +54,7 @@
     
   </DevStudio>
   <ReleaseNotes>
-    Version __VERSION_NUMBER__
-
-- 终于可以搜索任何设置了!
-- 新增用于键绑定、操作和命令面板条目的原生编辑器。
-- 新增塞尔维亚语和乌克兰语社区本地化支持
-- 支持 "Kitty" 键盘协议，实现高保真输入编码
+    版本 __VERSION_NUMBER__
 
 有关其他详细信息，请参阅我们的 GitHub 发布页面。
   </ReleaseNotes>

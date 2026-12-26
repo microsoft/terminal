@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "Appearances.h"
 
+#include "../../renderer/inc/CSSLengthPercentage.h"
 #include "../WinRTUtils/inc/Utils.h"
 
 #include "EnumEntry.h"
@@ -224,7 +225,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 // into the path TextBox, we properly update the checkbox and stored
                 // _lastBgImagePath. Without this, then we'll permanently hide the text
                 // box, prevent it from ever being changed again.
-                _NotifyChanges(L"UseDesktopBGImage", L"BackgroundImageSettingsVisible", L"CurrentBackgroundImagePath");
+                _NotifyChanges(L"UseDesktopBGImage", L"BackgroundImageSettingsEnabled", L"CurrentBackgroundImagePath");
             }
             else if (viewModelProperty == L"BackgroundImageAlignment")
             {
@@ -232,27 +233,27 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             }
             else if (viewModelProperty == L"Foreground")
             {
-                _NotifyChanges(L"ForegroundPreview");
+                _NotifyChanges(L"ForegroundPreview", L"ForegroundAccessibleName");
             }
             else if (viewModelProperty == L"Background")
             {
-                _NotifyChanges(L"BackgroundPreview");
+                _NotifyChanges(L"BackgroundPreview", L"BackgroundAccessibleName");
             }
             else if (viewModelProperty == L"SelectionBackground")
             {
-                _NotifyChanges(L"SelectionBackgroundPreview");
+                _NotifyChanges(L"SelectionBackgroundPreview", L"SelectionBackgroundAccessibleName");
             }
             else if (viewModelProperty == L"CursorColor")
             {
-                _NotifyChanges(L"CursorColorPreview");
+                _NotifyChanges(L"CursorColorPreview", L"CursorColorAccessibleName");
             }
             else if (viewModelProperty == L"DarkColorSchemeName" || viewModelProperty == L"LightColorSchemeName")
             {
-                _NotifyChanges(L"CurrentColorScheme");
+                _NotifyChanges(L"CurrentColorScheme", L"ColorScheme", L"HasColorScheme");
             }
             else if (viewModelProperty == L"CurrentColorScheme")
             {
-                _NotifyChanges(L"ForegroundPreview", L"BackgroundPreview", L"SelectionBackgroundPreview", L"CursorColorPreview");
+                _NotifyChanges(L"ForegroundPreview", L"BackgroundPreview", L"SelectionBackgroundPreview", L"CursorColorPreview", L"ForegroundAccessibleName", L"BackgroundAccessibleName", L"SelectionBackgroundAccessibleName", L"CursorColorAccessibleName");
             }
         });
 
@@ -606,6 +607,122 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
+    float AppearanceViewModel::FontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto size = fontInfo.FontSize();
+
+        if (size > 0)
+        {
+            return size;
+        }
+        else
+        {
+            const auto height = CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str());
+            return height.Resolve(12.0f, 96.0f, 16.0f, 8.0f);
+        }
+    }
+
+    void AppearanceViewModel::FontSize(float value)
+    {
+        if (std::isnan(value))
+        {
+            ClearFontSize();
+        }
+        else if (FontSize() != value)
+        {
+            const auto fontInfo = _appearance.SourceProfile().FontInfo();
+
+            if (ConhostFontSize())
+            {
+                fontInfo.CellHeight(til::hstring_format(FMT_COMPILE(L"{:.6g}px"), value));
+            }
+            else
+            {
+                fontInfo.FontSize(value);
+            }
+
+            _notifyFontSizeChanges();
+        }
+    }
+
+    bool AppearanceViewModel::HasFontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        return fontInfo.HasFontSize() || (ConhostFontSize() && fontInfo.HasCellHeight());
+    }
+
+    void AppearanceViewModel::ClearFontSize()
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto usedCellHeight = ConhostFontSize();
+
+        fontInfo.ClearFontSize();
+
+        // ClearFontSize() may now reveal an inherited conhost font size, in which case
+        // the CellHeight must be cleared as well (it may be "" from ConhostFontSize(false)).
+        if (usedCellHeight || fontInfo.FontSize() <= 0)
+        {
+            fontInfo.ClearCellHeight();
+        }
+
+        _notifyFontSizeChanges();
+    }
+
+    Model::FontConfig AppearanceViewModel::FontSizeOverrideSource() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+
+        if (ConhostFontSize())
+        {
+            if (const auto source = fontInfo.CellHeightOverrideSource())
+            {
+                return source;
+            }
+        }
+
+        return fontInfo.FontSizeOverrideSource();
+    }
+
+    bool AppearanceViewModel::ConhostFontSize() const
+    {
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        const auto height = CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str());
+        return fontInfo.FontSize() <= 0 && height.Reference() != CSSLengthPercentage::ReferenceFrame::None;
+    }
+
+    void AppearanceViewModel::ConhostFontSize(bool value)
+    {
+        if (ConhostFontSize() == value)
+        {
+            return;
+        }
+
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        fontInfo.ClearFontSize();
+        fontInfo.ClearCellHeight();
+
+        // If the parent doesn't already provide the requested mode, override it.
+        // An empty CellHeight is serialized as null and suppresses an inherited pixel height.
+        if (ConhostFontSize() != value)
+        {
+            fontInfo.FontSize(value ? 0.0f : 12.0f);
+            fontInfo.CellHeight(value ? L"16px" : L"");
+        }
+
+        _notifyFontSizeChanges();
+    }
+
+    winrt::hstring AppearanceViewModel::FontSizeDescription() const
+    {
+        return ConhostFontSize() ? RS_(L"Profile_FontSizeInPixelsDescription") : RS_(L"Profile_FontSize/Description");
+    }
+
+    void AppearanceViewModel::_notifyFontSizeChanges()
+    {
+        _NotifyChanges(L"FontSize", L"HasFontSize", L"ConhostFontSize", L"FontSizeDescription", L"LineHeight", L"HasLineHeight");
+    }
+
     double AppearanceViewModel::_parseCellSizeValue(const hstring& val) const
     {
         const auto str = val.c_str();
@@ -656,7 +773,41 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
     void AppearanceViewModel::LineHeight(const double value)
     {
-        CELL_SIZE_SETTER(CellHeight, LineHeight);
+        if (ConhostFontSize())
+        {
+            return;
+        }
+
+        std::wstring str;
+        if (value >= 0.1 && value <= 10.0)
+        {
+            str = fmt::format(FMT_COMPILE(L"{:.6g}"), value);
+        }
+
+        const auto fontInfo = _appearance.SourceProfile().FontInfo();
+        if (fontInfo.CellHeight() == str)
+        {
+            return;
+        }
+
+        if (str.empty())
+        {
+            fontInfo.ClearCellHeight();
+
+            // Clearing may reveal a pixel height inherited from a parent with conhost font sizing.
+            // It doesn't apply here, since ConhostFontSize(false) overrode the font size.
+            // This must happen before notifying, or the NumberBox will clamp and write back that height.
+            if (!ConhostFontSize() && CSSLengthPercentage::FromString(fontInfo.CellHeight().c_str()).Reference() == CSSLengthPercentage::ReferenceFrame::Absolute)
+            {
+                fontInfo.CellHeight(L"");
+            }
+        }
+        else
+        {
+            fontInfo.CellHeight(str);
+        }
+
+        _notifyFontSizeChanges();
     }
 
     void AppearanceViewModel::CellWidth(const double value)
@@ -667,7 +818,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     bool AppearanceViewModel::HasLineHeight() const
     {
         const auto fontInfo = _appearance.SourceProfile().FontInfo();
-        return fontInfo.HasCellHeight();
+        return fontInfo.HasCellHeight() && !fontInfo.CellHeight().empty();
     }
 
     bool AppearanceViewModel::HasCellWidth() const
@@ -1003,7 +1154,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         }
     }
 
-    bool AppearanceViewModel::BackgroundImageSettingsVisible() const
+    bool AppearanceViewModel::BackgroundImageSettingsEnabled() const
     {
         return !BackgroundImagePath().Path().empty();
     }
@@ -1011,8 +1162,81 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     void AppearanceViewModel::ClearColorScheme()
     {
         ClearDarkColorSchemeName();
+        ClearLightColorSchemeName();
         _NotifyChanges(L"CurrentColorScheme");
     }
+
+    bool AppearanceViewModel::HasSetting(const hstring& name)
+    {
+        const std::wstring_view n{ name };
+        if (n == L"ColorScheme")
+        {
+            return HasDarkColorSchemeName() || HasLightColorSchemeName();
+        }
+#define HANDLE(Setting)        \
+    if (n == L## #Setting)     \
+    {                          \
+        return Has##Setting(); \
+    }
+#define HANDLE_PROJECTED(target, Setting) HANDLE(Setting)
+        APPEARANCE_INHERITABLE_SETTINGS(HANDLE_PROJECTED, HANDLE)
+#undef HANDLE_PROJECTED
+#undef HANDLE
+        return false;
+    }
+
+    void AppearanceViewModel::ClearSetting(const hstring& name)
+    {
+        const std::wstring_view n{ name };
+        if (n == L"ColorScheme")
+        {
+            ClearColorScheme();
+            return;
+        }
+#define HANDLE(Setting)    \
+    if (n == L## #Setting) \
+    {                      \
+        Clear##Setting();  \
+        return;            \
+    }
+#define HANDLE_PROJECTED(target, Setting) HANDLE(Setting)
+        APPEARANCE_INHERITABLE_SETTINGS(HANDLE_PROJECTED, HANDLE)
+#undef HANDLE_PROJECTED
+#undef HANDLE
+    }
+
+    Windows::Foundation::IInspectable AppearanceViewModel::SettingOverrideSource(const hstring& name)
+    {
+        const std::wstring_view n{ name };
+        if (n == L"ColorScheme")
+        {
+            return DarkColorSchemeNameOverrideSource();
+        }
+#define HANDLE(Setting)                   \
+    if (n == L## #Setting)                \
+    {                                     \
+        return Setting##OverrideSource(); \
+    }
+#define HANDLE_PROJECTED(target, Setting) HANDLE(Setting)
+        APPEARANCE_INHERITABLE_SETTINGS(HANDLE_PROJECTED, HANDLE)
+#undef HANDLE_PROJECTED
+#undef HANDLE
+        return nullptr;
+    }
+
+    // Every inheritable setting must ALSO be projected in Appearances.idl and
+    // given a reset button in the relevant *.xaml, neither of which is
+    // generated here. If you add or remove a setting, this count changes and
+    // forces you to revisit those places before bumping it.
+#define APPEARANCE_COUNT(target, name) +1
+#define APPEARANCE_COUNT_CUSTOM(name) +1
+    static_assert(0 APPEARANCE_INHERITABLE_SETTINGS(APPEARANCE_COUNT, APPEARANCE_COUNT_CUSTOM) == 24,
+                  "The set of inheritable appearance settings changed. Update this count, then make "
+                  "sure the new/removed setting is also reflected in Appearances.idl and in the XAML "
+                  "reset buttons.");
+#undef APPEARANCE_COUNT
+#undef APPEARANCE_COUNT_CUSTOM
+#undef APPEARANCE_INHERITABLE_SETTINGS
 
     Editor::ColorSchemeViewModel AppearanceViewModel::CurrentColorScheme() const
     {
@@ -1070,6 +1294,26 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     Windows::UI::Color AppearanceViewModel::CursorColorPreview() const
     {
         return _getColorPreview(_appearance.CursorColor(), CurrentColorScheme().CursorColor().Color());
+    }
+
+    hstring AppearanceViewModel::ForegroundAccessibleName() const
+    {
+        return FormatAccessibleName(USES_RESOURCE(L"Profile_Foreground/Header"), ColorToHexString(ForegroundPreview()));
+    }
+
+    hstring AppearanceViewModel::BackgroundAccessibleName() const
+    {
+        return FormatAccessibleName(USES_RESOURCE(L"Profile_Background/Header"), ColorToHexString(BackgroundPreview()));
+    }
+
+    hstring AppearanceViewModel::SelectionBackgroundAccessibleName() const
+    {
+        return FormatAccessibleName(USES_RESOURCE(L"Profile_SelectionBackground/Header"), ColorToHexString(SelectionBackgroundPreview()));
+    }
+
+    hstring AppearanceViewModel::CursorColorAccessibleName() const
+    {
+        return FormatAccessibleName(USES_RESOURCE(L"Profile_CursorColor/Header"), ColorToHexString(CursorColorPreview()));
     }
 
     DependencyProperty Appearances::_AppearanceProperty{ nullptr };
@@ -1130,11 +1374,10 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             Automation::AutomationProperties::SetName(biButton, unbox_value<hstring>(tooltip));
         }
 
-        const auto showAllFontsCheckboxTooltip{ ToolTipService::GetToolTip(ShowAllFontsCheckbox()) };
-        Automation::AutomationProperties::SetFullDescription(ShowAllFontsCheckbox(), unbox_value<hstring>(showAllFontsCheckboxTooltip));
-
-        const auto backgroundImgCheckboxTooltip{ ToolTipService::GetToolTip(UseDesktopImageCheckBox()) };
-        Automation::AutomationProperties::SetFullDescription(UseDesktopImageCheckBox(), unbox_value<hstring>(backgroundImgCheckboxTooltip));
+        Automation::AutomationProperties::SetFullDescription(ShowAllFontsCheckbox(), RS_(L"Profile_FontFaceShowAllFonts/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetFullDescription(ConhostFontSize(), RS_(L"Profile_ConhostFontSizeDescription/Text"));
+        Automation::AutomationProperties::SetFullDescription(UseDesktopImageCheckBox(), RS_(L"Profile_UseDesktopImage/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
+        Automation::AutomationProperties::SetName(BackgroundImageBrowse(), RS_(L"Profile_BackgroundImageBrowse/[using:Windows.UI.Xaml.Controls]ToolTipService/ToolTip"));
 
         INITIALIZE_BINDABLE_ENUM_SETTING(IntenseTextStyle, IntenseTextStyle, winrt::Microsoft::Terminal::Settings::Model::IntenseStyle, L"Appearance_IntenseTextStyle", L"Content");
     }
@@ -1152,8 +1395,8 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
             {
                 if (const auto& controlToFocus{ strongThis->FindName(elementToFocus).try_as<Controls::Control>() })
                 {
-                    controlToFocus.as<FrameworkElement>().StartBringIntoView();
-                    controlToFocus.Focus(FocusState::Programmatic);
+                    const auto& target{ winrt::Microsoft::Terminal::Settings::ResolveFocusTarget(controlToFocus) };
+                    winrt::Microsoft::Terminal::Settings::ExpandAncestorsAndBringIntoView(strongThis.as<FrameworkElement>(), target);
                 }
                 strongThis->_loadedRevoker.revoke();
             }

@@ -101,22 +101,14 @@ void InputStateMachineEngine::CaptureNextCursorPositionReport() noexcept
     _captureNextCursorPositionReport.store(true, std::memory_order_relaxed);
 }
 
-til::enumset<DeviceAttribute, uint64_t> InputStateMachineEngine::WaitUntilDA1(DWORD timeout) noexcept
+void InputStateMachineEngine::WaitUntilDA1(DWORD timeout) noexcept
 {
-    uint64_t val = 0;
-
     // atomic_wait() returns false when the timeout expires.
     // Technically we should decrement the timeout with each iteration,
     // but I suspect infinite spurious wake-ups are a theoretical problem.
-    for (;;)
+    while (!_receivedDA1.load(std::memory_order_relaxed))
     {
-        val = _deviceAttributes.load(std::memory_order::relaxed);
-        if (val)
-        {
-            break;
-        }
-
-        if (!til::atomic_wait(_deviceAttributes, val, timeout))
+        if (!til::atomic_wait(_receivedDA1, false, timeout))
         {
             break;
         }
@@ -125,8 +117,6 @@ til::enumset<DeviceAttribute, uint64_t> InputStateMachineEngine::WaitUntilDA1(DW
     // VtIo first sends a DSR CPR and then a DA1 request.
     // If we encountered a DA1 response here, the DSR request is definitely done now.
     _captureNextCursorPositionReport.store(false, std::memory_order_relaxed);
-
-    return til::enumset<DeviceAttribute, uint64_t>::from_bits(val);
 }
 
 void InputStateMachineEngine::UnknownSequence() noexcept
@@ -322,16 +312,6 @@ bool InputStateMachineEngine::ActionPassThroughString(const std::wstring_view st
 // - true iff we successfully dispatched the sequence.
 bool InputStateMachineEngine::ActionEscDispatch(const VTID id)
 {
-    // If the _expectingStringTerminator flag is set, that means we've been
-    // processing a DCS sequence and are waiting for the string terminator.
-    // Once we receive the ST sequence here, we can return false to force the
-    // buffered DCS content to be flushed.
-    if (_expectingStringTerminator && id == VTID("\\"))
-    {
-        _expectingStringTerminator = false;
-        return false;
-    }
-
     if (_pDispatch->IsVtInputEnabled())
     {
         return false;
@@ -492,10 +472,9 @@ bool InputStateMachineEngine::ActionCsiDispatch(const VTID id, const VTParameter
     case CsiActionCodes::DA_DeviceAttributes:
         // This assumes that InputStateMachineEngine is tightly coupled with VtInputThread and the rest of the ConPTY system (VtIo).
         // On startup, ConPTY will send a DA1 request to get more information about the hosting terminal.
-        // We catch it here and store the information for later retrieval.
-        if (_deviceAttributes.load(std::memory_order_relaxed) == 0)
+        if (!_receivedDA1.load(std::memory_order_relaxed))
         {
-            til::enumset<DeviceAttribute, uint64_t> attributes{ DeviceAttribute::__some__ };
+            til::enumset<DeviceAttribute, uint64_t> attributes;
 
             // The first parameter denotes the conformance level.
             const auto len = parameters.size();
@@ -513,8 +492,9 @@ bool InputStateMachineEngine::ActionCsiDispatch(const VTID id, const VTParameter
                 }
             }
 
-            _deviceAttributes.fetch_or(attributes.bits(), std::memory_order_relaxed);
-            til::atomic_notify_all(_deviceAttributes);
+            _pDispatch->SetDeviceAttributes(attributes);
+            _receivedDA1.store(true, std::memory_order_relaxed);
+            til::atomic_notify_all(_receivedDA1);
             return true;
         }
         return false;
@@ -547,7 +527,6 @@ IStateMachineEngine::StringHandler InputStateMachineEngine::ActionDcsDispatch(co
     // Returning a nullptr here will cause the content of the DCS sequence to be
     // ignored, but it'll still be buffered by the state machine, so we can flush
     // the whole thing once we receive the string terminator.
-    _expectingStringTerminator = true;
     return nullptr;
 }
 
