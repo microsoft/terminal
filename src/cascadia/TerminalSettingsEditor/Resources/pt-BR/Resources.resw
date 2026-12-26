@@ -1018,6 +1018,15 @@
     <value>Tamanho da fonte por pontos.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Altura da linha em pixels.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Usar o dimensionamento de fontes do Console do Windows</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Em vez de definir uma escala de fonte em pontos, o Console do Windows clássico dimensiona a fonte para caber na altura da linha de destino em pixels. É recomendável emparelhar isso com a suavização ClearType.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Altura da linha</value>
     <comment>Header for a control that sets the text line height.</comment>

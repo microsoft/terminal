@@ -1018,6 +1018,15 @@
     <value>フォントのサイズ (ポイント単位)。</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>ピクセル単位の行の高さ。</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Windows コンソールのフォント サイズ設定を使用する</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>クラシック Windows コンソールでは、フォント スケールをポイント単位で設定するのではなく、ターゲット行の高さ (ピクセル単位) に合わせてフォントがスケーリングされます。これを ClearType アンチエイリアシングと組み合わせることをお勧めします。</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>行の高さ</value>
     <comment>Header for a control that sets the text line height.</comment>

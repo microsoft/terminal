@@ -1018,6 +1018,15 @@
     <value>字号以磅为单位。</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>以像素为单位的行高。</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>使用 Windows 控制台字体大小设置</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>经典 Windows 控制台不采用以磅为单位设置字体缩放，而是缩放字体以适合以像素为单位的目标行高。建议将其与 ClearType 抗锯齿配合使用。</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>行高</value>
     <comment>Header for a control that sets the text line height.</comment>

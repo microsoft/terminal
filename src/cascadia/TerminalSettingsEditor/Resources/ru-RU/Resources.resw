@@ -1018,6 +1018,15 @@
     <value>Размер шрифта в точках.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Высота строки в пикселях.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Использовать размер шрифта консоли Windows</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Вместо задания размера шрифта в пунктах классическая консоль Windows масштабирует шрифт под заданную высоту строки в пикселях. Рекомендуется использовать этот параметр вместе со сглаживанием ClearType.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Высота строки</value>
     <comment>Header for a control that sets the text line height.</comment>

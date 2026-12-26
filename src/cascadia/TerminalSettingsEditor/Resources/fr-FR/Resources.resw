@@ -1018,6 +1018,15 @@
     <value>Taille de la police en points.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Hauteur de la ligne en pixels.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Utiliser la taille de police de la console Windows</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Au lieu de définir une échelle de police en points, la console Windows classique met à l’échelle la police pour l’adapter à une hauteur de ligne cible en pixels. Il est recommandé de l’associer à l’anticrénelage ClearType.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Hauteur de ligne</value>
     <comment>Header for a control that sets the text line height.</comment>

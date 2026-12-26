@@ -1018,6 +1018,15 @@
     <value>글꼴의 크기(포인트 단위)입니다.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>픽셀 단위의 줄 높이입니다.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Windows 콘솔 글꼴 크기 조정 방식 사용</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>글꼴 배율을 포인트 단위로 설정하는 대신 클래식 Windows 콘솔에서는 대상 줄 높이(픽셀)에 맞게 글꼴 배율을 조정합니다. ClearType 앤티앨리어싱과 페어링하는 것이 좋습니다.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>줄 높이</value>
     <comment>Header for a control that sets the text line height.</comment>
