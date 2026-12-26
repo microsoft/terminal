@@ -53,4 +53,26 @@ namespace Microsoft::Console::Render::Atlas
         ULONG _refCount = 1;
 #endif
     };
+
+    struct TextAnalysisBidiSink final : IDWriteTextAnalysisSink
+    {
+        TextAnalysisBidiSink(Buffer<u8>& levels) noexcept;
+#ifndef NDEBUG
+        ~TextAnalysisBidiSink();
+#endif
+
+        ULONG __stdcall AddRef() noexcept override;
+        ULONG __stdcall Release() noexcept override;
+        HRESULT __stdcall QueryInterface(const IID& riid, void** ppvObject) noexcept override;
+        HRESULT __stdcall SetScriptAnalysis(UINT32 textPosition, UINT32 textLength, const DWRITE_SCRIPT_ANALYSIS* scriptAnalysis) noexcept override;
+        HRESULT __stdcall SetLineBreakpoints(UINT32 textPosition, UINT32 textLength, const DWRITE_LINE_BREAKPOINT* lineBreakpoints) noexcept override;
+        HRESULT __stdcall SetBidiLevel(UINT32 textPosition, UINT32 textLength, UINT8 explicitLevel, UINT8 resolvedLevel) noexcept override;
+        HRESULT __stdcall SetNumberSubstitution(UINT32 textPosition, UINT32 textLength, IDWriteNumberSubstitution* numberSubstitution) noexcept override;
+
+    private:
+        Buffer<u8>& _levels;
+#ifndef NDEBUG
+        ULONG _refCount = 1;
+#endif
+    };
 }
