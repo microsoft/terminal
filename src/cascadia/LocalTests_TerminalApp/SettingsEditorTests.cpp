@@ -3,7 +3,7 @@
 
 #include "pch.h"
 
-#include "../TerminalSettingsEditor/IconPicker.h"
+#include <winrt/Microsoft.Terminal.Settings.Editor.h>
 #include "CppWinrtTailored.h"
 
 using namespace WEX::Logging;
@@ -37,14 +37,14 @@ namespace TerminalAppLocalTests
             const auto fileIconType = picker.IconTypes().GetAt(3);
 
             picker.CurrentIconPath(L"none");
-            VERIFY_IS_TRUE(picker.UsingNoIcon());
+            VERIFY_IS_TRUE(picker.CurrentIconType() == noIconType);
 
             Log::Comment(L"Switching from an explicit no-icon state to File, then back through None and File.");
             picker.CurrentIconType(fileIconType);
             VERIFY_IS_TRUE(picker.UsingImageIcon());
 
             picker.CurrentIconType(noIconType);
-            VERIFY_IS_TRUE(picker.UsingNoIcon());
+            VERIFY_IS_TRUE(picker.CurrentIconType() == noIconType);
 
             picker.CurrentIconType(fileIconType);
             VERIFY_IS_TRUE(picker.UsingImageIcon());
@@ -68,7 +68,7 @@ namespace TerminalAppLocalTests
             VERIFY_IS_TRUE(picker.UsingImageIcon());
 
             picker.CurrentIconType(noIconType);
-            VERIFY_IS_TRUE(picker.UsingNoIcon());
+            VERIFY_IS_TRUE(picker.CurrentIconType() == noIconType);
 
             picker.CurrentIconType(fileIconType);
             VERIFY_IS_TRUE(picker.UsingImageIcon());
