@@ -172,6 +172,10 @@ void Terminal::CopyToClipboard(wil::zwstring_view content)
 void Terminal::SetTaskbarProgress(const ::Microsoft::Console::VirtualTerminal::DispatchTypes::TaskbarState state, const size_t progress)
 {
     _assertLocked();
+    if (!_progressAllowed)
+    {
+        return;
+    }
 
     _taskbarState = static_cast<size_t>(state);
 

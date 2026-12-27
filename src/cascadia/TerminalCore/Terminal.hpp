@@ -423,6 +423,7 @@ private:
     til::CoordType _scrollbackLines = 0;
     bool _detectURLs = false;
     bool _clipboardOperationsAllowed = true;
+    bool _progressAllowed = true;
 
     til::size _altBufferSize;
     std::optional<til::size> _deferredResize;

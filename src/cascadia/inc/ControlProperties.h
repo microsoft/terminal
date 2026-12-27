@@ -60,7 +60,8 @@
     X(bool, AllowVtChecksumReport)                                                                                \
     X(bool, AllowVtCursorBlinking, true)                                                                          \
     X(bool, AllowVtClipboardWrite, true)                                                                          \
-    X(bool, AllowOscNotifications, false)
+    X(bool, AllowOscNotifications, false) \
+    X(bool, AllowOscProgress, true)
 
 // --------------------------- Control Settings ---------------------------
 //  All of these settings are defined in IControlSettings.

@@ -109,6 +109,7 @@ void Terminal::UpdateSettings(ICoreSettings settings)
     _autoMarkPrompts = settings.AutoMarkPrompts();
     _rainbowSuggestions = settings.RainbowSuggestions();
     _clipboardOperationsAllowed = settings.AllowVtClipboardWrite();
+    _progressAllowed = settings.AllowOscProgress();
 
     if (_stateMachine)
     {
