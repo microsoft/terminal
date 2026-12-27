@@ -2913,6 +2913,11 @@
           "description": "When set to true, applications can send OSC 777 escape sequences to trigger desktop toast notifications with a custom title and body.",
           "type": "boolean"
         },
+        "compatibility.allowOSC9Progress": {
+          "default": true,
+          "description": "When set to true, applications can use OSC 9;4 escape sequences to show progress in the tab and taskbar.",
+          "type": "boolean"
+        },
         "unfocusedAppearance": {
           "$ref": "#/$defs/AppearanceConfig",
           "description": "Sets the appearance of the terminal when it is unfocused.",
