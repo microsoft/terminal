@@ -163,6 +163,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, AllowVtCursorBlinking)          \
     X(_profile, AllowVtClipboardWrite)          \
     X(_profile, AllowOscNotifications)          \
+    X(_profile, AllowOscProgress)               \
     X(_profile, AnswerbackMessage)              \
     X(_profile, RainbowSuggestions)             \
     X(_profile, PathTranslationStyle)           \
