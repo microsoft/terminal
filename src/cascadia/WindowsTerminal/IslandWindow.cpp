@@ -24,6 +24,8 @@ using namespace ::Microsoft::Console::Types;
 using VirtualKeyModifiers = winrt::Windows::System::VirtualKeyModifiers;
 
 #define XAML_HOSTING_WINDOW_CLASS_NAME L"CASCADIA_HOSTING_WINDOW_CLASS"
+// GH#18989: a separate class lets window managers tell the quake window apart.
+#define XAML_HOSTING_QUAKE_WINDOW_CLASS_NAME L"CASCADIA_HOSTING_QUAKE_WINDOW_CLASS"
 #define IDM_SYSTEM_MENU_BEGIN 0x1000
 
 // WinUI doesn't support the "Hide cursor on input" setting which is why all the modern Windows apps
@@ -131,7 +133,8 @@ void IslandWindow::MakeWindow() noexcept
     WNDCLASS wc{};
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     wc.hInstance = reinterpret_cast<HINSTANCE>(&__ImageBase);
-    wc.lpszClassName = XAML_HOSTING_WINDOW_CLASS_NAME;
+    // The class is fixed at creation, so a window renamed to _quake later keeps the normal one.
+    wc.lpszClassName = _isQuakeWindow ? XAML_HOSTING_QUAKE_WINDOW_CLASS_NAME : XAML_HOSTING_WINDOW_CLASS_NAME;
     wc.style = CS_HREDRAW | CS_VREDRAW;
     wc.lpfnWndProc = WndProc;
     wc.hIcon = LoadIconW(wc.hInstance, MAKEINTRESOURCEW(IDI_APPICON));
