@@ -66,6 +66,8 @@ namespace SettingsModelUnitTests
         TEST_METHOD(FixupUserSettingsDetectsChanges);
         TEST_METHOD(FixupCommandlinePatching);
 
+        TEST_METHOD(FallbackSettingsAreNotWrittenToDisk);
+
     private:
         // Method Description:
         // - deserializes and reserializes a json string representing a settings object model of type T
@@ -1613,6 +1615,22 @@ namespace SettingsModelUnitTests
             VERIFY_IS_NOT_NULL(customProfile);
             // Custom profile should keep "cmd.exe" unchanged
             VERIFY_ARE_EQUAL(L"cmd.exe", customProfile.Commandline());
+        }
+    }
+
+    void SerializationTests::FallbackSettingsAreNotWrittenToDisk()
+    {
+        // GH#21129: LoadDefaults() is what we fall back to when settings.json couldn't be loaded.
+        // Saving it must not replace the user's file. The settings UI saves a Copy(), so test that too.
+        const auto settings{ winrt::Microsoft::Terminal::Settings::Model::CascadiaSettings::LoadDefaults() };
+
+        for (const auto& s : { settings, settings.Copy() })
+        {
+            // Trying to save repeatedly should only result in a single warning.
+            VERIFY_IS_FALSE(s.WriteSettingsToDisk());
+            VERIFY_IS_FALSE(s.WriteSettingsToDisk());
+            VERIFY_ARE_EQUAL(1u, s.Warnings().Size());
+            VERIFY_ARE_EQUAL(SettingsLoadWarnings::RefusedToOverwriteSettings, s.Warnings().GetAt(0));
         }
     }
 }

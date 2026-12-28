@@ -1419,7 +1419,9 @@ void CascadiaSettings::_researchOnLoad()
 // - a unique_ptr to a CascadiaSettings with the settings from defaults.json
 Model::CascadiaSettings CascadiaSettings::LoadDefaults()
 {
-    return *winrt::make_self<CascadiaSettings>(std::string_view{}, LoadStringResource(IDR_DEFAULTS));
+    const auto settings = winrt::make_self<CascadiaSettings>(std::string_view{}, LoadStringResource(IDR_DEFAULTS));
+    settings->_isFallback = true;
+    return *settings;
 }
 
 CascadiaSettings::CascadiaSettings(const winrt::hstring& userJSON, const winrt::hstring& inboxJSON) :
@@ -1617,9 +1619,21 @@ void CascadiaSettings::ResetToDefaultSettings()
 // Arguments:
 // - <none>
 // Return Value:
-// - <none>
+// - true if the settings were written, false otherwise. Check Warnings() for the reason.
 bool CascadiaSettings::WriteSettingsToDisk()
 {
+    // GH#21129: We're only using the defaults temporarily, because the user's settings.json couldn't
+    // be loaded. Writing them out would replace all of the user's settings, just because of a typo.
+    if (_isFallback)
+    {
+        uint32_t index{};
+        if (!_warnings.IndexOf(SettingsLoadWarnings::RefusedToOverwriteSettings, index))
+        {
+            _warnings.Append(SettingsLoadWarnings::RefusedToOverwriteSettings);
+        }
+        return false;
+    }
+
     // write current settings to current settings file
     Json::StreamWriterBuilder wbuilder;
     wbuilder.settings_["enableYAMLCompatibility"] = true; // suppress spaces around colons
