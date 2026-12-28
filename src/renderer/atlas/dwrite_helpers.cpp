@@ -23,7 +23,9 @@ constexpr T clamp(T v, T min, T max) noexcept
 //
 // Under Windows applications aren't expected to refresh the rendering params after startup,
 // allowing you to cache these values for the lifetime of your application.
-void DWrite_GetRenderParams(IDWriteFactory1* factory, float* gamma, float* cleartypeEnhancedContrast, float* grayscaleEnhancedContrast, IDWriteRenderingParams1** linearParams)
+//
+// renderingMode replaces the system's rendering mode, unless it's DWRITE_RENDERING_MODE_DEFAULT.
+void DWrite_GetRenderParams(IDWriteFactory1* factory, DWRITE_RENDERING_MODE renderingMode, float* gamma, float* cleartypeEnhancedContrast, float* grayscaleEnhancedContrast, IDWriteRenderingParams1** linearParams)
 {
     // If you're concerned with crash resilience don't use reinterpret_cast
     // and use .query<IDWriteRenderingParams1>() or ->QueryInterface() instead.
@@ -34,7 +36,12 @@ void DWrite_GetRenderParams(IDWriteFactory1* factory, float* gamma, float* clear
     *cleartypeEnhancedContrast = defaultParams->GetEnhancedContrast();
     *grayscaleEnhancedContrast = defaultParams->GetGrayscaleEnhancedContrast();
 
-    THROW_IF_FAILED(factory->CreateCustomRenderingParams(1.0f, 0.0f, 0.0f, defaultParams->GetClearTypeLevel(), defaultParams->GetPixelGeometry(), defaultParams->GetRenderingMode(), linearParams));
+    if (renderingMode == DWRITE_RENDERING_MODE_DEFAULT)
+    {
+        renderingMode = defaultParams->GetRenderingMode();
+    }
+
+    THROW_IF_FAILED(factory->CreateCustomRenderingParams(1.0f, 0.0f, 0.0f, defaultParams->GetClearTypeLevel(), defaultParams->GetPixelGeometry(), renderingMode, linearParams));
 }
 
 // This function produces 4 magic constants for DWrite_ApplyAlphaCorrection() in dwrite_helpers.hlsl

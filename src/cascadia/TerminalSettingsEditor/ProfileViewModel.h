@@ -143,6 +143,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     X(_profile, Commandline)                    \
     X(_profile, StartingDirectory)              \
     X(_profile, AntialiasingMode)               \
+    X(_profile, GlyphRenderingMode)             \
     X(_profile, CursorBlinking)                 \
     X(_profile.DefaultAppearance(), Opacity)    \
     X(_profile.DefaultAppearance(), UseAcrylic) \
@@ -176,6 +177,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         WINRT_PROPERTY(bool, IsBaseLayer, false);
         WINRT_PROPERTY(bool, FocusDeleteButton, false);
         GETSET_BINDABLE_ENUM_SETTING(AntiAliasingMode, Microsoft::Terminal::Control::TextAntialiasingMode, AntialiasingMode);
+        GETSET_BINDABLE_ENUM_SETTING(GlyphRenderingMode, Microsoft::Terminal::Control::GlyphRenderingMode, GlyphRenderingMode);
         GETSET_BINDABLE_ENUM_SETTING(CloseOnExitMode, Microsoft::Terminal::Settings::Model::CloseOnExitMode, CloseOnExit);
         GETSET_BINDABLE_ENUM_SETTING(ScrollState, Microsoft::Terminal::Control::ScrollbarState, ScrollState);
         GETSET_BINDABLE_ENUM_SETTING(PathTranslationStyle, Microsoft::Terminal::Control::PathTranslationStyle, PathTranslationStyle);

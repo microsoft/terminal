@@ -51,6 +51,21 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  Glyph Rendering Mode  -->
+            <local:SettingsCard x:Name="GlyphRenderingMode"
+                                x:Uid="Profile_GlyphRenderingMode"
+                                Style="{StaticResource ExpanderAlignedSettingsCardStyle}">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ComboBox AutomationProperties.AccessibilityView="Content"
+                              ItemTemplate="{StaticResource EnumComboBoxTemplate}"
+                              ItemsSource="{x:Bind Profile.GlyphRenderingModeList, Mode=OneWay}"
+                              SelectedItem="{x:Bind Profile.CurrentGlyphRenderingMode, Mode=TwoWay}"
+                              Style="{StaticResource ComboBoxSettingStyle}" />
+                    <local:SettingResetButton SettingName="GlyphRenderingMode"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  AltGr Aliasing  -->
             <local:SettingsCard x:Name="AltGrAliasing"
                                 x:Uid="Profile_AltGrAliasing"

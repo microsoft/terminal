@@ -337,6 +337,7 @@ namespace winrt::Microsoft::Terminal::Settings
 
         _CursorBlinking = profile.CursorBlinking();
         _AntialiasingMode = profile.AntialiasingMode();
+        _GlyphRenderingMode = profile.GlyphRenderingMode();
 
         if (profile.TabColor())
         {

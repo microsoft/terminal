@@ -38,6 +38,23 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         return result;
     }
 
+    static DWRITE_RENDERING_MODE parseGlyphRenderingMode(GlyphRenderingMode mode) noexcept
+    {
+        switch (mode)
+        {
+        case GlyphRenderingMode::DwriteGdiClassic:
+            return DWRITE_RENDERING_MODE_GDI_CLASSIC;
+        case GlyphRenderingMode::DwriteGdiNatural:
+            return DWRITE_RENDERING_MODE_GDI_NATURAL;
+        case GlyphRenderingMode::DwriteNatural:
+            return DWRITE_RENDERING_MODE_NATURAL;
+        case GlyphRenderingMode::DwriteNaturalSymmetric:
+            return DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC;
+        default:
+            return DWRITE_RENDERING_MODE_DEFAULT;
+        }
+    }
+
     static ::Microsoft::Console::Render::Atlas::GraphicsAPI parseGraphicsAPI(GraphicsAPI api) noexcept
     {
         using GA = ::Microsoft::Console::Render::Atlas::GraphicsAPI;
@@ -467,6 +484,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetSoftwareRendering(_settings.SoftwareRendering());
 
             _updateAntiAliasingMode();
+            _updateGlyphRenderingMode();
 
             // GH#5098: Inform the engine of the opacity of the default text background.
             // GH#11315: Always do this, even if they don't have acrylic on.
@@ -1060,6 +1078,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _renderer->TriggerRedrawAll(true, true);
 
                 _updateAntiAliasingMode();
+                _updateGlyphRenderingMode();
 
                 if (sizeChanged)
                 {
@@ -1201,6 +1220,11 @@ namespace winrt::Microsoft::Terminal::Control::implementation
         }
 
         _renderEngine->SetAntialiasingMode(mode);
+    }
+
+    void ControlCore::_updateGlyphRenderingMode()
+    {
+        _renderEngine->SetGlyphRenderingMode(parseGlyphRenderingMode(_settings.GlyphRenderingMode()));
     }
 
     // Method Description:

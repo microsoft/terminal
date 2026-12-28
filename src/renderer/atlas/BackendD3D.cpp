@@ -315,7 +315,7 @@ void BackendD3D::_updateFontDependents(const RenderingPayload& p)
         _curlyUnderline.height = gsl::narrow_cast<u16>(height);
     }
 
-    DWrite_GetRenderParams(p.dwriteFactory.get(), &_gamma, &_cleartypeEnhancedContrast, &_grayscaleEnhancedContrast, _textRenderingParams.put());
+    DWrite_GetRenderParams(p.dwriteFactory.get(), font.renderingMode, &_gamma, &_cleartypeEnhancedContrast, &_grayscaleEnhancedContrast, _textRenderingParams.put());
     // Clearing the atlas requires BeginDraw(), which is expensive. Defer this until we need Direct2D anyways.
     _fontChangedResetGlyphAtlas = true;
     _textShadingType = font.antialiasingMode == AntialiasingMode::ClearType ? ShadingType::TextClearType : ShadingType::TextGrayscale;
@@ -361,6 +361,8 @@ void BackendD3D::_d2dRenderTargetUpdateFontSettings(const RenderingPayload& p) c
     const auto& font = *p.s->font;
     _d2dRenderTarget->SetDpi(font.dpi, font.dpi);
     _d2dRenderTarget->SetTextAntialiasMode(static_cast<D2D1_TEXT_ANTIALIAS_MODE>(font.antialiasingMode));
+    // _updateFontDependents() rebuilds these params for the font's rendering mode.
+    _d2dRenderTarget->SetTextRenderingParams(_textRenderingParams.get());
 }
 
 void BackendD3D::_recreateCustomShader(const RenderingPayload& p)
