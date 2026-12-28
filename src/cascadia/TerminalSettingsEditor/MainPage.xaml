@@ -221,13 +221,15 @@
             </ScrollViewer>
             <!--  Explicitly set the background color on grid to prevent the navigation animation from overflowing it  -->
             <Grid Grid.Row="1"
-                  Height="56"
+                  MinHeight="56"
                   BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
                   BorderThickness="0,1,0,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel Margin="32,0,0,0"
+                <StackPanel Grid.Column="0"
+                            Margin="32,8,16,8"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Center"
                             Orientation="Vertical">
@@ -235,22 +237,29 @@
                                Foreground="Goldenrod"
                                TextAlignment="Left"
                                Visibility="Collapsed" />
-                    <StackPanel VerticalAlignment="Center"
-                                Orientation="Horizontal"
-                                Spacing="4"
-                                Visibility="{x:Bind tsm:CascadiaSettings.IsPortableMode, Mode=OneTime}">
-                        <FontIcon FontFamily="{StaticResource SymbolThemeFontFamily}"
+                    <Grid VerticalAlignment="Center"
+                          ColumnSpacing="4"
+                          Visibility="{x:Bind tsm:CascadiaSettings.IsPortableMode, Mode=OneTime}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon Grid.Column="0"
+                                  FontFamily="{StaticResource SymbolThemeFontFamily}"
                                   Foreground="SlateBlue"
                                   Glyph="&#xE946;" />
-                        <TextBlock Foreground="SlateBlue">
+                        <TextBlock Grid.Column="1"
+                                   Foreground="SlateBlue"
+                                   TextWrapping="Wrap">
                             <Run x:Uid="Settings_PortableModeNote" />
                             <Hyperlink x:Uid="Settings_PortableModeInfoLink">
                                 <Run x:Uid="Settings_PortableModeInfoLinkTextRun" />
                             </Hyperlink>
                         </TextBlock>
-                    </StackPanel>
+                    </Grid>
                 </StackPanel>
-                <StackPanel Margin="0,0,32,0"
+                <StackPanel Grid.Column="1"
+                            Margin="0,0,32,0"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Center"
                             Orientation="Horizontal">
