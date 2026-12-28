@@ -2872,7 +2872,7 @@
         },
         "glyphRenderingMode": {
           "default": "default",
-          "description": "Controls the DirectWrite rendering mode used to draw glyphs. \"default\" uses the mode the system recommends. \"dwriteNaturalSymmetric\" antialiases text both horizontally and vertically.",
+          "description": "Controls the DirectWrite rendering mode used to draw glyphs. \"default\" uses the mode the system recommends. \"dwriteNaturalSymmetric\" applies antialiasing both horizontally and vertically.",
           "enum": [
             "default",
             "dwriteGdiClassic",

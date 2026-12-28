@@ -748,11 +748,11 @@
   </data>
   <data name="Profile_GlyphRenderingMode.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Glyph rendering mode</value>
-    <comment>Name for a control to select how DirectWrite rasterizes the glyphs of text.</comment>
+    <comment>Name for a control to select how DirectWrite renders the glyphs of text.</comment>
   </data>
   <data name="Profile_GlyphRenderingMode.Header" xml:space="preserve">
     <value>Glyph rendering mode</value>
-    <comment>Header for a control to select how DirectWrite rasterizes the glyphs of text.</comment>
+    <comment>Header for a control to select how DirectWrite renders the glyphs of text.</comment>
   </data>
   <data name="Profile_GlyphRenderingMode.Description" xml:space="preserve">
     <value>Controls how DirectWrite renders glyphs. "Natural symmetric" also smooths text vertically.</value>
