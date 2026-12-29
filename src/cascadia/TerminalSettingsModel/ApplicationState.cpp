@@ -263,11 +263,11 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
     // - READ: there's no layering for app state.
     void ApplicationState::FromJson(const Json::Value& root, FileSource parseSource) const noexcept
     {
-        // If state.json parsed to something other than object or null it's unusable.
-        // Json::Value::find(), called via GetValueForKey below, asserts on anything
-        // other than these two types.
+        // If state.json parsed to something other than JSON object it's unusable.
+        // Calling GetValueForKey() on a non-object, non-null root causes
+        // Json::Value::find() to throw.
         // Since this function is noexcept, that would terminate the process (GH#21137).
-        if (!root.isObject() && !root.isNull())
+        if (!root.isObject())
         {
             return;
         }
