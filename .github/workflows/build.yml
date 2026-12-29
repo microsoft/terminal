@@ -32,6 +32,7 @@ jobs:
     uses: ./build/versioning/.github/workflows/prepare-azure-devops-version.yml
 
   version-build:
+    runs-on: windows-2025-vs2026
     name: Build Versioning Package
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
