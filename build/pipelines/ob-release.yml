@@ -73,7 +73,7 @@ variables:
 extends:
   template: templates-v2/pipeline-onebranch-full-release-build.yml
   parameters:
-    official: false
+    official: true
     branding: ${{ parameters.branding }}
     buildTerminal: ${{ parameters.buildTerminal }}
     buildConPTY: ${{ parameters.buildConPTY }}
@@ -81,7 +81,7 @@ extends:
     pgoBuildMode: ${{ parameters.pgoBuildMode }}
     buildConfigurations: ${{ parameters.buildConfigurations }}
     buildPlatforms: ${{ parameters.buildPlatforms }}
-    codeSign: false
+    codeSign: true
     signingIdentity:
       serviceName: $(SigningServiceName)
       appId: $(SigningAppId)
