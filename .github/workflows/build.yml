@@ -3,7 +3,6 @@ on:
   push:
     branches:
       - main
-      - dev/duhowett/embedded-versioning
   pull_request:
     branches: [ '**' ]
   workflow_dispatch:
