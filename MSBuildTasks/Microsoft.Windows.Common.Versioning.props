@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+
+  <!-- pick up custom properties from the source tree -->
+  <PropertyGroup>
+    <XefCustomPropsFileName>Custom.props</XefCustomPropsFileName>
+    <XefCustomPropsDirectory>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), $(XefCustomPropsFileName)))</XefCustomPropsDirectory>
+    <XefCustomPropsFullPath>$(XefCustomPropsDirectory)\$(XefCustomPropsFileName)</XefCustomPropsFullPath>
+    <MSBuildAllProjects Condition="Exists('$(XefCustomPropsFullPath)')">$(MSBuildAllProjects);$(XefCustomPropsFullPath)</MSBuildAllProjects>
+  </PropertyGroup>
+
+  <Import Condition="Exists('$(XefCustomPropsFullPath)')" Project="$(XefCustomPropsFullPath)"/>
+
+  <PropertyGroup>
+    <AppxPackageDir>$(OutDir)AppPackages\</AppxPackageDir>
+  </PropertyGroup>
+
+</Project>

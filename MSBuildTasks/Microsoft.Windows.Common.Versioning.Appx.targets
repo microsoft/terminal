@@ -1,0 +1,303 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <XefAppxManifestPublisher Condition="'$(XefAppxManifestPublisher)' == ''">CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US</XefAppxManifestPublisher>
+    <XefAppxManifestPublisherDisplay Condition="'$(XefAppxManifestPublisherDisplay)' == ''">Microsoft Corporation</XefAppxManifestPublisherDisplay>
+    <XesAppxVersionLastComponent>0</XesAppxVersionLastComponent>
+    <XesAppxVersionLastComponent Condition="'$(XesAppxVersionLastComponent)' == ''">0</XesAppxVersionLastComponent>
+  </PropertyGroup>
+
+  <Choose>
+    <When Condition="'$(XesDeveloperBuild)' == 'true'">
+      <PropertyGroup>
+        <XesAppxVersionLastComponent>$(XesDeveloperBuildTag)</XesAppxVersionLastComponent>
+        <XesAppxManifestBuildNumber>0</XesAppxManifestBuildNumber>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(XesStorePreReleaseTag)' != '' AND '$(NuGetPackBetaVersion)' != ''">
+      <PropertyGroup>
+        <XesAppxVersionLastComponent>$(XesStorePreReleaseTag)</XesAppxVersionLastComponent>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <XesAppxVersionLastComponent>0</XesAppxVersionLastComponent>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+  
+  <Choose>
+    <When Condition="'$(XefAppxManifestVersion)' != ''"/>
+    <When Condition="'$(FrameworkPackage)' == 'true'">
+      <PropertyGroup>
+        <XefAppxManifestVersion>$(XesVersionMajor).$(XesVersionMinor).0.0</XefAppxManifestVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(XesUseOneStoreVersioning)' != 'true' and '$(XesBaseYearForStoreVersion)' == ''">
+      <PropertyGroup>
+        <XefAppxManifestVersion>$(XesVersionMajor).$(XesVersionMinor).$(XesVersionBuildNumber).$(XesVersionBuildRevision)</XefAppxManifestVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(XesBaseYearForStoreVersion)' != ''">
+      <!-- a threshold store app must have a last component of zero -->
+      <PropertyGroup Condition="'$(XesDeveloperBuild)' != 'true'">
+        <XesVersionYear>$([MSBuild]::Add($(XesVersionYearMonth.Substring(0,2)), 2000))</XesVersionYear>
+        <XesVersionMonth>$(XesVersionYearMonth.Substring(2,2))</XesVersionMonth>
+        <XesVersionDay>$([MSBuild]::Divide($(XesVersionBuildRevision), 1000).ToString('F0'))</XesVersionDay>
+        <XesVersionDayOfYear>$([System.DateTime]::Parse('$(XesVersionYear)-$(XesVersionMonth)-$(XesVersionDay)').DayOfYear)</XesVersionDayOfYear>
+        <XesVersionBuildNumberPrefix>$([MSBuild]::Add($([MSBuild]::Multiply($([MSBuild]::Subtract($(XesVersionYear), $(XesBaseYearForStoreVersion))), 1000)), $(XesVersionDayOfYear)))</XesVersionBuildNumberPrefix>
+        <XesAppxManifestBuildNumber>$(XesVersionBuildNumberPrefix)$([MSBuild]::Modulo($(XesVersionBuildRevision), 10))</XesAppxManifestBuildNumber>
+      </PropertyGroup>
+      <PropertyGroup>
+        <XefAppxManifestVersion>$(XesVersionMajor).$(XesVersionMinor).$(XesAppxManifestBuildNumber).$(XesAppxVersionLastComponent)</XefAppxManifestVersion>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(XesBaseYearForMonthAsMinorVersion)' == ''">
+      <!-- a threshold store app must have a last component of zero -->
+      <PropertyGroup>
+        <XefAppxManifestVersion>$([MSBuild]::Add($([MSBuild]::Multiply($(XesVersionMajor), 100)), $(XesVersionMinor))).$(XesVersionBuildNumber).$(XesVersionBuildRevision).$(XesAppxVersionLastComponent)</XefAppxManifestVersion>
+        <XesDefaultOneStoreVersion>true</XesDefaultOneStoreVersion>
+      </PropertyGroup>
+    </When> 
+    <Otherwise>
+      <PropertyGroup>
+        <XesAppxManifestBuildNumber Condition="'$(XesAppxManifestBuildNumber)' == ''">$(XesVersionBuildRevision)</XesAppxManifestBuildNumber>
+        <XefAppxManifestVersion>$(XesVersionMajor).$(XesVersionMinor).$(XesAppxManifestBuildNumber).$(XesAppxVersionLastComponent)</XefAppxManifestVersion>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+
+  <ItemGroup>
+    <Clean Include="$(IntDir)Generated%(AppxManifest.Filename)%(Extension)" />
+  </ItemGroup>
+
+  <Target Name="CommonVersioningOneStoreVersionValueCheck" BeforeTargets="CommonVersioningVersionValueCheck"
+          Condition="'$(XesDefaultOneStoreVersion)' == 'true'">
+    <Error Condition="$(XesVersionMajor) > 654" Text="VersionMajor ($(XesVersionMajor)) must be less than 655." />
+    <Error Condition="$(XesVersionMinor) > 99" Text="VersionMinor ($(XesVersionMinor)) must be less than 100." />
+  </Target>
+
+  <Target Name="CommonVersioningRedirectAppxManifest"
+          BeforeTargets="ResolveReferences"
+          DependsOnTargets="CommonVersioningRewriteAppxManifests;CommonVersioningWriteBuildInfo"
+          Condition="'@(AppxManifest)' != ''">
+    <ItemGroup>
+      <XefManifestsToRemove Include="@(AppxManifest)" />
+      <AppxManifest Include="$(IntDir)Generated%(AppxManifest.Filename)%(Extension)" />
+      <AppxManifest Remove="@(XefManifestsToRemove)" />
+      <Content Include="$(IntDir)BuildInfo.xml" />
+    </ItemGroup>
+  </Target>
+  
+  <Target Name="CommonVersioningRewriteAppxManifests"
+          Inputs="%(AppxManifest.Identity);$(MSBuildAllProjects)"
+          Outputs="$(IntDir)Generated%(AppxManifest.Filename)%(Extension)"
+          Returns="" >
+    <CvtRewriteAppxManifest OldFile="%(AppxManifest.Identity)" NewFile="$(IntDir)Generated%(AppxManifest.Filename)%(Extension)" AppxManifestVersion="$(XefAppxManifestVersion)" AppxManifestPublisher="$(XefAppxManifestPublisher)" AppxManifestPublisherDisplay="$(XefAppxManifestPublisherDisplay)"/>
+  </Target>
+
+  <Target Name="CommonVersioningWriteBuildInfo"
+          Inputs="$(MSBuildThisFileFullPath);$(GeneratedVersionInputs);$(MSBuildProjectFile)"
+          Outputs="$(IntDir)BuildInfo.xml"
+          Returns="">
+    <MakeDir Directories="$(IntDir)" />
+
+    <PropertyGroup>
+      <BuildDefId Condition="'$(BuildDefId)' == ''">$(XES_BUILDDEFINITIONID)</BuildDefId>
+      <BuildDefId Condition="'$(BuildDefId)' == ''">unknown</BuildDefId>
+      <VersionInfoLines>
+        <![CDATA[
+<!-- <auto-generated /> - do not edit
+ see $(MSBuildThisFileFullPath) -->
+<?xml version="1.0" encoding="UTF-8"?>
+<BuildInfo BinaryVersion="$(XefFileStringVersion)"
+           SemanticVersion="$(NuGetPackVersion)"
+           StoreVersion="$(XefAppxManifestVersion)"
+           BuildDefId="$(BuildDefId)"/>
+]]>
+      </VersionInfoLines>
+    </PropertyGroup>
+
+    <Message Importance="high" Text="Writing $(IntDir)BuildInfo.xml" />
+    <WriteLinesToFile File="$(IntDir)BuildInfo.xml"
+                      Lines="$(VersionInfoLines)"
+                      Overwrite="true" />
+  </Target>
+
+  <Choose>
+    <When Condition="'$(MSBuildProjectExtension)' == '.vcxproj'">
+      <PropertyGroup>
+        <XefMoAppVersionResourceFilePath>$(IntDir)VersionInfo.resw</XefMoAppVersionResourceFilePath>
+        <XefMoAppVersionResourceTemplate>
+          <![CDATA[
+          <?xml version="1.0" encoding="utf-8"?>
+<root>
+  <!-- 
+    Microsoft ResX Schema 
+    
+    Version 2.0
+    
+    The primary goals of this format is to allow a simple XML format 
+    that is mostly human readable. The generation and parsing of the 
+    various data types are done through the TypeConverter classes 
+    associated with the data types.
+    
+    Example:
+    
+    ... ado.net/XML headers & schema ...
+    <resheader name="resmimetype">text/microsoft-resx</resheader>
+    <resheader name="version">2.0</resheader>
+    <resheader name="reader">System.Resources.ResXResourceReader, System.Windows.Forms, ...</resheader>
+    <resheader name="writer">System.Resources.ResXResourceWriter, System.Windows.Forms, ...</resheader>
+    <data name="Name1"><value>this is my long string</value><comment>this is a comment</comment></data>
+    <data name="Color1" type="System.Drawing.Color, System.Drawing">Blue</data>
+    <data name="Bitmap1" mimetype="application/x-microsoft.net.object.binary.base64">
+        <value>[base64 mime encoded serialized .NET Framework object]</value>
+    </data>
+    <data name="Icon1" type="System.Drawing.Icon, System.Drawing" mimetype="application/x-microsoft.net.object.bytearray.base64">
+        <value>[base64 mime encoded string representing a byte array form of the .NET Framework object]</value>
+        <comment>This is a comment</comment>
+    </data>
+                
+    There are any number of "resheader" rows that contain simple 
+    name/value pairs.
+    
+    Each data row contains a name, and value. The row also contains a 
+    type or mimetype. Type corresponds to a .NET class that support 
+    text/value conversion through the TypeConverter architecture. 
+    Classes that don't support this are serialized and stored with the 
+    mimetype set.
+    
+    The mimetype is used for serialized objects, and tells the 
+    ResXResourceReader how to depersist the object. This is currently not 
+    extensible. For a given mimetype the value must be set accordingly:
+    
+    Note - application/x-microsoft.net.object.binary.base64 is the format 
+    that the ResXResourceWriter will generate, however the reader can 
+    read any of the formats listed below.
+    
+    mimetype: application/x-microsoft.net.object.binary.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+            : and then encoded with base64 encoding.
+    
+    mimetype: application/x-microsoft.net.object.soap.base64
+    value   : The object must be serialized with 
+            : System.Runtime.Serialization.Formatters.Soap.SoapFormatter
+            : and then encoded with base64 encoding.
+
+    mimetype: application/x-microsoft.net.object.bytearray.base64
+    value   : The object must be serialized into a byte array 
+            : using a System.ComponentModel.TypeConverter
+            : and then encoded with base64 encoding.
+    -->
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:import namespace="http://www.w3.org/XML/1998/namespace" />
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="FileVersion.Text" xml:space="preserve">
+    <value>$(XefFileStringVersion)</value>
+    <comment>This is the generated file version string</comment>
+  </data>
+</root>
+]]>
+        </XefMoAppVersionResourceTemplate>
+      </PropertyGroup>
+    </When>
+    <When Condition="'$(MSBuildProjectExtension)' == '.jsproj'">
+      <PropertyGroup>
+        <XefMoAppVersionResourceFilePath>$(IntDir)VersionInfo.resjson</XefMoAppVersionResourceFilePath>
+        <XefMoAppVersionResourceTemplate>
+          <![CDATA[
+// For details on localizing a Windows app, see: http://go.microsoft.com/fwlink/?LinkId=212836
+
+{
+    "VersionInfoString"                  : "$(XefFileStringVersion)",
+    "_VersionInfoString.comment"         : "This is the generated file version string"
+}
+]]>
+        </XefMoAppVersionResourceTemplate>
+      </PropertyGroup>
+    </When>
+  </Choose>
+
+  <Target Name="CommonVersioningGenerateModernAppVersionResources"
+    Inputs="$(MSBuildThisFileFullPath);$(GeneratedVersionInputs);$(MSBuildProjectFile)"
+    Outputs="$(XefMoAppVersionResourceFilePath)"
+    Returns="">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(XefMoAppVersionResourceFilePath)))" />
+
+    <Message Importance="high" Text="Writing $(XefMoAppVersionResourceFilePath)" />
+    <WriteLinesToFile File="$(XefMoAppVersionResourceFilePath)"
+                      Lines="$(XefMoAppVersionResourceTemplate)"
+                      Overwrite="true" />
+    <Warning Text="no language specific import" Condition="'$(XefMoAppVersionResourceTemplate)' == ''" />
+  </Target>
+
+  <Target Name="CommonVersioningAddModernAppVersionResources"
+          DependsOnTargets="CommonVersioningGenerateModernAppVersionResources"
+          BeforeTargets="PrepareForBuild"
+          Condition="'@(AppxManifest)' != ''">
+    <ItemGroup>
+      <PRIResource Include="$(XefMoAppVersionResourceFilePath)">
+        <Language>Neutral</Language>
+        <Link>strings\neutral\$([System.IO.Path]::GetFileName($(XefMoAppVersionResourceFilePath)))</Link>
+      </PRIResource>
+    </ItemGroup>
+  </Target>
+</Project>
