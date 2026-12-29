@@ -1,15 +1,6 @@
 steps:
-  - task: VSBuild@1
-    displayName: Build (M.W.C.V)
-    inputs:
-      solution: 'build/versioning/CommonVersioning.slnx'
-      msbuildArgs: -restore -graph -t:Pack -p:PackageVersion=0.0.1
-      platform: Any CPU
-      configuration: Release
-      msbuildArchitecture: x64
-      maximumCpuCount: true
-
   - pwsh: |-
+      & dotnet pack build/versioning
       $VersionRoot = New-Item _versioning -Type Directory
       $NugetPackage = Get-Item build/versioning/MSBuildTasks/bin/Release/*.nupkg
       & tar -x -f $NugetPackage -o $VersionRoot
