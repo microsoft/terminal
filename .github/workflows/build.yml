@@ -29,7 +29,16 @@ env:
 jobs:
   version-prep:
     name: Prepare Version Numbering
-    uses: ./build/versioning/.github/workflows/prepare-azure-devops-version.yml
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.step.outputs.number }}
+    steps:
+      # Produce a build number of the format YYMM.DDBBB where BBB is a zero-padded
+      # number between 0 and 999. It mimics Azure DevOps' "build number _today_",
+      # but poorly (as GitHub does not have support for the counter() expression)
+      - run: |-
+          printf "number=%s%03d" "$(date +%y%m.%d)" $((${{ github.run_number }} % 1000)) >> "$GITHUB_OUTPUT"
+        id: step
 
   version-build:
     runs-on: windows-2025-vs2026
