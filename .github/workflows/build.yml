@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - main
+      - dev/duhowett/embedded-versioning
   pull_request:
     branches: [ '**' ]
   workflow_dispatch:
@@ -18,19 +19,48 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  XES_APPXMANIFESTVERSION: 0.0.1.0
-  XES_PACKAGEVERSIONNUMBER: 0.0.0.1-ci
   WT_BRANDING: Dev # Release, Preview, Canary, Dev
   BUILD_CONFIGURATION: Release
+  BUILD_SOURCEBRANCH: ${{ github.ref }}
+  BUILD_SOURCEBRANCHNAME: ${{ github.ref_name }}
+  # Ensure all produced NuGet packages end with -ci
+  NuGetPackBetaVersion: ci
 
 jobs:
+  version-prep:
+    name: Prepare Version Numbering
+    uses: ./build/versioning/.github/workflows/prepare-azure-devops-version.yml
+
+  version-build:
+    name: Build Versioning Package
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |-
+          $vsWhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
+          $devShell = & $vsWhere -products * -latest -prerelease -find **\*DevShell.dll
+          $instance = & $vsWhere -path $devShell -property instanceId
+          Import-Module $devShell
+          Enter-VsDevShell $instance -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+          & msbuild CommonVersioning.slnx "/p:Platform=Any CPU" /p:Configuration=Release /p:PackageVersion=0.0.1 
+            /clp:Verbosity=Minimal -restore -graph -t:Pack
+        name: Build (first stage)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          path: MSBuildTasks/bin/Release/*.nupkg
+          archive: false
+
   build:
     runs-on: windows-2025-vs2026
+    needs: [version-prep, version-build]
     name: Build ${{ matrix.arch }}
     strategy:
       matrix:
         arch: [x86, x64, arm64, Any CPU]
     env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
       DEVSHELL_ARCH: ${{ case(matrix.arch == 'Any CPU', 'x64', matrix.arch) }}
       BUILD_PLATFORM: |-
         ${{ case(
@@ -53,6 +83,11 @@ jobs:
           "VS_INSTANCE=$instance" >> "$env:GITHUB_ENV"
           "VS_DEVSHELL=$devShell" >> "$env:GITHUB_ENV"
         name: Discover Visual Studio
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
 
       - uses: ./.github/actions/terminal-restore-nuget-vcpkg
         name: Restore NuGet and vcpkg
@@ -217,7 +252,9 @@ jobs:
   pack-msix:
     name: Package MSIXBundle
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep, version-build]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -227,6 +264,11 @@ jobs:
           skip-decompress: true
           merge-multiple: true
           path: _msix/
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
 
       # Yes, this contains a gnarly GitHub Actions expression. We can't evaluate env in the env context,
       # and Actions does not support computed non-env variables like Azure DevOps does.
@@ -270,11 +312,18 @@ jobs:
   pack-conpty:
     name: Package ConPTY
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep, version-build]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: nuget/setup-nuget@fd55a6f3b34392fa83fde1454582407d8c714123 # v4.0
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -308,9 +357,16 @@ jobs:
   pack-wpf:
     name: Package WPF Control
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep, version-build]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
