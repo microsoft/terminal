@@ -15,5 +15,5 @@ runs:
       run: |-
         $VersionRoot = New-Item _versioning -Type Directory
         $NugetPackage = Get-Item *Versioning*.nupkg
-        & tar -x -f $NugetPackage -o $VersionRoot
+        & tar -x -f $NugetPackage -C $VersionRoot
         & "$VersionRoot\build\Setup.ps1" -ProjectDirectory "${{ github.workspace }}" -Verbose

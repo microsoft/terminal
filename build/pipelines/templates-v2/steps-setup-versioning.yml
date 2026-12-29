@@ -3,6 +3,6 @@ steps:
       & dotnet pack build/versioning
       $VersionRoot = New-Item _versioning -Type Directory
       $NugetPackage = Get-Item build/versioning/MSBuildTasks/bin/Release/*.nupkg
-      & tar -x -f $NugetPackage -c $VersionRoot
+      & tar -x -f $NugetPackage -C $VersionRoot
       & "$VersionRoot\build\Setup.ps1" -ProjectDirectory "$(Build.SourcesDirectory)" -Verbose
     displayName: Set up versioning via M.W.C.V (local)
