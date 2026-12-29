@@ -142,9 +142,12 @@ protected:
     void _moveToMonitor(const MONITORINFO activeMonitor);
 
     bool _isQuakeWindow{ false };
+    bool _quakeHeightCustomized{ false };
+    bool _quakeSizeOutdated{ false };
     bool _autoHideWindow{ false };
 
     void _enterQuakeMode();
+    void _refreshQuakeSize();
     til::rect _getQuakeModeSize(HMONITOR hmon);
 
     bool _minimizeToNotificationArea{ false };
