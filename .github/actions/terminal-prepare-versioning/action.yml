@@ -1,12 +1,16 @@
 name: Prepare Versioning (M.W.C.V)
 description: Part of Terminal's build process
 inputs:
-  msbuild-args:
-    description: Extra arguments for MSBuild
+  branding:
+    description: Which branding of Terminal is being built
+    default: Dev
     required: false
 runs:
   using: composite
   steps:
     - shell: pwsh
       run: |-
-        & "build\versioning\Setup.ps1" -ProjectDirectory "${{ github.workspace }}" -Verbose -MSBuildArgs "${{ inputs.msbuild-args }}"
+        & "build\versioning\Setup.ps1" `
+          -ProjectDirectory "${{ github.workspace }}" `
+          -MSBuildArgs "/p:WindowsTerminalBranding=${{ inputs.branding }}" `
+          -Verbose
