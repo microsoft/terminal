@@ -84,7 +84,7 @@
                               DisableAssemblyInfoWriteVersion ="$(XesDisableAssemblyInfoWriteVersion)"
                               DisableAssemblyInfoWriteCompany ="$(XesDisableAssemblyInfoWriteCompany)"
                               DisableAssemblyInfoWriteProduct ="$(XesDisableAssemblyInfoWriteProduct)"
-                                 
+
                               DisableAssemblyInfoWriteCopyright ="$(XesDisableAssemblyInfoWriteCopyright)"
                               DisableAssemblyInfoWriteTitle ="$(XesDisableAssemblyInfoWriteTitle)"
                               DisableAssemblyInfoWriteDescription ="$(XesDisableAssemblyInfoWriteDescription)"
@@ -100,7 +100,7 @@
     </ItemGroup>
     <Message Text="Added $(XefVersionSource) to source." />
   </Target>
-  
+
   <Target Name="CommonVersioningWriteVersionSource"
           Condition="'$(XesVersionSourceNameSpace)' != ''"
           BeforeTargets="CoreCompile;XamlPreCompile"
@@ -175,7 +175,7 @@ $(VersionSourceLines)
     <Message Condition="'@(AssemblyInfoToRemove)' != ''"
              Text="CurrentAssemblyInfoPaths: @(AssemblyInfoToRemove)" />
   </Target>
-  
+
   <!-- remove any defined manifest as we're going to include it in the rc file -->
   <Target Name="CommonVersioningResetApplicationManifest"
           BeforeTargets="_SetExternalWin32ManifestProperties;_SetEmbeddedWin32ManifestProperties">
@@ -184,9 +184,9 @@ $(VersionSourceLines)
     </PropertyGroup>
   </Target>
 
-  
+
   <!-- ******************
-      deal with XBL projects that have a version resource 
+      deal with XBL projects that have a version resource
       ****************** -->
 
   <PropertyGroup>

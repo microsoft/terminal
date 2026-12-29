@@ -34,7 +34,7 @@
   </ItemGroup>
 
   <!-- This target only runs when the output file is out of date -
-      but the target that it depends on always runs -->  
+      but the target that it depends on always runs -->
   <Target Name="CommonVersioningRewriteAssemblyInfo"
           Inputs="$(MSBuildThisFileFullPath);$(XeVersionTargetsFile);@(AssemblyInfoToRemove)"
           Outputs="$(GeneratedAssemblyInfoPath)"
@@ -45,7 +45,7 @@
 
     <CvtWriteNewAssemblyInfoFile OldFile="@(AssemblyInfoToRemove)"
                               NewFile="$(GeneratedAssemblyInfoPath)"
-                              CPP="true" 
+                              CPP="true"
                               AssemblyStringVersion="$(AssemblyStringVersion)"
                               VersionInfoCompanyName ="$(VersionInfoCompanyName)"
                               VersionInfoProductName ="$(VersionInfoProductName)"
@@ -59,7 +59,7 @@
                               DisableAssemblyInfoWriteVersion ="$(XesDisableAssemblyInfoWriteVersion)"
                               DisableAssemblyInfoWriteCompany ="$(XesDisableAssemblyInfoWriteCompany)"
                               DisableAssemblyInfoWriteProduct ="$(XesDisableAssemblyInfoWriteProduct)"
-                              
+
                               DisableAssemblyInfoWriteCopyright ="$(XesDisableAssemblyInfoWriteCopyright)"
                               DisableAssemblyInfoWriteTitle ="$(XesDisableAssemblyInfoWriteTitle)"
                               DisableAssemblyInfoWriteDescription ="$(XesDisableAssemblyInfoWriteDescription)"
@@ -67,7 +67,7 @@
                               DisableAssemblyInfoWriteTrademark ="$(XesDisableAssemblyInfoWriteTrademark)"
                               DisableAssemblyInfoWriteInformationalVersion ="$(XesDisableAssemblyInfoWriteInformationalVersion)"
                                  />
-    
+
   </Target>
 
   <!-- always runs to deflect the compile to the generated file -->

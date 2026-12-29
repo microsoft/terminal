@@ -4,7 +4,7 @@
     <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
   </PropertyGroup>
   <!-- ******************
-      deal with XBL projects that have a version resource 
+      deal with XBL projects that have a version resource
       ****************** -->
 
   <PropertyGroup>

@@ -20,7 +20,7 @@ Function Set-BuildSystemVariable {
     }
     Write-Host "Set-Item Env:/$Variable `"$Value`""
     Set-Item "Env:/$Variable" $Value
-    
+
 }
 
 Function Set-VSBuildNumber {
@@ -113,6 +113,7 @@ $matchers = @{
 & $msbuildPath (Join-Path $PSScriptRoot Microsoft.Windows.Common.Versioning.Extract.proj) `
     /nologo /nr:false "/p:ProjectDirectory=$ProjectDirectory" $MSBuildArgs `
     /t:XesVersionsEmit | ForEach-Object {
+	Write-Host $_
         $line = $_
         # This is a strict port of the C# logic; it is wildly inefficient but only happens once per build.
         $matchers.GetEnumerator() | ForEach-Object {

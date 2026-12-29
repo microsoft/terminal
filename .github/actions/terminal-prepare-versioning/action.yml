@@ -1,22 +1,12 @@
 name: Prepare Versioning (M.W.C.V)
 description: Part of Terminal's build process
 inputs:
-  artifact-id:
-    description: Artifact produced by the Versioning build
-    required: true
   msbuild-args:
     description: Extra arguments for MSBuild
     required: false
 runs:
   using: composite
   steps:
-    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        artifact-ids: ${{ inputs.artifact-id }}
-
     - shell: pwsh
       run: |-
-        $VersionRoot = New-Item _versioning -Type Directory
-        $NugetPackage = Get-Item *Versioning*.nupkg
-        & tar -x -f $NugetPackage -C $VersionRoot
-        & "$VersionRoot\build\Setup.ps1" -ProjectDirectory "${{ github.workspace }}" -Verbose -MSBuildArgs "${{ inputs.msbuild-args }}"
+        & "build\versioning\Setup.ps1" -ProjectDirectory "${{ github.workspace }}" -Verbose -MSBuildArgs "${{ inputs.msbuild-args }}"

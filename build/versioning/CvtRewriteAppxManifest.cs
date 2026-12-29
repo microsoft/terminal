@@ -10,11 +10,11 @@ namespace CommonVersioningTargets
 
         [Required]
         public string NewFile { get; set; }
-                
+
         public string AppxManifestVersion { get; set; }
-                
+
         public string AppxManifestPublisher { get; set; }
-                
+
         public string AppxManifestPublisherDisplay { get; set; }
 
         public override bool Execute()

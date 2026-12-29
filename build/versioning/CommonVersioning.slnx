@@ -1,6 +1,0 @@
-<Solution>
-  <Folder Name="/Solution Items/">
-    <File Path="Custom.props" />
-  </Folder>
-  <Project Path="MSBuildTasks/Microsoft.Windows.Common.Versioning.csproj" />
-</Solution>

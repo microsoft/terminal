@@ -26,25 +26,18 @@ env:
   NuGetPackBetaVersion: ci
 
 jobs:
+  # Produce a global build number of the format YYMM.DDBBB where BBB is a
+  # zero-padded number between 0 and 999. It mimics Azure DevOps' "build number
+  # _today_", but poorly (as GitHub does not have support for the counter()
+  # expression)
   version-prep:
-    name: Prepare Version Numbering
+    name: Prepare Versioning
     runs-on: ubuntu-latest
     outputs:
       number: ${{ steps.number.outputs.number }}
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
-      # Produce a build number of the format YYMM.DDBBB where BBB is a zero-padded
-      # number between 0 and 999. It mimics Azure DevOps' "build number _today_",
-      # but poorly (as GitHub does not have support for the counter() expression)
       - run: printf "number=%s%03d" "$(date +%y%m.%d)" $((${{ github.run_number }} % 1000)) >> "$GITHUB_OUTPUT"
         id: number
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: dotnet pack build/versioning
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: upload
-        with:
-          path: build/versioning/MSBuildTasks/bin/Release/*.nupkg
-          archive: false
 
   build:
     runs-on: windows-2025-vs2026
@@ -73,7 +66,6 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
           msbuild-args: "/p:WindowsTerminalBranding=${{ env.WT_BRANDING }}"
 
       - run: |-
@@ -263,7 +255,6 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
           msbuild-args: "/p:WindowsTerminalBranding=${{ env.WT_BRANDING }}"
 
       # Yes, this contains a gnarly GitHub Actions expression. We can't evaluate env in the env context,
@@ -319,7 +310,6 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
           msbuild-args: "/p:WindowsTerminalBranding=${{ env.WT_BRANDING }}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -363,7 +353,6 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
           msbuild-args: "/p:WindowsTerminalBranding=${{ env.WT_BRANDING }}"
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

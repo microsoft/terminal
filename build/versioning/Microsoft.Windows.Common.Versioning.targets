@@ -5,12 +5,25 @@
     <_AssemblyRoot Condition="'$(MSBuildRuntimeType)'=='Core'">$(MSBuildThisFileDirectory)netstandard2.0</_AssemblyRoot>
   </PropertyGroup>
 
-  <UsingTask AssemblyFile="$(_AssemblyRoot)\Microsoft.Windows.Common.Versioning.dll" TaskName="CvtRewriteAppxManifest" />
-  <UsingTask AssemblyFile="$(_AssemblyRoot)\Microsoft.Windows.Common.Versioning.dll" TaskName="CvtWriteNewAssemblyInfoFile" />
+  <UsingTask TaskName="CvtRewriteAppxManifest"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildBinPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Source="$(MSBuildThisFileDirectory)CvtRewriteAppxManifest.cs" />
+    </Task>
+  </UsingTask>
+
+  <UsingTask TaskName="CvtWriteNewAssemblyInfoFile"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildBinPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Source="$(MSBuildThisFileDirectory)CvtWriteNewAssemblyInfoFile.cs" />
+    </Task>
+  </UsingTask>
 
   <PropertyGroup>
     <GenerateAssemblyInfo Condition="'$(XesDisableAssemblyInfoWrite)' != 'True'" >false</GenerateAssemblyInfo>
-    
+
     <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
     <XeVersionTargetsFile>$(MSBuildThisFileFullPath)</XeVersionTargetsFile>
 
@@ -133,7 +146,7 @@
   <!-- For Click-once applications -->
   <PropertyGroup Condition="'$(XefDisableClickOnceVersioning)' != 'True'">
     <ApplicationRevision>$(XesVersionBuildRevision)</ApplicationRevision>
-    <ApplicationVersion>$(XefFileStringVersion)</ApplicationVersion>	
+    <ApplicationVersion>$(XefFileStringVersion)</ApplicationVersion>
   </PropertyGroup>
 
   <!-- Semantic, NuGet package Version - also becomes the AssemblyInformationalVersion -->
@@ -151,9 +164,9 @@
 
     <!-- Default behavior for package versioning: use short branch name from BUILD_SOURCEBRANCHNAME variable. Branch refs/heads/foo/master will resolve to master -->
     <PackVersionBranchName Condition="'$(Xes_FullBranchForPackVersion)' != 'True'">$(BUILD_SOURCEBRANCHNAME)</PackVersionBranchName>
-    
+
     <!-- Optional behavior for package versioning: use full branch name (minus refs/heads/) from BUILD_SOURCEBRANCH variable. Branch refs/heads/foo/master will resolve to foo/master -->
-    <PackVersionBranchName Condition="'$(Xes_FullBranchForPackVersion)' == 'True'" >$(BUILD_SOURCEBRANCH.Replace('refs/heads/', '')</PackVersionBranchName>   
+    <PackVersionBranchName Condition="'$(Xes_FullBranchForPackVersion)' == 'True'" >$(BUILD_SOURCEBRANCH.Replace('refs/heads/', '')</PackVersionBranchName>
 
   </PropertyGroup>
 
@@ -161,13 +174,13 @@
   <PropertyGroup Condition="'$(NoNuGetPackBetaVersion)' != 'true' and '$(NuGetPackBetaVersion)' == '' and '$(PackVersionBranchName)' != '' and '$(PackVersionBranchName)' != 'master' and '$(PackVersionBranchName)' != '0' and '$(PackVersionBranchName)' != 'main'">
     <!-- might want to do some mapping here -->
     <NuGetPackBetaVersion>$(PackVersionBranchName.Replace('/', '.').Replace('_', '').Replace('-', ''))</NuGetPackBetaVersion>
-	
+
     <NuGetPackBetaVersion Condition="$(NuGetPackBetaVersion.Length) &gt; 20">$(NuGetPackBetaVersion.Substring(0,20))</NuGetPackBetaVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(NuGetPackVersion)' == ''">
     <NuGetPackVersion>$(XesVersionMajor).$(XesVersionMinor).$([System.UInt16]::Parse($(XeNuGetBuildNumber)).ToString('0000'))$([System.UInt16]::Parse($(XeNuGetBuildRevision)).ToString('00000'))</NuGetPackVersion>
-	<NuGetPackVersionNoBeta>$(NuGetPackVersion)</NuGetPackVersionNoBeta>	
+	<NuGetPackVersionNoBeta>$(NuGetPackVersion)</NuGetPackVersionNoBeta>
     <NuGetPackVersion Condition="'$(NuGetPackBetaVersion)' != ''">$(NuGetPackVersion)-$(NuGetPackBetaVersion)</NuGetPackVersion>
   </PropertyGroup>
   <PropertyGroup Condition="'$(ProductStringVersion)' == ''">
@@ -181,7 +194,7 @@
     <Warning Condition="'@(XesVersionWarning)' != ''" Text="%(XesVersionWarning.Identity)" />
     <Message Condition="'$(XesBaseYearForMonthAsMinorVersion)' != ''" Text="Generated VersionMinor: $(VersionMinor)" />
   </Target>
-  
+
   <Import Project="$(XesVersionLanguageSpecificImport)"
           Condition="'$(MSBuildProjectExtension)' != '' and Exists('$(XesVersionLanguageSpecificImport)')" />
 
@@ -250,7 +263,7 @@ BEGIN
       <VersionInfoLines Condition="'$(VersionInfoLegalTradeMarks)' != ''">
         <![CDATA[
 $(VersionInfoLines)
-            VALUE "LegalTradeMarks",    "$(VersionInfoLegalTradeMarks)"    
+            VALUE "LegalTradeMarks",    "$(VersionInfoLegalTradeMarks)"
 ]]>
       </VersionInfoLines>
       <VersionInfoLines>
@@ -269,7 +282,7 @@ $(VersionInfoLines)
       <VersionInfoLines Condition="'$(VersionInfoBoxTag)' != ''">
         <![CDATA[
 $(VersionInfoLines)
-            VALUE "PrivateBuild",    $(VersionInfoBoxTag)    
+            VALUE "PrivateBuild",    $(VersionInfoBoxTag)
 ]]>
       </VersionInfoLines>
       <VersionInfoLines Condition="'$(VersionInfoComments)' != ''">
