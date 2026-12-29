@@ -1,0 +1,30 @@
+﻿<?xml version="1.0" encoding="utf-8" ?> 
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" InitialTargets="XesVersionsEmit">
+  <PropertyGroup>
+    <ProjectDirectory Condition="'$(ProjectDirectory)' == ''">$(MsBuildProjectDirectory)</ProjectDirectory>
+    <AppxPackageDir>xx</AppxPackageDir>
+  </PropertyGroup>
+
+  <!-- pick up custom properties from the source tree -->
+  <PropertyGroup>
+    <CustomPropsFileName>custom.props</CustomPropsFileName>  <!-- for legacy reasons -->
+    <XefCustomPropsFileName>Custom.props</XefCustomPropsFileName>
+    <XefCustomPropsDirectory>$([MSBuild]::GetDirectoryNameOfFileAbove($(ProjectDirectory), $(XefCustomPropsFileName)))</XefCustomPropsDirectory>
+    <XefCustomPropsFullPath>$(XefCustomPropsDirectory)\$(XefCustomPropsFileName)</XefCustomPropsFullPath>
+  </PropertyGroup>
+
+  <Import Condition="Exists('$(XefCustomPropsFullPath)')" Project="$(XefCustomPropsFullPath)"/>
+
+  <Import Project="Microsoft.Windows.Common.Versioning.targets" />
+ 
+  <!-- Emit the versions -->
+  <Target Name="XesVersionsEmit">
+    <Warning Condition="!Exists('$(XefCustomPropsFullPath)')" 
+             Text="no custom.props found - assigning a default to major and minor verisons" />
+    <Message Text="XesBinaryVersion=$(XesVersionMajor).$(XesVersionMinor).$(XesVersionBuildNumber).$(XesVersionBuildRevision)" />
+    <Message Text="XesAssemblyVersion=$(AssemblyStringVersion)" />
+    <Message Text="XesSemanticVersion=$(NuGetPackVersion)" />
+    <Message Text="XesNugetPackVersionNoBeta=$(NuGetPackVersionNoBeta)" />
+    <Message Text="XefAppxManifestVersion=$(XefAppxManifestVersion)"/>
+  </Target>
+</Project>

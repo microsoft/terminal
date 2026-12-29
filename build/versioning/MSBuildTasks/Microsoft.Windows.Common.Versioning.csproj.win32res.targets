@@ -1,0 +1,58 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+  </PropertyGroup>
+  <!-- ******************
+      deal with XBL projects that have a version resource 
+      ****************** -->
+
+  <PropertyGroup>
+    <XefCombinedResourceCompiled>$(IntermediateOutputPath)XefCombined.res</XefCombinedResourceCompiled>
+    <XefCombinedResourceFile>$(IntermediateOutputPath)XefCombined.rc</XefCombinedResourceFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Clean Include="$(XefCombinedResourceCompiled);$(XefCombinedResourceFile)" />
+  </ItemGroup>
+
+  <Target Name="CommonVersioningXBLVersionResourceCreate"
+          DependsOnTargets="WriteVersionInfoResourceFile;CommonVersioningAssureRCToolPath"
+          Inputs="$(MSBuildThisFileFullPath);$(XesGeneratedVersionResourcePath);@(WP_XLastRC)"
+          Outputs="$(XefCombinedResourceFile)"
+          AfterTargets="XBLTransform"
+          Returns="">
+    <!-- Create a new rc file that includes the XBL one and the version one -->
+    <PropertyGroup>
+      <CombinedLines>
+        <![CDATA[
+#include "$(XesGeneratedVersionResourcePath)"
+#include "@(WP_XLastRC)"
+]]>
+      </CombinedLines>
+    </PropertyGroup>
+    <Message Importance="high" Text="Writing $(XefCombinedResourceFile)" />
+    <WriteLinesToFile File="$(XefCombinedResourceFile)"
+                      Lines="$(CombinedLines)"
+                      Overwrite="true" />
+
+    <!-- Compile it to an res file -->
+    <PropertyGroup>
+      <RCPath>"$(XefCombinedResourceFile)"</RCPath>
+    </PropertyGroup>
+    <Exec Command="$(XefRCToolPath) /nologo /r $(RCPath)" />
+  </Target>
+
+  <Target Name="CommonVersioningXBLRedirectWin32Resource"
+          DependsOnTargets="CommonVersioningXBLVersionResourceCreate"
+          AfterTargets="XBLPackage"
+          BeforeTargets="CoreCompile;XamlPreCompile">
+    <PropertyGroup>
+      <Win32Resource>$(XefCombinedResourceCompiled)</Win32Resource>
+      <ApplicationManifest />
+      <ApplicationIcon />
+    </PropertyGroup>
+    <Message Text="Win32Resource is now $(Win32Resource)" />
+  </Target>
+
+</Project>
