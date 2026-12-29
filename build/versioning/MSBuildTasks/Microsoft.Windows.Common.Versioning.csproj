@@ -50,10 +50,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Build.Framework" Version="16.8.0">
+    <PackageReference Include="Microsoft.Build.Framework" Version="16.11.6">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="16.8.0">
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="16.11.6">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
