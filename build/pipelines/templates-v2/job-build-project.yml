@@ -174,6 +174,10 @@ jobs:
       .\build\scripts\Set-LatestVCToolsVersion.ps1
     displayName: Work around DD-1541167 (VCToolsVersion)
 
+  - template: steps-setup-versioning.yml
+    parameters:
+      branding: ${{ parameters.branding }}
+
   - ${{ parameters.beforeBuildSteps }}
 
   - task: VSBuild@1

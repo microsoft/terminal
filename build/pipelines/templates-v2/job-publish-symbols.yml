@@ -2,6 +2,9 @@ parameters:
   - name: includePublicSymbolServer
     type: boolean
     default: false
+  - name: branding
+    type: string
+    default: Dev
   - name: pool
     type: object
     default: []
@@ -44,6 +47,8 @@ jobs:
     persistCredentials: True
 
   - template: steps-setup-versioning.yml
+    parameters:
+      branding: ${{ parameters.branding }}
 
   - task: DownloadPipelineArtifact@2
     displayName: Download all PDBs from all prior build phases

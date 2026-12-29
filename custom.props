@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- This file is read by Microsoft.Windows.Common.Versioning -->
-
-  <!-- To make life easier, this treats 'no branding' as Release (the default build steps in Azure DevOps rely on this) -->
-  <PropertyGroup Label="Version" Condition="'$(WindowsTerminalBranding)' != 'Dev'">
+  <PropertyGroup Label="Version" Condition="'$(WindowsTerminalBranding)' != 'Dev' and '$(WindowsTerminalBranding)' != ''">
     <XesUseOneStoreVersioning>true</XesUseOneStoreVersioning>
     <XesBaseYearForStoreVersion>2026</XesBaseYearForStoreVersion>
     <VersionMajor>1</VersionMajor>
@@ -15,7 +13,7 @@
   </PropertyGroup>
 
   <!-- Dev; you should not have to change this (it is used expressly in CI to set the version to 0.1) -->
-  <PropertyGroup Label="Version" Condition="'$(WindowsTerminalBranding)' == 'Dev'">
+  <PropertyGroup Label="Version" Condition="'$(WindowsTerminalBranding)' == 'Dev' or '$(WindowsTerminalBranding)' == ''">
     <XesUseOneStoreVersioning>false</XesUseOneStoreVersioning>
     <VersionMajor>0</VersionMajor>
     <VersionMinor>1</VersionMinor>

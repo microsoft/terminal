@@ -3,6 +3,9 @@ parameters:
     type: object
   - name: buildPlatforms
     type: object
+  - name: branding
+    type: string
+    default: Dev
   - name: generateSbom
     type: boolean
     default: false
@@ -63,6 +66,10 @@ jobs:
     fetchTags: false # Tags still result in depth > 1 fetch; we don't need them here
     submodules: true
     persistCredentials: True
+
+  - template: steps-setup-versioning.yml
+    parameters:
+      branding: ${{ parameters.branding }}
 
   - ${{ parameters.beforeBuildSteps }}
 

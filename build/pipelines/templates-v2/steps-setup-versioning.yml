@@ -1,4 +1,11 @@
+parameters:
+  - name: branding
+    type: string
+    default: Dev
 steps:
   - pwsh: |-
-      & ".\build\versioning\Setup.ps1" -ProjectDirectory "$(Build.SourcesDirectory)" -Verbose
+      & ".\build\versioning\Setup.ps1" `
+        -ProjectDirectory "$(Build.SourcesDirectory)" `
+        -MSBuildArgs "/p:WindowsTerminalBranding=${{ parameters.branding }}" `
+        -Verbose
     displayName: Set up versioning via M.W.C.V (local)

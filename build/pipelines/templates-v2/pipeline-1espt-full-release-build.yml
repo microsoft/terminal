@@ -118,8 +118,6 @@ extends:
               codeSign: ${{ parameters.codeSign }}
               signingIdentity: ${{ parameters.signingIdentity }}
               beforeBuildSteps:
-                - template: ./build/pipelines/templates-v2/steps-setup-versioning.yml@self
-
                 - template: ./build/pipelines/templates-v2/steps-install-terrapin.yml@self
                   parameters:
                     nugetFeed: "https://pkgs.dev.azure.com/microsoft/_packaging/WindowsTerminal/nuget/v3/index.json"
@@ -152,9 +150,7 @@ extends:
                 removeAllNonSignedFiles: true # appease the overlords
                 codeSign: ${{ parameters.codeSign }}
                 signingIdentity: ${{ parameters.signingIdentity }}
-                beforeBuildSteps:
-                  - template: ./build/pipelines/templates-v2/steps-setup-versioning.yml@self
-                  # WPF doesn't need the localizations or the universal package, but if it does... put them here.
+                # WPF doesn't need the localizations or the universal package, but if it does... put them in beforeBuildSteps.
 
       - stage: Package
         displayName: Package
@@ -180,8 +176,6 @@ extends:
                 generateSbom: false # Handled by 1ESPT
                 codeSign: ${{ parameters.codeSign }}
                 signingIdentity: ${{ parameters.signingIdentity }}
-                beforeBuildSteps:
-                  - template: ./build/pipelines/templates-v2/steps-setup-versioning.yml@self
 
           - ${{ if eq(parameters.buildConPTY, true) }}:
             - template: ./build/pipelines/templates-v2/job-package-conpty.yml@self
@@ -196,13 +190,12 @@ extends:
                       targetPath: $(JobOutputDirectory)
                       artifactName: $(JobOutputArtifactName)
                 publishArtifacts: false # Handled by 1ESPT
+                branding: ${{ parameters.branding }}
                 buildConfigurations: ${{ parameters.buildConfigurations }}
                 buildPlatforms: ${{ parameters.buildPlatforms }}
                 generateSbom: false # this is handled by 1ESPT
                 codeSign: ${{ parameters.codeSign }}
                 signingIdentity: ${{ parameters.signingIdentity }}
-                beforeBuildSteps:
-                  - template: ./build/pipelines/templates-v2/steps-setup-versioning.yml@self
 
           - ${{ if eq(parameters.buildWPF, true) }}:
             - template: ./build/pipelines/templates-v2/job-build-package-wpf.yml@self
@@ -217,13 +210,12 @@ extends:
                       targetPath: $(JobOutputDirectory)
                       artifactName: $(JobOutputArtifactName)
                 publishArtifacts: false # Handled by 1ESPT
+                branding: ${{ parameters.branding }}
                 buildConfigurations: ${{ parameters.buildConfigurations }}
                 buildPlatforms: ${{ parameters.buildPlatforms }}
                 generateSbom: false # this is handled by 1ESPT
                 codeSign: ${{ parameters.codeSign }}
                 signingIdentity: ${{ parameters.signingIdentity }}
-                beforeBuildSteps:
-                  - template: ./build/pipelines/templates-v2/steps-setup-versioning.yml@self
 
       - stage: Publish
         displayName: Publish
@@ -238,6 +230,7 @@ extends:
                 name: SHINE-INT-S
                 demands: ImageOverride -equals SHINE-VS18-Latest
                 os: windows
+              branding: ${{ parameters.branding }}
               includePublicSymbolServer: ${{ parameters.publishSymbolsToPublic }}
               symbolExpiryTime: ${{ parameters.symbolExpiryTime }}
               subscription: ${{ parameters.symbolPublishingSubscription }}
