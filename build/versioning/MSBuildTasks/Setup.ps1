@@ -1,7 +1,8 @@
 [CmdletBinding()]
 Param (
     [String]$ProjectDirectory,
-    [String[]]$ExcludedBranchesFromBuildNumber
+    [String[]]$ExcludedBranchesFromBuildNumber,
+    [String]$MSBuildArgs
 )
 
 Function Set-BuildSystemVariable {
@@ -110,7 +111,7 @@ $matchers = @{
 }
 
 & $msbuildPath (Join-Path $PSScriptRoot Microsoft.Windows.Common.Versioning.Extract.proj) `
-    /nologo /nr:false "/p:ProjectDirectory=$ProjectDirectory" `
+    /nologo /nr:false "/p:ProjectDirectory=$ProjectDirectory" $MSBuildArgs `
     /t:XesVersionsEmit | ForEach-Object {
         $line = $_
         # This is a strict port of the C# logic; it is wildly inefficient but only happens once per build.
