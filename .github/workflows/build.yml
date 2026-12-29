@@ -47,15 +47,7 @@ jobs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: |-
-          $vsWhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
-          $devShell = & $vsWhere -products * -latest -prerelease -find **\*DevShell.dll
-          $instance = & $vsWhere -path $devShell -property instanceId
-          Import-Module $devShell
-          Enter-VsDevShell $instance -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
-          & msbuild build/versioning/CommonVersioning.slnx `
-            "/p:Platform=Any CPU;Configuration=Release;PackageVersion=0.0.1" `
-            /clp:Verbosity=Minimal -restore -graph -t:Pack
+      - run: "& dotnet pack build/versioning"
         name: Build (first stage)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
