@@ -53,7 +53,8 @@ jobs:
           $instance = & $vsWhere -path $devShell -property instanceId
           Import-Module $devShell
           Enter-VsDevShell $instance -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
-          & msbuild CommonVersioning.slnx "/p:Platform=Any CPU" /p:Configuration=Release /p:PackageVersion=0.0.1 
+          & msbuild build/versioning/CommonVersioning.slnx `
+            "/p:Platform=Any CPU;Configuration=Release;PackageVersion=0.0.1" `
             /clp:Verbosity=Minimal -restore -graph -t:Pack
         name: Build (first stage)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
