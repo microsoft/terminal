@@ -14,11 +14,16 @@ Function Set-BuildSystemVariable {
         [String]$Value
     )
     Write-Verbose ("Setting {0} = {1}" -f ($Variable, $Value))
-    Write-Host ("##vso[task.setvariable variable={0};]{1}" -f ($Variable, $Value))
-    If (-Not [String]::IsNullOrEmpty($Env:GITHUB_ENV)) {
+    If (-Not [String]::IsNullOrEmpty($Env:AGENT_ID)) {
+        # Azure DevOps
+        Write-Host ("##vso[task.setvariable variable={0};]{1}" -f ($Variable, $Value))
+    } ElseIf (-Not [String]::IsNullOrEmpty($Env:GITHUB_ENV)) {
+        # GitHub
         ("{0}={1}" -f $Variable, $Value) >> $Env:GITHUB_ENV
+    } Else {
+        # PowerShell (copy and paste to test)
+        Write-Host "Set-Item Env:/$Variable `"$Value`""
     }
-    Write-Host "Set-Item Env:/$Variable `"$Value`""
     Set-Item "Env:/$Variable" $Value
 
 }
@@ -52,7 +57,7 @@ Function Get-BuildSystemBuildNumber {
         Return
     }
 
-    "0101.1001" # January 1st, 2001, attempt #1
+    "2601.1001" # January 1st, 2026, attempt #1
 }
 
 Function Get-BuildSystemSourceBranchName {
@@ -113,7 +118,6 @@ $matchers = @{
 & $msbuildPath (Join-Path $PSScriptRoot Microsoft.Windows.Common.Versioning.Extract.proj) `
     /nologo /nr:false "/p:ProjectDirectory=$ProjectDirectory" $MSBuildArgs `
     /t:XesVersionsEmit | ForEach-Object {
-	Write-Host $_
         $line = $_
         # This is a strict port of the C# logic; it is wildly inefficient but only happens once per build.
         $matchers.GetEnumerator() | ForEach-Object {
