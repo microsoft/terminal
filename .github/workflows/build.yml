@@ -31,21 +31,15 @@ jobs:
     name: Prepare Version Numbering
     runs-on: ubuntu-latest
     outputs:
-      number: ${{ steps.step.outputs.number }}
+      number: ${{ steps.number.outputs.number }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       # Produce a build number of the format YYMM.DDBBB where BBB is a zero-padded
       # number between 0 and 999. It mimics Azure DevOps' "build number _today_",
       # but poorly (as GitHub does not have support for the counter() expression)
       - run: |-
           printf "number=%s%03d" "$(date +%y%m.%d)" $((${{ github.run_number }} % 1000)) >> "$GITHUB_OUTPUT"
-        id: step
-
-  version-build:
-    runs-on: windows-2025-vs2026
-    name: Build Versioning Package
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
-    steps:
+        id: number
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: "& dotnet pack build/versioning"
         name: Build (first stage)
@@ -57,7 +51,7 @@ jobs:
 
   build:
     runs-on: windows-2025-vs2026
-    needs: [version-prep, version-build]
+    needs: version-prep
     name: Build ${{ matrix.arch }}
     strategy:
       matrix:
@@ -90,7 +84,7 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
+          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
 
       - uses: ./.github/actions/terminal-restore-nuget-vcpkg
         name: Restore NuGet and vcpkg
@@ -255,7 +249,7 @@ jobs:
   pack-msix:
     name: Package MSIXBundle
     runs-on: windows-2025-vs2026
-    needs: [build, version-prep, version-build]
+    needs: [build, version-prep]
     env:
       BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
@@ -271,7 +265,7 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
+          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
 
       # Yes, this contains a gnarly GitHub Actions expression. We can't evaluate env in the env context,
       # and Actions does not support computed non-env variables like Azure DevOps does.
@@ -315,7 +309,7 @@ jobs:
   pack-conpty:
     name: Package ConPTY
     runs-on: windows-2025-vs2026
-    needs: [build, version-prep, version-build]
+    needs: [build, version-prep]
     env:
       BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
@@ -326,7 +320,7 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
+          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -360,7 +354,7 @@ jobs:
   pack-wpf:
     name: Package WPF Control
     runs-on: windows-2025-vs2026
-    needs: [build, version-prep, version-build]
+    needs: [build, version-prep]
     env:
       BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
@@ -369,7 +363,7 @@ jobs:
       - uses: ./.github/actions/terminal-prepare-versioning
         name: Set up versioning via M.W.C.V (local)
         with:
-          artifact-id: ${{ needs.version-build.outputs.artifact-id }}
+          artifact-id: ${{ needs.version-prep.outputs.artifact-id }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
