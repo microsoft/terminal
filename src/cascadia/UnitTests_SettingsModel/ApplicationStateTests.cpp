@@ -27,6 +27,7 @@ namespace SettingsModelUnitTests
         TEST_METHOD(TakeWorkspaceRemovesAndReturns);
         TEST_METHOD(TakeWorkspaceReturnsNullWhenMissing);
         TEST_METHOD(IgnoreUnknownDismissedMessages);
+        TEST_METHOD(NonObjectValueRootDoesntTerminate);
 
     private:
         static std::filesystem::path _tempRoot()
@@ -148,5 +149,17 @@ namespace SettingsModelUnitTests
     {
         auto state = _make();
         VERIFY_IS_NULL(state->TakeWorkspace(L"missing"));
+    }
+
+    void ApplicationStateTests::NonObjectValueRootDoesntTerminate()
+    {
+        Log::Comment(L"GH #21137 - State that parses to a non-object must not terminate startup");
+
+        auto state = _make();
+        const Json::Value root{ 123 };
+
+        // Must not terminate, should be ignored
+        state->FromJson(root, implementation::FileSource::Shared | implementation::FileSource::Local);
+        VERIFY_IS_TRUE(state->GeneratedProfiles().empty());
     }
 }
