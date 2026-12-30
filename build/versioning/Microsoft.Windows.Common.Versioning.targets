@@ -1,0 +1,345 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" InitialTargets="CommonVersioningVersionValueCheck">
+  <UsingTask TaskName="CvtRewriteAppxManifest"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildBinPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Source="$(MSBuildThisFileDirectory)CvtRewriteAppxManifest.cs" />
+    </Task>
+  </UsingTask>
+
+  <UsingTask TaskName="CvtWriteNewAssemblyInfoFile"
+             TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildBinPath)\Microsoft.Build.Tasks.Core.dll">
+    <Task>
+      <Code Source="$(MSBuildThisFileDirectory)CvtWriteNewAssemblyInfoFile.cs" />
+    </Task>
+  </UsingTask>
+
+  <PropertyGroup>
+    <GenerateAssemblyInfo Condition="'$(XesDisableAssemblyInfoWrite)' != 'True'" >false</GenerateAssemblyInfo>
+
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <XeVersionTargetsFile>$(MSBuildThisFileFullPath)</XeVersionTargetsFile>
+
+    <!-- file to import for the cs/cpp specific targets -->
+    <XesVersionLanguageSpecificImport>Microsoft.Windows.Common.Versioning$(MSBuildProjectExtension).targets</XesVersionLanguageSpecificImport>
+    <XesGeneratedVersionResourcePath>$(IntermediateOutputPath)versioninfo.rc</XesGeneratedVersionResourcePath>
+
+    <!-- these properties can be overriden (mostly) if desired -->
+    <VersionInfoCompanyName Condition="'$(VersionInfoCompanyName)' == ''">Microsoft Corporation</VersionInfoCompanyName>
+    <VersionInfoCopyRight Condition="'$(VersionInfoCopyRight)' == ''">\xa9 Microsoft Corporation.  All rights reserved.</VersionInfoCopyRight>
+    <VersionInfoFileDescription Condition="'$(VersionInfoFileDescription)' == ''">$(TargetFileName)</VersionInfoFileDescription>
+    <VersionInfoOriginalFileName Condition="'$(VersionInfoOriginalFileName)' == ''">$(TargetFileName)</VersionInfoOriginalFileName>
+    <VersionInfoFileDescription Condition="'$(VersionInfoFileDescription)' == ''">$(AssemblyName)</VersionInfoFileDescription>
+    <VersionInfoOriginalFileName Condition="'$(VersionInfoOriginalFileName)' == ''">$(AssemblyName)</VersionInfoOriginalFileName>
+    <VersionInfoInternalName Condition="'$(VersionInfoInternalName)' == ''">$(AssemblyName)</VersionInfoInternalName>
+    <VersionInfoTitle Condition="'$(VersionInfoTitle)' == ''">$(AssemblyName)</VersionInfoTitle>
+    <VersionInfoFileFlags>0x0L</VersionInfoFileFlags>
+    <VersionInfoFileFlags Condition="'$(Configuration)' == 'Debug'">$(VersionInfoFileFlags) | VS_FF_DEBUG</VersionInfoFileFlags>
+    <VersionInfoFileType>VFT_APP</VersionInfoFileType>
+    <VersionInfoFileType Condition="'$(OutputType)' == 'Library'">VFT_DLL</VersionInfoFileType>
+    <XesVersionYearMonth>$(VersionBuildNumber)</XesVersionYearMonth>
+
+    <XesDeveloperBuildTag Condition="'$(XesDeveloperBuildTag)' == ''">42</XesDeveloperBuildTag>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(VersionBuildNumber)' == ''">
+    <!-- Builds on Dev Boxes -->
+    <VersionInfoFileFlags>$(VersionInfoFileFlags) | VS_FF_PRIVATEBUILD</VersionInfoFileFlags>
+    <VersionInfoBoxTag>"Built on $(COMPUTERNAME) by $(USERNAME)"</VersionInfoBoxTag>
+    <VersionBuildNumber>0</VersionBuildNumber>
+    <VersionBuildRevision>$(XesDeveloperBuildTag)</VersionBuildRevision>
+    <XesDeveloperBuild>true</XesDeveloperBuild>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(XesBaseYearForMonthAsMinorVersion)' != ''">
+    <XesVersionYearMonth Condition="'$(XesVersionYearMonth)' == ''">$([System.DateTime]::Now.ToString('yyMM'))</XesVersionYearMonth>
+    <XesMinorVersionWarningText Condition="'$(VersionMinor)' != ''">Both VersionMinor and XesBaseYearForMonthAsMinorVersion are set - ignoring VersionMinor</XesMinorVersionWarningText>
+    <XesVersionMinor>$([MSBuild]::Add($([MSBuild]::Multiply($([MSBuild]::Subtract($([MSBuild]::Add(2000, $(XesVersionYearMonth.Substring(0,2)))), $(XesBaseYearForMonthAsMinorVersion))), 12)), $(XesVersionYearMonth.Substring(2,2))))</XesVersionMinor>
+    <VersionMinor>$(XesVersionMinor)</VersionMinor>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <VersionMajor Condition="'$(VersionMajor)' == ''">1</VersionMajor>
+    <VersionMinor Condition="'$(VersionMinor)' == ''">0</VersionMinor>
+
+    <!-- assign to internal vars so that any reassignment works if the originals were set on the command line -->
+    <XesVersionMajor>$(VersionMajor)</XesVersionMajor>
+    <XesVersionMinor Condition="'$(XesVersionMinor)' == ''">$(VersionMinor)</XesVersionMinor>
+    <XesVersionBuildNumber>$(VersionBuildNumber)</XesVersionBuildNumber>
+    <XesVersionBuildRevision>$(VersionBuildRevision)</XesVersionBuildRevision>
+
+    <!-- Remove any leading zeros -->
+    <XesVersionMajor>$([System.UInt16]::Parse($(XesVersionMajor)))</XesVersionMajor>
+    <XesVersionMinor>$([System.UInt16]::Parse($(XesVersionMinor)))</XesVersionMinor>
+
+    <XefFileStringVersion>$(XesVersionMajor).$(XesVersionMinor).$(XesVersionBuildNumber).$([System.UInt16]::Parse($(XesVersionBuildRevision)).ToString('00000'))</XefFileStringVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <VersionProductMajor Condition="'$(VersionProductMajor)' == ''">$(XesVersionMajor)</VersionProductMajor>
+    <VersionProductMinor Condition="'$(VersionProductMinor)' == ''">$(XesVersionMinor)</VersionProductMinor>
+    <VersionProductBuildNumber Condition="'$(VersionProductBuildNumber)' == ''">$(XesVersionBuildNumber)</VersionProductBuildNumber>
+    <VersionProductBuildRevision Condition="'$(VersionProductBuildRevision)' == ''">$(XesVersionBuildRevision)</VersionProductBuildRevision>
+    <VersionInfoCulture Condition="'$(VersionInfoCulture)' == ''">0</VersionInfoCulture>
+  </PropertyGroup>
+
+  <Choose>
+    <When Condition="'$(VersionAssemblyMajor)' != ''" />
+    <When Condition="$(XesVersionMajor) &lt; 256 or '$(ExportWinMDFile)' != 'true'">
+      <PropertyGroup>
+        <VersionAssemblyMajor>$(XesVersionMajor)</VersionAssemblyMajor>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <VersionAssemblyMajor>$([MSBuild]::Modulo($(XesVersionMajor), 256))</VersionAssemblyMajor>
+      </PropertyGroup>
+      <ItemGroup>
+        <XesVersionWarning Include="VersionMajor truncated to $(VersionAssemblyMajor) in the assembly version." />
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+
+  <Choose>
+    <When Condition="'$(VersionAssemblyMinor)' != ''" />
+    <When Condition="$(XesVersionMinor) &lt; 256 or '$(ExportWinMDFile)' != 'true'">
+      <PropertyGroup>
+        <VersionAssemblyMinor>$(XesVersionMinor)</VersionAssemblyMinor>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <VersionAssemblyMinor>$([MSBuild]::Modulo($(XesVersionMinor), 256))</VersionAssemblyMinor>
+      </PropertyGroup>
+      <ItemGroup>
+        <XesVersionWarning Include="VersionMinor truncated to $(VersionAssemblyMinor) in the assembly version." />
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+
+  <Choose>
+    <When Condition="'$(UseBuildNumberInAssemblyVersion)' == 'true'">
+      <PropertyGroup>
+        <VersionAssemblyBuildNumber Condition="'$(VersionAssemblyBuildNumber)' == ''">$(XesVersionBuildNumber)</VersionAssemblyBuildNumber>
+        <VersionAssemblyBuildRevision Condition="'$(VersionAssemblyBuildRevision)' == ''">$(XesVersionBuildRevision)</VersionAssemblyBuildRevision>
+      </PropertyGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <VersionAssemblyBuildNumber Condition="'$(VersionAssemblyBuildNumber)' == ''">0</VersionAssemblyBuildNumber>
+        <VersionAssemblyBuildRevision Condition="'$(VersionAssemblyBuildRevision)' == ''">0</VersionAssemblyBuildRevision>
+      </PropertyGroup>
+    </Otherwise>
+  </Choose>
+
+  <PropertyGroup>
+    <AssemblyStringVersion>$(VersionAssemblyMajor).$(VersionAssemblyMinor).$(VersionAssemblyBuildNumber).$(VersionAssemblyBuildRevision)</AssemblyStringVersion>
+  </PropertyGroup>
+
+  <!-- For Click-once applications -->
+  <PropertyGroup Condition="'$(XefDisableClickOnceVersioning)' != 'True'">
+    <ApplicationRevision>$(XesVersionBuildRevision)</ApplicationRevision>
+    <ApplicationVersion>$(XefFileStringVersion)</ApplicationVersion>
+  </PropertyGroup>
+
+  <!-- Semantic, NuGet package Version - also becomes the AssemblyInformationalVersion -->
+  <PropertyGroup>
+    <XeNuGetBuildNumber>$(XesVersionBuildNumber)</XeNuGetBuildNumber>
+    <XeNugetBuildRevision>$(XesVersionBuildRevision)</XeNugetBuildRevision>
+  </PropertyGroup>
+  <!--<XeCalcLocalPackageVersion Condition="'$(XesVersionBuildNumber)' == '0' and '$(XesVersionBuildRevision)' == '$(XesDeveloperBuildTag)'">
+    <Output TaskParameter="BuildNumber" PropertyName="XeNugetBuildNumber" />
+    <Output TaskParameter="BuildRevision" PropertyName="XeNugetBuildRevision" />
+  </XeCalcLocalPackageVersion>-->
+  <PropertyGroup>
+    <!-- some legacy stuff compatible more or less with ISS LiveServices -->
+    <NuGetPackBetaVersion Condition="'$(NuGetPackBetaVersion)' == ''">$(NuGetBetaVersion)</NuGetPackBetaVersion>
+
+    <!-- Default behavior for package versioning: use short branch name from BUILD_SOURCEBRANCHNAME variable. Branch refs/heads/foo/master will resolve to master -->
+    <PackVersionBranchName Condition="'$(Xes_FullBranchForPackVersion)' != 'True'">$(BUILD_SOURCEBRANCHNAME)</PackVersionBranchName>
+
+    <!-- Optional behavior for package versioning: use full branch name (minus refs/heads/) from BUILD_SOURCEBRANCH variable. Branch refs/heads/foo/master will resolve to foo/master -->
+    <PackVersionBranchName Condition="'$(Xes_FullBranchForPackVersion)' == 'True'" >$(BUILD_SOURCEBRANCH.Replace('refs/heads/', '')</PackVersionBranchName>
+
+  </PropertyGroup>
+
+  <!-- put the branch name in the package version if it isn't master -->
+  <PropertyGroup Condition="'$(NoNuGetPackBetaVersion)' != 'true' and '$(NuGetPackBetaVersion)' == '' and '$(PackVersionBranchName)' != '' and '$(PackVersionBranchName)' != 'master' and '$(PackVersionBranchName)' != '0' and '$(PackVersionBranchName)' != 'main'">
+    <!-- might want to do some mapping here -->
+    <NuGetPackBetaVersion>$(PackVersionBranchName.Replace('/', '.').Replace('_', '').Replace('-', ''))</NuGetPackBetaVersion>
+
+    <NuGetPackBetaVersion Condition="$(NuGetPackBetaVersion.Length) &gt; 20">$(NuGetPackBetaVersion.Substring(0,20))</NuGetPackBetaVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition=" '$(NuGetPackVersion)' == ''">
+    <NuGetPackVersion>$(XesVersionMajor).$(XesVersionMinor).$([System.UInt16]::Parse($(XeNuGetBuildNumber)).ToString('0000'))$([System.UInt16]::Parse($(XeNuGetBuildRevision)).ToString('00000'))</NuGetPackVersion>
+	<NuGetPackVersionNoBeta>$(NuGetPackVersion)</NuGetPackVersionNoBeta>
+    <NuGetPackVersion Condition="'$(NuGetPackBetaVersion)' != ''">$(NuGetPackVersion)-$(NuGetPackBetaVersion)</NuGetPackVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(ProductStringVersion)' == ''">
+    <ProductStringVersion>$(NuGetPackVersion)</ProductStringVersion>
+  </PropertyGroup>
+
+  <Target Name="CommonVersioningVersionValueCheck">
+    <Error Condition="$(XesVersionMajor) > 65535" Text="VersionMajor ($(XesVersionMajor)) must be less than 65536." />
+    <Error Condition="$(XesVersionMinor) > 65535" Text="VersionMinor ($(XesVersionMinor)) must be less than 65536." />
+    <Warning Condition="'$(XesMinorVersionWarningText)' != ''" Text="$(XesMinorVersionWarningText)" />
+    <Warning Condition="'@(XesVersionWarning)' != ''" Text="%(XesVersionWarning.Identity)" />
+    <Message Condition="'$(XesBaseYearForMonthAsMinorVersion)' != ''" Text="Generated VersionMinor: $(VersionMinor)" />
+  </Target>
+
+  <Import Project="$(XesVersionLanguageSpecificImport)"
+          Condition="'$(MSBuildProjectExtension)' != '' and Exists('$(XesVersionLanguageSpecificImport)')" />
+
+  <ItemGroup>
+    <Clean Include="$(XesGeneratedVersionResourcePath)" />
+    <Clean Include="$(IntDir)%(AppxManifest.Filename)%(Extension)"
+           Condition="'@(AppxManifest)' != ''" />
+  </ItemGroup>
+
+  <Target Name="CommonVersioningWriteVersionInfoResourceFile"
+          Inputs="$(MSBuildThisFileFullPath);$(GeneratedVersionInputs);$(MSBuildProjectFile)"
+          Outputs="$(XesGeneratedVersionResourcePath)"
+          Returns="">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(XesGeneratedVersionResourcePath)))" />
+
+    <PropertyGroup>
+      <VersionInfoLines>
+        <![CDATA[
+// <auto-generated /> - do not edit
+// see $(MSBuildThisFileFullPath)
+#define VS_FILE_INFO            RT_VERSION
+#define VS_VERSION_INFO         1
+#define VS_USER_DEFINED         100
+
+#define VS_FFI_FILEFLAGSMASK    0x0000003FL
+/* ----- VS_VERSION.dwFileFlags ----- */
+#define VS_FF_DEBUG             0x00000001L
+#define VS_FF_PRERELEASE        0x00000002L
+#define VS_FF_PATCHED           0x00000004L
+#define VS_FF_PRIVATEBUILD      0x00000008L
+#define VS_FF_INFOINFERRED      0x00000010L
+#define VS_FF_SPECIALBUILD      0x00000020L
+/* ----- VS_VERSION.dwFileType ----- */
+#define VFT_UNKNOWN             0x00000000L
+#define VFT_APP                 0x00000001L
+#define VFT_DLL                 0x00000002L
+#define VFT_DRV                 0x00000003L
+#define VFT_FONT                0x00000004L
+#define VFT_VXD                 0x00000005L
+#define VFT_STATIC_LIB          0x00000007L
+
+/* ----- VS_VERSION.dwFileSubtype for VFT_WINDOWS_DRV ----- */
+#define VFT2_UNKNOWN            0x00000000L
+//#ifdef RC_INVOKED
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION    $(XesVersionMajor),$(XesVersionMinor),$(XesVersionBuildNumber),$(XesVersionBuildRevision)
+PRODUCTVERSION $(VersionProductMajor),$(VersionProductMinor),$(VersionProductBuildNumber),$(VersionProductBuildRevision)
+FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+FILEFLAGS      $(VersionInfoFileFlags)
+FILEOS         0x4L
+FILETYPE       $(VersionInfoFileType)
+FILESUBTYPE    VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName",     "$(VersionInfoCompanyName)"
+            VALUE "FileDescription", "$(VersionInfoFileDescription)"
+            VALUE "FileVersion",     "$(XefFileStringVersion)"
+            VALUE "InternalName",    "$(VersionInfoInternalName)"
+            VALUE "LegalCopyright",  "$(VersionInfoCopyRight)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines Condition="'$(VersionInfoLegalTradeMarks)' != ''">
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "LegalTradeMarks",    "$(VersionInfoLegalTradeMarks)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines>
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "OriginalFilename","$(VersionInfoOriginalFileName)"
+            VALUE "ProductVersion",  "$(ProductStringVersion)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines Condition="'$(VersionInfoProductName)' != ''">
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "ProductName",    "$(VersionInfoProductName)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines Condition="'$(VersionInfoBoxTag)' != ''">
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "PrivateBuild",    $(VersionInfoBoxTag)
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines Condition="'$(VersionInfoComments)' != ''">
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "Comments",    "$(VersionInfoComments)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines Condition="'$(BuildDefinitionName)' != ''">
+        <![CDATA[
+$(VersionInfoLines)
+            VALUE "BuildDefinition",    "$(BuildDefinitionName)"
+]]>
+      </VersionInfoLines>
+      <VersionInfoLines>
+        <![CDATA[
+$(VersionInfoLines)
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", $(VersionInfoCulture), 1200
+    END
+END
+//#endif
+]]>
+      </VersionInfoLines>
+
+      <!-- this keeps win32icon and win32manifest from being speced -->
+      <VersionInfoLines Condition="'$(ApplicationIcon)' != '' and '$(Language)' == 'C#'">
+        <![CDATA[
+$(VersionInfoLines)
+
+1           ICON         "$(MSBuildProjectDirectory.Replace('\','\\'))\\$(ApplicationIcon.Replace('\','\\'))"
+]]>
+      </VersionInfoLines>
+
+      <VersionInfoLines Condition="'$(OriginalApplicationManifest)' != '' and '$(Language)' == 'C#'">
+        <![CDATA[
+$(VersionInfoLines)
+#define RT_MANIFEST                        24
+1           RT_MANIFEST         "$(MSBuildProjectDirectory.Replace('\','\\'))\\$(OriginalApplicationManifest.Replace('\','\\'))"
+]]>
+      </VersionInfoLines>
+
+      <VersionInfoLines Condition="'$(AdditionalResourceFile)' != '' and '$(Language)' == 'C#'">
+        <![CDATA[
+$(VersionInfoLines)
+#include "$([System.IO.Path]::Combine($(MSBuildProjectDirectory),$(AdditionalResourceFile)).Replace('\','\\'))"
+]]>
+      </VersionInfoLines>
+    </PropertyGroup>
+
+    <Message Importance="high" Text="Writing $(XesGeneratedVersionResourcePath)" />
+    <WriteLinesToFile File="$(XesGeneratedVersionResourcePath)"
+                      Lines="$(VersionInfoLines)"
+                      Overwrite="true" />
+    <Warning Text="no language specific import for $(MSBuildProjectExtension)"
+             Condition="'$(XesVersionLanguageSpecificImport)' == ''" />
+  </Target>
+
+  <Import  Condition="'$(AppxPackageDir)' != ''"
+           Project="Microsoft.Windows.Common.Versioning.Appx.targets" />
+
+</Project>

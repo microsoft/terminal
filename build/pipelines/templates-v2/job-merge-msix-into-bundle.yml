@@ -77,6 +77,10 @@ jobs:
     submodules: true
     persistCredentials: True
 
+  - template: steps-setup-versioning.yml
+    parameters:
+      branding: ${{ parameters.branding }}
+
   - ${{ parameters.beforeBuildSteps }}
 
   - template: steps-download-bin-dir-artifact.yml

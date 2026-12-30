@@ -3,6 +3,7 @@
     NOTE! This file gets written-over entirely by the release builds.
     Any build logic in this file must be optional and only apply to non-release builds.
   -->
+  <Import Project="build\versioning\Microsoft.Windows.Common.Versioning.props" />
 
   <!-- MsBuildCache -->
   <PropertyGroup>

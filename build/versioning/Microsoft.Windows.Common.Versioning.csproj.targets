@@ -1,0 +1,242 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <GeneratedAssemblyInfoPath>$(IntermediateOutputPath)GeneratedAssemblyInfo.cs</GeneratedAssemblyInfoPath>
+    <CommonVersioningVersionResourceCompiled>$(IntermediateOutputPath)versioninfo.res</CommonVersioningVersionResourceCompiled>
+    <XefVersionSource>$(IntermediateOutputPath)versioninfo.cs</XefVersionSource>
+
+    <OriginalApplicationManifest>$(ApplicationManifest)</OriginalApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Clean Include="$(CommonVersioningVersionResourceCompiled);$(GeneratedAssemblyInfoPath)" />
+  </ItemGroup>
+
+  <!-- find the path the rc.exe - needed by versioning and localization -->
+  <Target Name="CommonVersioningAssureRCToolPath" >
+    <PropertyGroup>
+      <_CvtWindowsSdkDir Condition="'$(_CvtWindowsSdkDir)' == ''">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Microsoft SDKs\Windows\v10.0@InstallationFolder)</_CvtWindowsSdkDir>
+      <_CvtWindowsSdkDir Condition="'$(_CvtWindowsSdkDir)' == ''">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft\Microsoft SDKs\Windows\v10.0@InstallationFolder)</_CvtWindowsSdkDir>
+      <_CvtWindowsSdkVersion Condition="'$(_CvtWindowsSdkVersion)' == ''">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Microsoft SDKs\Windows\v10.0@ProductVersion)</_CvtWindowsSdkVersion>
+      <_CvtWindowsSdkVersion Condition="'$(_CvtWindowsSdkVersion)' == ''">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft\Microsoft SDKs\Windows\v10.0@ProductVersion)</_CvtWindowsSdkVersion>
+      <!-- Only take the first 3 components of the version number, then append .0 -->
+      <_CvtWindowsSdkBinPath>$(_CvtWindowsSdkDir)\bin\$([System.Version]::New("$(_CvtWindowsSdkVersion)").ToString(3)).0\x64\</_CvtWindowsSdkBinPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(MSBuildThisFileDirectory)rc.exe')">"$(MSBuildThisFileDirectory)rc"</XefRCToolPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(_CvtWindowsSdkBinPath)rc.exe')">"$(_CvtWindowsSdkBinPath)rc"</XefRCToolPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(WindowsSdkDir)bin\x86\rc.exe')">"$(WindowsSdkDir)bin\x86\rc"</XefRCToolPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(WindowsSDK80Path)bin\x86\rc.exe')">"$(WindowsSDK80Path)bin\x86\rc"</XefRCToolPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(WindowsSdkDir)bin\rc.exe')">"$(WindowsSdkDir)bin\rc"</XefRCToolPath>
+      <XefRCToolPath Condition="'$(XefRCToolPath)' == '' and Exists('$(FrameworkSDKRoot)bin\rc.exe')">"$(FrameworkSDKRoot)bin\rc"</XefRCToolPath>
+    </PropertyGroup>
+    <Message Importance="low" Condition="'$(XefRCToolPath)' != ''" Text="Resource Compiler Path is $(XefRCToolPath)" />
+    <Error Condition="'$(XefRCToolPath)' == ''"
+           Text="Couldn't determine Resource Compiler Path, looked in $(MSBuildThisFileDirectory), RegPath = $(_CvtWindowsSdkBinPath), WindowsSdkDir = $(WindowsSdkDir), WindowsSDK80Path=$(WindowsSDK80Path), FrameworkSDKRoot=$(FrameworkSDKRoot)" />
+  </Target>
+
+  <!-- csharp doesn't know how to turn rc into res - so we have to provide -->
+  <Target Name="CommonVersioningVersionResourceCompile"
+          DependsOnTargets="CommonVersioningWriteVersionInfoResourceFile;CommonVersioningAssureRCToolPath"
+          Inputs="$(MSBuildThisFileFullPath);$(XeVersionTargetsFile);$(XesGeneratedVersionResourcePath)"
+          Outputs="$(CommonVersioningVersionResourceCompiled)"
+          Returns="">
+    <PropertyGroup>
+      <RCPath>"$(XesGeneratedVersionResourcePath)"</RCPath>
+    </PropertyGroup>
+    <Exec Command="$(XefRCToolPath) /nologo /r $(RCPath)" />
+  </Target>
+
+  <Target Name="CommonVersioningDefineWin32Resource"
+          DependsOnTargets="CommonVersioningVersionResourceCompile"
+          Condition="'@(WP_XLastRC)' == ''"
+          BeforeTargets="CoreCompile;XamlPreCompile">
+    <PropertyGroup>
+      <Win32Resource>$(CommonVersioningVersionResourceCompiled)</Win32Resource>
+      <ApplicationManifest />
+      <ApplicationIcon />
+    </PropertyGroup>
+
+  </Target>
+
+  <!-- This target only runs when the output file is out of date -
+      but the target that it depends on always runs -->
+  <Target Name="CommonVersioningRewriteAssemblyInfo" BeforeTargets="CoreCompile;XamlPreCompile"
+          Inputs="$(MSBuildThisFileFullPath);$(XeVersionTargetsFile);@(AssemblyInfoToRemove)"
+          Outputs="$(GeneratedAssemblyInfoPath)"
+          DependsOnTargets="CommonVersioningResetAssemblyInfo"
+          Returns="">
+
+    <CvtWriteNewAssemblyInfoFile OldFile="@(AssemblyInfoToRemove)"
+                              NewFile="$(GeneratedAssemblyInfoPath)"
+                              AssemblyStringVersion="$(AssemblyStringVersion)"
+                              VersionInfoCompanyName ="$(VersionInfoCompanyName)"
+                              VersionInfoProductName ="$(VersionInfoProductName)"
+                              VersionInfoCopyRight ="$(VersionInfoCopyRight)"
+                              VersionInfoTitle ="$(VersionInfoTitle)"
+                              VersionInfoFileDescription ="$(VersionInfoFileDescription)"
+                              VersionInfoLegalTradeMarks ="$(VersionInfoLegalTradeMarks)"
+                              FileStringVersion ="$(XefFileStringVersion)"
+                              NuGetPackVersion ="$(NuGetPackVersion)"
+                              DisableAssemblyInfoWrite ="$(XesDisableAssemblyInfoWrite)"
+                              DisableAssemblyInfoWriteVersion ="$(XesDisableAssemblyInfoWriteVersion)"
+                              DisableAssemblyInfoWriteCompany ="$(XesDisableAssemblyInfoWriteCompany)"
+                              DisableAssemblyInfoWriteProduct ="$(XesDisableAssemblyInfoWriteProduct)"
+
+                              DisableAssemblyInfoWriteCopyright ="$(XesDisableAssemblyInfoWriteCopyright)"
+                              DisableAssemblyInfoWriteTitle ="$(XesDisableAssemblyInfoWriteTitle)"
+                              DisableAssemblyInfoWriteDescription ="$(XesDisableAssemblyInfoWriteDescription)"
+                              DisableAssemblyInfoWriteFileVersion ="$(XesDisableAssemblyInfoWriteFileVersion)"
+                              DisableAssemblyInfoWriteTrademark ="$(XesDisableAssemblyInfoWriteTrademark)"
+                              DisableAssemblyInfoWriteInformationalVersion ="$(XesDisableAssemblyInfoWriteInformationalVersion)"
+                                 />
+  </Target>
+
+  <Target Name="CommonVersioningAddVersionSourceItem">
+    <ItemGroup>
+      <Compile Include="$(XefVersionSource)" />
+    </ItemGroup>
+    <Message Text="Added $(XefVersionSource) to source." />
+  </Target>
+
+  <Target Name="CommonVersioningWriteVersionSource"
+          Condition="'$(XesVersionSourceNameSpace)' != ''"
+          BeforeTargets="CoreCompile;XamlPreCompile"
+          Inputs="$(MSBuildThisFileFullPath);$(XeVersionTargetsFile)"
+          Outputs="$(XefVersionSource)"
+          DependsOnTargets="CommonVersioningAddVersionSourceItem"
+          Returns="">
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName($(XefVersionSource)))" />
+
+    <PropertyGroup>
+      <VersionSourceLines>
+        <![CDATA[
+// <auto-generated /> - do not edit
+// see $(MSBuildThisFileFullPath)
+namespace $(XesVersionSourceNameSpace)
+{
+    using System%3b
+
+    internal struct VersionInfo
+    {
+        private static readonly Version binaryVersion = new Version($(XesVersionMajor),$(XesVersionMinor),$(XesVersionBuildNumber),$(XesVersionBuildRevision))%3b
+]]>
+      </VersionSourceLines>
+      <VersionSourceLines Condition="'$(XefAppxManifestVersion)' != ''">
+        <![CDATA[
+$(VersionSourceLines)
+        private static readonly Version storeVersion = new Version("$(XefAppxManifestVersion)")%3b
+        public static Version Store
+        {
+            get
+            {
+                return storeVersion%3b
+            }
+        }
+]]>
+      </VersionSourceLines>
+      <VersionSourceLines>
+        <![CDATA[
+$(VersionSourceLines)
+        public const string Semantic = "$(NuGetPackVersion)"%3b
+        public static Version Binary
+        {
+            get
+            {
+                return binaryVersion%3b
+            }
+        }
+    }
+}
+      ]]>
+      </VersionSourceLines>
+    </PropertyGroup>
+
+    <Message Importance="high" Text="Writing $(XefVersionSource)" />
+    <WriteLinesToFile File="$(XefVersionSource)"
+                      Lines="$(VersionSourceLines)"
+                      Overwrite="true" />
+  </Target>
+
+  <!-- always runs to deflect the compile to the generated file -->
+  <Target Name="CommonVersioningResetAssemblyInfo">
+    <ItemGroup>
+      <AssemblyInfoToRemove Include="%(Compile.Identity)"
+                            Condition="'%(Compile.Filename)' == 'AssemblyInfo' or '%(Compile.Identity)' == '$(GlobalAssemblyInfo)' or '%(Compile.Filename)' == '$(GlobalAssemblyInfo)'" />
+      <Compile Remove="@(AssemblyInfoToRemove)" />
+      <Compile Include="$(GeneratedAssemblyInfoPath)">
+        <Link>$([System.IO.Path]::GetFileName($(GeneratedAssemblyInfoPath)))</Link>
+      </Compile>
+    </ItemGroup>
+    <Error Condition="'@(AssemblyInfoToRemove)' != '' and !Exists('%(AssemblyInfoToRemove.Identity)')"
+           Text="%(AssemblyInfoToRemove.FullPath) does not exist" />
+    <Message Condition="'@(AssemblyInfoToRemove)' != ''"
+             Text="CurrentAssemblyInfoPaths: @(AssemblyInfoToRemove)" />
+  </Target>
+
+  <!-- remove any defined manifest as we're going to include it in the rc file -->
+  <Target Name="CommonVersioningResetApplicationManifest"
+          BeforeTargets="_SetExternalWin32ManifestProperties;_SetEmbeddedWin32ManifestProperties">
+    <PropertyGroup>
+      <ApplicationManifest />
+    </PropertyGroup>
+  </Target>
+
+
+  <!-- ******************
+      deal with XBL projects that have a version resource
+      ****************** -->
+
+  <PropertyGroup>
+    <XefCombinedResourceCompiled>$(IntermediateOutputPath)XefCombined.res</XefCombinedResourceCompiled>
+    <XefCombinedResourceFile>$(IntermediateOutputPath)XefCombined.rc</XefCombinedResourceFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Clean Include="$(XefCombinedResourceCompiled);$(XefCombinedResourceFile)" />
+  </ItemGroup>
+
+  <Target Name="CommonVersioningXBLVersionResourceCreate"
+          DependsOnTargets="CommonVersioningWriteVersionInfoResourceFile;CommonVersioningAssureRCToolPath"
+          Inputs="$(MSBuildThisFileFullPath);$(XesGeneratedVersionResourcePath);@(WP_XLastRC)"
+          Outputs="$(XefCombinedResourceFile)"
+          AfterTargets="XBLTransform"
+          Returns="">
+    <!-- Create a new rc file that includes the XBL one and the version one -->
+    <!-- -->
+    <PropertyGroup>
+      <CombinedLines>
+        <![CDATA[
+#include "$(XesGeneratedVersionResourcePath)"
+#include "@(WP_XLastRC)"
+]]>
+      </CombinedLines>
+    </PropertyGroup>
+    <Message Importance="high" Text="Writing $(XefCombinedResourceFile)" />
+    <WriteLinesToFile File="$(XefCombinedResourceFile)"
+                      Lines="$(CombinedLines)"
+                      Overwrite="true" />
+
+    <!-- Compile it to an res file -->
+    <PropertyGroup>
+      <RCPath>"$(XefCombinedResourceFile)"</RCPath>
+    </PropertyGroup>
+    <Exec Command="$(XefRCToolPath) /nologo /r $(RCPath)" />
+  </Target>
+
+  <Target Name="CommonVersioningXBLRedirectWin32Resource"
+          DependsOnTargets="CommonVersioningXBLVersionResourceCreate"
+          Condition="'@(WP_XLastRC)' != ''"
+          AfterTargets="XBLPackage"
+          BeforeTargets="CoreCompile;XamlPreCompile">
+    <PropertyGroup>
+      <Win32Resource>$(XefCombinedResourceCompiled)</Win32Resource>
+      <ApplicationManifest />
+      <ApplicationIcon />
+    </PropertyGroup>
+    <Message Text="Win32Resource is now $(Win32Resource)" />
+  </Target>
+
+</Project>

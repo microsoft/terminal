@@ -3,6 +3,9 @@ parameters:
     type: object
   - name: buildPlatforms
     type: object
+  - name: branding
+    type: string
+    default: Dev
   - name: generateSbom
     type: boolean
     default: false
@@ -82,6 +85,10 @@ jobs:
       artifactStem: ${{ parameters.artifactStem }}
 
   - template: .\steps-restore-nuget.yml
+
+  - template: steps-setup-versioning.yml
+    parameters:
+      branding: ${{ parameters.branding }}
 
   - ${{ parameters.beforeBuildSteps }}
 

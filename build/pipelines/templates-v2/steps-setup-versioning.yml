@@ -1,6 +1,11 @@
+parameters:
+  - name: branding
+    type: string
+    default: Dev
 steps:
   - pwsh: |-
-      nuget install Microsoft.Windows.Terminal.Versioning -OutputDirectory _versioning
-      $VersionRoot = (Get-Item _versioning\Microsoft.Windows.*).FullName
-      & "$VersionRoot\build\Setup.ps1" -ProjectDirectory "$(Build.SourcesDirectory)" -Verbose
-    displayName: Set up versioning via M.W.T.V
+      & ".\build\versioning\Setup.ps1" `
+        -ProjectDirectory "$(Build.SourcesDirectory)" `
+        -MSBuildArgs "/p:WindowsTerminalBranding=${{ parameters.branding }}" `
+        -Verbose
+    displayName: Set up versioning via M.W.C.V (local)

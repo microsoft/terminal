@@ -1,0 +1,19 @@
+on:
+  workflow_call:
+    outputs:
+      number:
+        value: ${{ jobs.version-prep.outputs.number }}
+
+jobs:
+  version-prep:
+    runs-on: ubuntu-latest
+    name: Prepare Version Number
+    outputs:
+      number: ${{ steps.step.outputs.number }}
+    steps:
+      # Produce a build number of the format YYMM.DDBBB where BBB is a zero-padded
+      # number between 0 and 999. It mimics Azure DevOps' "build number _today_",
+      # but poorly (as GitHub does not have support for the counter() expression)
+      - run: |-
+          printf "number=%s%03d" "$(date +%y%m.%d)" $((${{ github.run_number }} % 1000)) >> "$GITHUB_OUTPUT"
+        id: step

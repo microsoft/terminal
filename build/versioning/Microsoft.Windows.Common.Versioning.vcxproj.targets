@@ -1,0 +1,95 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <XefNativeAutoVersion Condition="'$(XefNativeAutoVersion)' == ''">true</XefNativeAutoVersion>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <Link>
+      <Version>$(XesVersionBuildNumber).$(XesVersionBuildRevision)</Version>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <Target Name="CommonVersioningGenerateNativeVersionResource"
+          Condition="'$(ConfigurationType)' != 'StaticLibrary'"
+          DependsOnTargets="CommonVersioningWriteVersionInfoResourceFile"
+          BeforeTargets="MakeDirsForResourceCompile;ResourceCompile">
+    <ItemGroup>
+      <ResourceCompile>
+        <AdditionalIncludeDirectories>$(IntermediateOutputPath);%(ResourceCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      </ResourceCompile>
+      <ResourceCompile Condition="'$(XefNativeAutoVersion)' == 'true'" Include="$(XesGeneratedVersionResourcePath)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- for managed CPP files -->
+  <PropertyGroup Condition="'$(Keyword)' == 'ManagedCProj'">
+    <GenerateAssemblyCPP>true</GenerateAssemblyCPP>
+    <GeneratedAssemblyInfoPath>$(IntermediateOutputPath)GeneratedAssemblyInfo.cpp</GeneratedAssemblyInfoPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(GenerateAssemblyCPP)' == 'true'">
+    <Clean Include="$(GeneratedAssemblyInfoPath)" />
+  </ItemGroup>
+
+  <!-- This target only runs when the output file is out of date -
+      but the target that it depends on always runs -->
+  <Target Name="CommonVersioningRewriteAssemblyInfo"
+          Inputs="$(MSBuildThisFileFullPath);$(XeVersionTargetsFile);@(AssemblyInfoToRemove)"
+          Outputs="$(GeneratedAssemblyInfoPath)"
+          Condition="'$(GenerateAssemblyCPP)' == 'true'"
+          DependsOnTargets="CommonVersioningResetAssemblyInfo"
+          BeforeTargets="ClCompile"
+          Returns="">
+
+    <CvtWriteNewAssemblyInfoFile OldFile="@(AssemblyInfoToRemove)"
+                              NewFile="$(GeneratedAssemblyInfoPath)"
+                              CPP="true"
+                              AssemblyStringVersion="$(AssemblyStringVersion)"
+                              VersionInfoCompanyName ="$(VersionInfoCompanyName)"
+                              VersionInfoProductName ="$(VersionInfoProductName)"
+                              VersionInfoCopyRight ="$(VersionInfoCopyRight)"
+                              VersionInfoTitle ="$(VersionInfoTitle)"
+                              VersionInfoFileDescription ="$(VersionInfoFileDescription)"
+                              VersionInfoLegalTradeMarks ="$(VersionInfoLegalTradeMarks)"
+                              FileStringVersion ="$(XefFileStringVersion)"
+                              NuGetPackVersion ="$(NuGetPackVersion)"
+                              DisableAssemblyInfoWrite ="$(XesDisableAssemblyInfoWrite)"
+                              DisableAssemblyInfoWriteVersion ="$(XesDisableAssemblyInfoWriteVersion)"
+                              DisableAssemblyInfoWriteCompany ="$(XesDisableAssemblyInfoWriteCompany)"
+                              DisableAssemblyInfoWriteProduct ="$(XesDisableAssemblyInfoWriteProduct)"
+
+                              DisableAssemblyInfoWriteCopyright ="$(XesDisableAssemblyInfoWriteCopyright)"
+                              DisableAssemblyInfoWriteTitle ="$(XesDisableAssemblyInfoWriteTitle)"
+                              DisableAssemblyInfoWriteDescription ="$(XesDisableAssemblyInfoWriteDescription)"
+                              DisableAssemblyInfoWriteFileVersion ="$(XesDisableAssemblyInfoWriteFileVersion)"
+                              DisableAssemblyInfoWriteTrademark ="$(XesDisableAssemblyInfoWriteTrademark)"
+                              DisableAssemblyInfoWriteInformationalVersion ="$(XesDisableAssemblyInfoWriteInformationalVersion)"
+                                 />
+
+  </Target>
+
+  <!-- always runs to deflect the compile to the generated file -->
+  <Target Name="CommonVersioningResetAssemblyInfo"
+          Condition="'$(GenerateAssemblyCPP)' == 'true'">
+    <ItemGroup>
+      <AssemblyInfoToRemove Include="%(ClCompile.Identity)"
+                            Condition="'%(ClCompile.Filename)' == 'AssemblyInfo'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(AssemblyInfoToRemove)' != ''">
+      <!-- Generated the Assembly Info based on an existing one, the standard metadata should work -->
+      <ClCompile Remove="@(AssemblyInfoToRemove)" />
+      <ClCompile Include="$(GeneratedAssemblyInfoPath)">
+        <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);%(ClCompile.AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      </ClCompile>
+    </ItemGroup>
+    <ItemGroup Condition="'@(AssemblyInfoToRemove)' == ''">
+      <!-- there was no current AssemblyInfo.cpp to base the generated one, don't use precompiled header -->
+      <ClCompile Include="$(GeneratedAssemblyInfoPath)">
+        <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      </ClCompile>
+    </ItemGroup>
+    <Message Condition="'@(AssemblyInfoToRemove)' != ''" Text="CurrentAssemblyInfoPaths: @(AssemblyInfoToRemove)" />
+  </Target>
+</Project>

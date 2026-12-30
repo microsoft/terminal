@@ -18,19 +18,36 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
-  XES_APPXMANIFESTVERSION: 0.0.1.0
-  XES_PACKAGEVERSIONNUMBER: 0.0.0.1-ci
   WT_BRANDING: Dev # Release, Preview, Canary, Dev
   BUILD_CONFIGURATION: Release
+  BUILD_SOURCEBRANCH: ${{ github.ref }}
+  BUILD_SOURCEBRANCHNAME: ${{ github.ref_name }}
+  # Ensure all produced NuGet packages end with -ci
+  NuGetPackBetaVersion: ci
 
 jobs:
+  # Produce a global build number of the format YYMM.DDBBB where BBB is a
+  # zero-padded number between 0 and 999. It mimics Azure DevOps' "build number
+  # _today_", but poorly (as GitHub does not have support for the counter()
+  # expression)
+  version-prep:
+    name: Prepare Versioning
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.number.outputs.number }}
+    steps:
+      - run: printf "number=%s%03d" "$(date +%y%m.%d)" $((${{ github.run_number }} % 1000)) >> "$GITHUB_OUTPUT"
+        id: number
+
   build:
     runs-on: windows-2025-vs2026
+    needs: version-prep
     name: Build ${{ matrix.arch }}
     strategy:
       matrix:
         arch: [x86, x64, arm64, Any CPU]
     env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
       DEVSHELL_ARCH: ${{ case(matrix.arch == 'Any CPU', 'x64', matrix.arch) }}
       BUILD_PLATFORM: |-
         ${{ case(
@@ -45,6 +62,11 @@ jobs:
         name: Prepare BIN_DIR
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          branding: ${{ env.WT_BRANDING }}
 
       - run: |-
           $vsWhere = 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe'
@@ -217,7 +239,9 @@ jobs:
   pack-msix:
     name: Package MSIXBundle
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -227,6 +251,11 @@ jobs:
           skip-decompress: true
           merge-multiple: true
           path: _msix/
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          branding: ${{ env.WT_BRANDING }}
 
       # Yes, this contains a gnarly GitHub Actions expression. We can't evaluate env in the env context,
       # and Actions does not support computed non-env variables like Azure DevOps does.
@@ -270,11 +299,18 @@ jobs:
   pack-conpty:
     name: Package ConPTY
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: nuget/setup-nuget@fd55a6f3b34392fa83fde1454582407d8c714123 # v4.0
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          branding: ${{ env.WT_BRANDING }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -308,9 +344,16 @@ jobs:
   pack-wpf:
     name: Package WPF Control
     runs-on: windows-2025-vs2026
-    needs: build
+    needs: [build, version-prep]
+    env:
+      BUILD_BUILDNUMBER: ${{ needs.version-prep.outputs.number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: ./.github/actions/terminal-prepare-versioning
+        name: Set up versioning via M.W.C.V (local)
+        with:
+          branding: ${{ env.WT_BRANDING }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

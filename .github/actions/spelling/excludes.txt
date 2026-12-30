@@ -93,6 +93,7 @@ Resources/(?!en)
 \.zip$
 ^build/config/
 ^build/StoreSubmission/
+^build/versioning/
 ^consolegit2gitfilters\.json$
 ^dep/
 ^doc/reference/master-sequence-list\.csv$
