@@ -14,6 +14,7 @@ typedef struct _TerminalTheme
 } TerminalTheme;
 
 typedef void* PTERM;
+typedef void(__stdcall* PSIZECB)(til::size newSize);
 typedef void(__stdcall* PSCROLLCB)(BOOL applyViewportTop, int viewportTop, int viewportHeight, int bufferHeight);
 typedef void(__stdcall* PSTRINGANDLENGTHCB)(const wchar_t* data, int size);
 typedef void(__stdcall* PNULLARYCB)();
@@ -33,6 +34,7 @@ typedef struct _TerminalDispatcherCallouts
     XX(GetSelection, const wchar_t**, out)                                                                     \
     XX(IsSelectionActive, bool*, out)                                                                          \
     XX(PasteText, LPCWSTR, data)                                                                               \
+    XX(RegisterConnectionSizeChangedCallback, PSIZECB, callback)                                               \
     XX(RegisterCopyToClipboardCallback, PSTRINGANDLENGTHCB, callback)                                          \
     XX(RegisterPasteRequestedCallback, PNULLARYCB, callback)                                                   \
     XX(RegisterScrollCallback, PSCROLLCB, callback)                                                            \

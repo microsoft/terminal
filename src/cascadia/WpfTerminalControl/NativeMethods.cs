@@ -19,6 +19,9 @@ namespace Microsoft.Terminal.Wpf
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         public delegate void StringAndLengthCallback([In] IntPtr data, int size);
 
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        public delegate void SizeCallback(TilSize dimensions);
+
         // Any callback which takes no arguments.
         [UnmanagedFunctionPointer(CallingConvention.StdCall)]
         public delegate void NullaryCallback();
@@ -214,6 +217,9 @@ namespace Microsoft.Terminal.Wpf
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalDpiChanged(IntPtr terminal, int newDpi);
+
+        [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
+        public static extern void TerminalRegisterConnectionSizeChangedCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] SizeCallback callback);
 
         [DllImport("Microsoft.Terminal.Control.dll", CharSet = CharSet.Unicode, CallingConvention = CallingConvention.StdCall, PreserveSig = false)]
         public static extern void TerminalRegisterCopyToClipboardCallback(IntPtr terminal, [MarshalAs(UnmanagedType.FunctionPtr)] StringAndLengthCallback callback);

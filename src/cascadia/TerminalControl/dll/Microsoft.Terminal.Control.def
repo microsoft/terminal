@@ -13,6 +13,7 @@ EXPORTS
   TerminalGetSelection
   TerminalIsSelectionActive
   TerminalPasteText
+  TerminalRegisterConnectionSizeChangedCallback
   TerminalRegisterCopyToClipboardCallback
   TerminalRegisterPasteRequestedCallback
   TerminalRegisterScrollCallback
