@@ -465,9 +465,15 @@ void SettingsLoader::FindFragmentsAndMergeIntoUserSettings(bool generateExtensio
 
             if (generateExtensionPackages)
             {
-                auto extPkg = extensionPackageMap[packageName];
-                extPkg->Icon(package.Logo().AbsoluteUri());
-                extPkg->DisplayName(package.DisplayName());
+                // operator[] inserts a null entry when none of this package's
+                // fragments could be loaded (e.g. the fragment file is unreadable).
+                // Skip it instead of dereferencing null. See GH #21114.
+                if (auto found = extensionPackageMap.find(packageName); found != extensionPackageMap.end() && found->second)
+                {
+                    auto extPkg = found->second;
+                    extPkg->Icon(package.Logo().AbsoluteUri());
+                    extPkg->DisplayName(package.DisplayName());
+                }
             }
         }
     }
