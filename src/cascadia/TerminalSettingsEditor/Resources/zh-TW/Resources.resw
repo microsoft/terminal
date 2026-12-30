@@ -1018,6 +1018,15 @@
     <value>字體大小以點為單位。</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>行高 (以像素為單位)。</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>使用 Windows 主控台字型大小設定</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>傳統 Windows 主控台不會以點為單位設定字型比例，而是會縮放字型以符合目標行的像素高度。建議將此與 ClearType 消除鋸齒配對。</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>行高</value>
     <comment>Header for a control that sets the text line height.</comment>
