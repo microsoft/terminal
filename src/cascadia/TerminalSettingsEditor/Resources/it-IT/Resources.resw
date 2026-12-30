@@ -1018,6 +1018,15 @@
     <value>Dimensioni del tipo carattere in punti.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Altezza della riga in pixel.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Usa le dimensioni dei caratteri della console di Windows</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Invece di impostare una dimensione del carattere in punti, la console di Windows classica ridimensiona il carattere per adattarlo all'altezza della riga di destinazione in pixel. È consigliabile usarla insieme all'anti-aliasing ClearType.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Altezza linea</value>
     <comment>Header for a control that sets the text line height.</comment>

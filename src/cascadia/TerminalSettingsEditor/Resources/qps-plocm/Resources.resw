@@ -1018,6 +1018,15 @@
     <value>Šīżĕ õƒ ŧнę ƒбπť įŉ φοïηŧŝ. !!! !!! !!</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Łїņз нёìģђť íņ ρìжėŀѕ. !!! !!! </value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Ųśè Ŵίńðôẁś Ċοňśøľĕ ƒбńт šіźіŉĝ !!! !!! !!!</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Ϊņѕţęäď òƒ ѕέτťίиĝ ά ƒθήт ŝςäł℮ їň рǿїŉţş, ťħє ςŀâšśіč Ŵΐŉďόŵš Сσŋŝōłē şċāłēѕ тћě ƒöņť тǿ ƒίτ ă ťâгĝεт łїиê ħëΐġнŧ ìň φΐ×℮ľş. Рªìгíиģ ťніş ŵιŧђ СľєάґŤўφê άπтΐåłīåšĩиġ ΐś гè¢бмméήδęδ. !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! !!! </value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Ŀīйĕ ĥĕΐĝђŧ !!!</value>
     <comment>Header for a control that sets the text line height.</comment>

@@ -1018,6 +1018,15 @@
     <value>Größe der Schriftart in Punkt.</value>
     <comment>A description for what the "font size" setting does. Presented near "Profile_FontSize".</comment>
   </data>
+  <data name="Profile_FontSizeInPixelsDescription" xml:space="preserve">
+    <value>Zeilenhöhe in Pixeln.</value>
+  </data>
+  <data name="Profile_ConhostFontSize.Content" xml:space="preserve">
+    <value>Schriftgröße der Windows-Konsole verwenden</value>
+  </data>
+  <data name="Profile_ConhostFontSizeDescription.Text" xml:space="preserve">
+    <value>Anstatt eine Schriftgröße in Punkten festzulegen, skaliert die klassische Windows-Konsole die Schriftart so, dass sie einer Zielzeilenhöhe in Pixeln entspricht. Es wird empfohlen, dies mit ClearType-Antialiasing zu kombinieren.</value>
+  </data>
   <data name="Profile_LineHeight.Header" xml:space="preserve">
     <value>Zeilenhöhe</value>
     <comment>Header for a control that sets the text line height.</comment>
