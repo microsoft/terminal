@@ -28,9 +28,8 @@ variables:
   - name: EnablePipelineCache 
     value: true
 
-#     0.0.yyMM.dd##
-#     0.0.1904.0900
-name: 0.0.$(Date:yyMM).$(Date:dd)$(Rev:rr)
+#     BuildName_1904.09001 (versioning rules require this format)
+name: $(BuildDefinitionName)_$(date:yyMM).$(date:dd)$(rev:rrr)
 
 parameters:
   - name: auditMode
