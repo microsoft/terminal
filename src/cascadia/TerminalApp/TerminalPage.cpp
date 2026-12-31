@@ -5859,6 +5859,13 @@ namespace winrt::TerminalApp::implementation
                             co_return;
                         }
 
+                        // GH#20636: Close the workspace menu first, so it
+                        // doesn't stay open on top of the confirmation dialog.
+                        if (page->_workspaceFlyout)
+                        {
+                            page->_workspaceFlyout.Hide();
+                        }
+
                         // Build and show a confirmation ContentDialog.
                         ContentDialog dialog{};
                         dialog.Title(winrt::box_value(winrt::hstring{ RS_fmt(L"ConfirmDeleteWorkspaceTitle", name) }));
