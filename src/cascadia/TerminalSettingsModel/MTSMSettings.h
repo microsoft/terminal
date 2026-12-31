@@ -100,6 +100,7 @@ Author(s):
     X(hstring, Commandline, "commandline", L"%SystemRoot%\\System32\\cmd.exe")                                                                                 \
     X(Microsoft::Terminal::Control::ScrollbarState, ScrollState, "scrollbarState", Microsoft::Terminal::Control::ScrollbarState::Visible)                      \
     X(Microsoft::Terminal::Control::TextAntialiasingMode, AntialiasingMode, "antialiasingMode", Microsoft::Terminal::Control::TextAntialiasingMode::Grayscale) \
+    X(Microsoft::Terminal::Control::GlyphRenderingMode, GlyphRenderingMode, "glyphRenderingMode", Microsoft::Terminal::Control::GlyphRenderingMode::Default)   \
     X(hstring, StartingDirectory, "startingDirectory")                                                                                                         \
     X(IMediaResource, Icon, "icon", implementation::MediaResource::FromString(L"\uE756"))                                                                      \
     X(bool, SuppressApplicationTitle, "suppressApplicationTitle", false)                                                                                       \

@@ -2870,6 +2870,18 @@
           ],
           "type": "string"
         },
+        "glyphRenderingMode": {
+          "default": "default",
+          "description": "Controls the DirectWrite rendering mode used to draw glyphs. \"default\" uses the mode the system recommends. \"dwriteNaturalSymmetric\" applies antialiasing both horizontally and vertically.",
+          "enum": [
+            "default",
+            "dwriteGdiClassic",
+            "dwriteGdiNatural",
+            "dwriteNatural",
+            "dwriteNaturalSymmetric"
+          ],
+          "type": "string"
+        },
         "background": {
           "$ref": "#/$defs/Color",
           "default": "#0c0c0c",

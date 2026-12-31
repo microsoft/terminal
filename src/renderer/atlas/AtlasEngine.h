@@ -65,6 +65,7 @@ namespace Microsoft::Console::Render::Atlas
         [[nodiscard]] Types::Viewport GetViewportInPixels(const Types::Viewport& viewInCharacters) const noexcept;
         // setter
         void SetAntialiasingMode(D2D1_TEXT_ANTIALIAS_MODE antialiasingMode) noexcept;
+        void SetGlyphRenderingMode(DWRITE_RENDERING_MODE renderingMode) noexcept;
         void SetCallback(std::function<void(HANDLE)> pfn) noexcept;
         void EnableTransparentBackground(const bool isTransparent) noexcept;
         [[nodiscard]] HRESULT SetHwnd(HWND hwnd) noexcept;

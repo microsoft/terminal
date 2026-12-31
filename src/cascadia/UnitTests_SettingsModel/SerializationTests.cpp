@@ -173,6 +173,7 @@ namespace SettingsModelUnitTests
                 },
                 "padding": "8, 8, 8, 8",
                 "antialiasingMode": "grayscale",
+                "glyphRenderingMode": "dwriteNaturalSymmetric",
 
                 "cursorShape": "bar",
                 "cursorColor": "#CCBBAA",

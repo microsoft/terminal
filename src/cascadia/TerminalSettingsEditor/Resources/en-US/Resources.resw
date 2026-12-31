@@ -746,6 +746,38 @@
     <value>Grayscale</value>
     <comment>An option to choose from for the "text antialiasing" setting. When selected, the app's text renderer uses a grayscale antialiasing technique.</comment>
   </data>
+  <data name="Profile_GlyphRenderingMode.[using:Windows.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Glyph rendering mode</value>
+    <comment>Name for a control to select how DirectWrite renders the glyphs of text.</comment>
+  </data>
+  <data name="Profile_GlyphRenderingMode.Header" xml:space="preserve">
+    <value>Glyph rendering mode</value>
+    <comment>Header for a control to select how DirectWrite renders the glyphs of text.</comment>
+  </data>
+  <data name="Profile_GlyphRenderingMode.Description" xml:space="preserve">
+    <value>Controls how DirectWrite renders glyphs. "Natural symmetric" also smooths text vertically.</value>
+    <comment>A description for what the "glyph rendering mode" setting does. Presented near "Profile_GlyphRenderingMode.Header". {Locked="DirectWrite"}</comment>
+  </data>
+  <data name="Profile_GlyphRenderingModeDefault.Content" xml:space="preserve">
+    <value>System default</value>
+    <comment>An option to choose from for the "glyph rendering mode" setting. When selected, the text renderer uses the rendering mode the system recommends.</comment>
+  </data>
+  <data name="Profile_GlyphRenderingModeDwriteGdiClassic.Content" xml:space="preserve">
+    <value>GDI classic</value>
+    <comment>An option to choose from for the "glyph rendering mode" setting. When selected, glyphs are rendered like GDI's ClearType rendering. {Locked="GDI"}</comment>
+  </data>
+  <data name="Profile_GlyphRenderingModeDwriteGdiNatural.Content" xml:space="preserve">
+    <value>GDI natural</value>
+    <comment>An option to choose from for the "glyph rendering mode" setting. When selected, glyphs are rendered like GDI's natural-width ClearType rendering. {Locked="GDI"}</comment>
+  </data>
+  <data name="Profile_GlyphRenderingModeDwriteNatural.Content" xml:space="preserve">
+    <value>Natural</value>
+    <comment>An option to choose from for the "glyph rendering mode" setting. When selected, glyphs are antialiased horizontally only.</comment>
+  </data>
+  <data name="Profile_GlyphRenderingModeDwriteNaturalSymmetric.Content" xml:space="preserve">
+    <value>Natural symmetric</value>
+    <comment>An option to choose from for the "glyph rendering mode" setting. When selected, glyphs are antialiased both horizontally and vertically.</comment>
+  </data>
   <data name="Profile_Appearance.Header" xml:space="preserve">
     <value>Appearance</value>
     <comment>Header for a sub-page of profile settings focused on customizing the appearance of the profile.</comment>

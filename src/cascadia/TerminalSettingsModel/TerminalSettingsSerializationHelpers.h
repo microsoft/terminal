@@ -164,6 +164,17 @@ JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::TextAntialiasingMode)
     };
 };
 
+JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Control::GlyphRenderingMode)
+{
+    static constexpr std::array<pair_type, 5> mappings = {
+        pair_type{ "default", ValueType::Default },
+        pair_type{ "dwriteGdiClassic", ValueType::DwriteGdiClassic },
+        pair_type{ "dwriteGdiNatural", ValueType::DwriteGdiNatural },
+        pair_type{ "dwriteNatural", ValueType::DwriteNatural },
+        pair_type{ "dwriteNaturalSymmetric", ValueType::DwriteNaturalSymmetric }
+    };
+};
+
 // Type Description:
 // - Helper for converting a user-specified closeOnExit value to its corresponding enum
 JSON_ENUM_MAPPER(::winrt::Microsoft::Terminal::Settings::Model::CloseOnExitMode)

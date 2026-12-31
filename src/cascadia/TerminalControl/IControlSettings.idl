@@ -20,6 +20,15 @@ namespace Microsoft.Terminal.Control
         Aliased
     };
 
+    enum GlyphRenderingMode
+    {
+        Default = 0,
+        DwriteGdiClassic,
+        DwriteGdiNatural,
+        DwriteNatural,
+        DwriteNaturalSymmetric
+    };
+
     enum PathTranslationStyle
     {
         None = 0,
@@ -63,6 +72,7 @@ namespace Microsoft.Terminal.Control
         String StartingDirectory { get; };
 
         TextAntialiasingMode AntialiasingMode { get; };
+        Microsoft.Terminal.Control.GlyphRenderingMode GlyphRenderingMode { get; };
 
         // Experimental Settings
         Microsoft.Terminal.Control.GraphicsAPI GraphicsAPI { get; };

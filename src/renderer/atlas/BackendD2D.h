@@ -17,6 +17,7 @@ namespace Microsoft::Console::Render::Atlas
         bool RequiresContinuousRedraw() noexcept override;
 
     private:
+        ATLAS_ATTR_COLD static wil::com_ptr<IDWriteRenderingParams> _textRenderingParams(const RenderingPayload& p);
         ATLAS_ATTR_COLD void _handleSettingsUpdate(const RenderingPayload& p);
         void _drawBackground(const RenderingPayload& p);
         void _drawText(RenderingPayload& p);

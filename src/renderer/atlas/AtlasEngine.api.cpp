@@ -370,6 +370,14 @@ void AtlasEngine::SetAntialiasingMode(const D2D1_TEXT_ANTIALIAS_MODE antialiasin
     }
 }
 
+void AtlasEngine::SetGlyphRenderingMode(const DWRITE_RENDERING_MODE renderingMode) noexcept
+{
+    if (_api.s->font->renderingMode != renderingMode)
+    {
+        _api.s.write()->font.write()->renderingMode = renderingMode;
+    }
+}
+
 void AtlasEngine::SetCallback(std::function<void(HANDLE)> pfn) noexcept
 {
     _p.swapChainChangedCallback = std::move(pfn);

@@ -75,6 +75,23 @@ bool BackendD2D::RequiresContinuousRedraw() noexcept
     return false;
 }
 
+// The system's rendering params, with the font's rendering mode if it sets one; nullptr keeps the defaults.
+wil::com_ptr<IDWriteRenderingParams> BackendD2D::_textRenderingParams(const RenderingPayload& p)
+{
+    const auto renderingMode = p.s->font->renderingMode;
+    if (renderingMode == DWRITE_RENDERING_MODE_DEFAULT)
+    {
+        return nullptr;
+    }
+
+    wil::com_ptr<IDWriteRenderingParams> defaults;
+    THROW_IF_FAILED(p.dwriteFactory->CreateRenderingParams(defaults.addressof()));
+
+    wil::com_ptr<IDWriteRenderingParams> params;
+    THROW_IF_FAILED(p.dwriteFactory->CreateCustomRenderingParams(defaults->GetGamma(), defaults->GetEnhancedContrast(), defaults->GetClearTypeLevel(), defaults->GetPixelGeometry(), renderingMode, params.addressof()));
+    return params;
+}
+
 void BackendD2D::_handleSettingsUpdate(const RenderingPayload& p)
 {
     const auto renderTargetChanged = !_renderTarget;
@@ -120,6 +137,7 @@ void BackendD2D::_handleSettingsUpdate(const RenderingPayload& p)
         const auto dpi = static_cast<f32>(p.s->font->dpi);
         _renderTarget->SetDpi(dpi, dpi);
         _renderTarget->SetTextAntialiasMode(static_cast<D2D1_TEXT_ANTIALIAS_MODE>(p.s->font->antialiasingMode));
+        _renderTarget->SetTextRenderingParams(_textRenderingParams(p).get());
 
         _builtinGlyphsRenderTarget.reset();
         _builtinGlyphsBitmap.reset();
