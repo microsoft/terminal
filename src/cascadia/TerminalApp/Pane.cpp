@@ -2641,7 +2641,7 @@ Pane::SnapSizeResult Pane::_CalcSnappedDimension(const bool widthOrHeight, const
 
     if (_IsLeaf())
     {
-        const auto& snappable{ _content.try_as<ISnappable>() };
+        const auto snappable{ _GetSnappable(widthOrHeight) };
         if (!snappable)
         {
             return { dimension, dimension };
@@ -2715,6 +2715,31 @@ Pane::SnapSizeResult Pane::_CalcSnappedDimension(const bool widthOrHeight, const
 }
 
 // Method Description:
+// - Returns this pane's content as an ISnappable, but only if it currently has a
+//   usable grid unit along the given axis. A terminal whose font hasn't been
+//   realized yet (e.g. while a persisted layout is being restored) reports a
+//   cell size of 0. Snapping to such a grid can never advance, which would make
+//   _CalcSnappedChildrenSizes() loop forever. Such content is treated as not
+//   snappable until it has a real cell size.
+// Arguments:
+// - widthOrHeight: if true operates on width; otherwise, on height
+// Return Value:
+// - The content's ISnappable, or nullptr if it can't be snapped right now.
+ISnappable Pane::_GetSnappable(const bool widthOrHeight) const
+{
+    if (const auto snappable{ _content.try_as<ISnappable>() })
+    {
+        const auto cellSize = snappable.GridUnitSize();
+        const auto gridUnit = widthOrHeight ? cellSize.Width : cellSize.Height;
+        if (gridUnit > 0 && std::isfinite(gridUnit))
+        {
+            return snappable;
+        }
+    }
+    return nullptr;
+}
+
+// Method Description:
 // - Increases size of given LayoutSizeNode to match next possible 'snap'. In case of leaf
 //   pane this means the next cell of the terminal. Otherwise, it means that one of its children
 //   advances (recursively). It expects the given node and its descendants to have either
@@ -2728,7 +2753,7 @@ void Pane::_AdvanceSnappedDimension(const bool widthOrHeight, LayoutSizeNode& si
 {
     if (_IsLeaf())
     {
-        const auto& snappable{ _content.try_as<ISnappable>() };
+        const auto snappable{ _GetSnappable(widthOrHeight) };
         if (snappable)
         {
             // We're a leaf pane, so just add one more row or column (unless isMinimumSize
