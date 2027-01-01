@@ -505,7 +505,7 @@ constexpr bool isBidiRelevant(const wchar_t wch) noexcept
            wch == 0xD83B;
 }
 
-void ReorderBidiUnits(std::span<BidiUnit> units) noexcept
+constexpr void ReorderBidiUnits(std::span<BidiUnit> units) noexcept
 {
     std::uint8_t maxLevel = 0;
     for (const auto& u : units)
@@ -1324,7 +1324,7 @@ void AtlasEngine::_shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace
                 .columnFrom = colFrom,
                 .columnTo = colTo,
                 .level = level,
-                .color = colors[static_cast<size_t>(colFrom) << shift],
+                .color = colors[colFrom << shift],
             });
 
             prevCluster = nextCluster;

@@ -234,11 +234,15 @@ HRESULT TextAnalysisBidiSink::SetLineBreakpoints(UINT32 textPosition, UINT32 tex
     return E_NOTIMPL;
 }
 
+#pragma warning(disable : 26446) // Prefer to use gsl::at() instead of unchecked subscript operator (bounds.4).
+
 HRESULT TextAnalysisBidiSink::SetBidiLevel(UINT32 textPosition, UINT32 textLength, UINT8 explicitLevel, UINT8 resolvedLevel) noexcept
 {
-    for (UINT32 i = 0; i < textLength && textPosition + i < _levels.size(); ++i)
+    const auto pos = gsl::narrow_cast<size_t>(textPosition);
+
+    for (UINT32 i = 0; i < textLength && pos + i < _levels.size(); ++i)
     {
-        _levels[textPosition + i] = resolvedLevel;
+        _levels[pos + i] = resolvedLevel;
     }
 
     return S_OK;
