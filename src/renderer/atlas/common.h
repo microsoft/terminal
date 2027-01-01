@@ -399,6 +399,7 @@ namespace Microsoft::Console::Render::Atlas
         std::wstring customPixelShaderPath;
         std::wstring customPixelShaderImagePath;
         bool useRetroTerminalEffect = false;
+        bool bidi = false;
     };
 
     struct Settings
@@ -439,6 +440,41 @@ namespace Microsoft::Console::Render::Atlas
         wil::com_ptr<IDWriteFontFace2> fontFace;
         size_t glyphsFrom = 0;
         size_t glyphsTo = 0;
+    };
+
+    // One DWrite cluster's contribution to a unit: its glyphs were produced by one
+    // GetGlyphs call, so they share a font face and a shaping direction.
+    struct BidiUnitPart
+    {
+        size_t glyphCount = 0;
+
+        // Shaping direction of the run that produced this part (level & 1 == RTL).
+        // Decides advanceOffset negation at emission; NOT the unit's reorder level.
+        u8 level = 0;
+
+        // Owns a reference for the lifetime of the row layout. nullptr = builtin glyphs.
+        wil::com_ptr<IDWriteFontFace2> fontFace;
+    };
+
+    struct BidiUnit
+    {
+        size_t glyphFrom = 0;
+        size_t glyphCount = 0;
+
+        u32 partFrom = 0;
+        u32 partCount = 1; // >= 2 only for merged units (fragment(s) + owner)
+
+        size_t columnFrom = 0;
+        size_t columnTo = 0;
+
+        // Note the two different "level" meanings — do not merge them:
+        // - BidiUnit::level — the owner's level → reorder + whole-unit reversal.
+        // - BidiUnitPart::level — the level this part was shaped under → offset negation only.
+        // They differ only for row-start strong controls merged into an opposite-direction
+        // owner (e.g. \u200Eسلام), where the fragment is level 0 and the owner level 1.
+        u8 level = 0;
+
+        u32 color = 0;
     };
 
     struct GridLineRange

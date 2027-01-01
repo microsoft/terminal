@@ -483,6 +483,80 @@ try
 }
 CATCH_RETURN()
 
+constexpr bool isBidiControl(const wchar_t wch) noexcept
+{
+    return wch == L'\u061C' || // ALM
+           (wch >= L'\u200E' && wch <= L'\u200F') || // LRM, RLM
+           (wch >= L'\u202A' && wch <= L'\u202E') || // LRE, RLE, PDF, LRO, RLO
+           (wch >= L'\u2066' && wch <= L'\u2069'); // LRI, RLI, FSI, PDI
+}
+
+// True if the character can make a row take the bidi path: a strong right-to-left
+// character, or an explicit directional formatting character.
+constexpr bool isBidiRelevant(const wchar_t wch) noexcept
+{
+    return (wch >= 0x0590 && wch <= 0x08FF) || // Hebrew, Arabic incl. U+061C, Syriac, Thaana, ...
+           (wch >= 0xFB1D && wch <= 0xFDFF) || // presentation forms A
+           (wch >= 0xFE70 && wch <= 0xFEFF) || // presentation forms B
+           (isBidiControl(wch)) ||
+           wch == 0xD802 || // lead surrogate of U+10800..U+10FFF (non-BMP RTL)
+           wch == 0xD803 ||
+           wch == 0xD83A ||
+           wch == 0xD83B;
+}
+
+constexpr void ReorderBidiUnits(std::span<BidiUnit> units) noexcept
+{
+    std::uint8_t maxLevel = 0;
+    for (const auto& u : units)
+    {
+        maxLevel = std::max(maxLevel, u.level);
+    }
+    if (maxLevel == 0)
+    {
+        return; // pure LTR row — nothing to do
+    }
+
+    // L2: from the highest level down to the lowest odd level (1 with an LTR base),
+    // reverse every maximal contiguous run of units at that level or higher.
+    // Even levels are included on purpose: a nested run (e.g. digits at level 2
+    // inside level 1) is reversed here and re-reversed by the enclosing pass.
+    for (auto k = maxLevel; k >= 1; --k)
+    {
+        size_t i = 0;
+        while (i < units.size())
+        {
+            if (units[i].level < k)
+            {
+                ++i;
+                continue;
+            }
+
+            const auto beg = i;
+            while (i < units.size() && units[i].level >= k)
+            {
+                ++i;
+            }
+            const auto end = i;
+
+            // The run's overall cell span stays [c1, c2).
+            const auto c1 = units[beg].columnFrom;
+            const auto c2 = units[end - 1].columnTo;
+
+            std::reverse(units.begin() + beg, units.begin() + end);
+
+            // Mirror each unit's span within [c1, c2): the unit that ended
+            // rightmost (columnTo == c2) lands leftmost (columnFrom == c1).
+            for (size_t j = beg; j < end; ++j)
+            {
+                const auto w = units[j].columnTo - units[j].columnFrom;
+                units[j].columnFrom = c1 + (c2 - units[j].columnTo);
+                units[j].columnTo = units[j].columnFrom + w;
+            }
+        }
+    }
+}
+
 [[nodiscard]] HRESULT AtlasEngine::PaintBufferLine(std::span<const Cluster> clusters, til::point coord, const bool fTrimLeft) noexcept
 try
 {
@@ -507,15 +581,20 @@ try
     // Due to the current IRenderEngine interface (that wasn't refactored yet) we need to assemble
     // the current buffer line first as the remaining function operates on whole lines of text.
     {
+        const bool bidiEnabled = _api.s->misc->bidi;
         for (const auto& cluster : clusters)
         {
             for (auto ch : cluster.GetText())
             {
-                // Render Unicode directional isolate characters (U+2066..U+2069) as zero-width spaces.
-                if (ch >= L'\u2066' && ch <= L'\u2069')
+                if (bidiEnabled && isBidiRelevant(ch))
+                {
+                    _api.bufferLineHasBidi = true;
+                }
+                else if (!bidiEnabled && ch >= L'\u2066' && ch <= L'\u2069')
                 {
                     ch = L'\u200B';
                 }
+
                 _api.bufferLine.emplace_back(ch);
                 _api.bufferLineColumn.emplace_back(columnEnd);
             }
@@ -786,6 +865,7 @@ void AtlasEngine::_recreateCellCountDependentResources()
     _api.bufferLineColumn.reserve(projectedTextSize + 1);
 
     _api.analysisResults = std::vector<TextAnalysisSinkResult>{};
+    _api.bidiLevels = Buffer<u8>{ projectedTextSize };
     _api.clusterMap = Buffer<u16>{ projectedTextSize };
     _api.textProps = Buffer<DWRITE_SHAPING_TEXT_PROPERTIES>{ projectedTextSize };
     _api.glyphIndices = Buffer<u16>{ projectedGlyphSize };
@@ -827,14 +907,48 @@ void AtlasEngine::_flushBufferLine()
     const auto cleanup = wil::scope_exit([this]() noexcept {
         _api.bufferLine.clear();
         _api.bufferLineColumn.clear();
+        _api.bufferLineHasBidi = false;
     });
 
     // This would seriously blow us up otherwise.
     Expects(_api.bufferLineColumn.size() == _api.bufferLine.size() + 1);
 
+    const bool hasBidi = _api.bufferLineHasBidi;
+
+    if (hasBidi)
+    {
+        _api.pendingUnits.clear();
+        _api.pendingParts.clear();
+        _api.scratchGlyphIndices.clear();
+        _api.scratchGlyphAdvances.clear();
+        _api.scratchGlyphOffsets.clear();
+
+        _api.bufferLineShaped.clear();
+
+        _analyzeBidi();
+        _buildBufferLineShaped();
+    }
+
+    _mapLineSegments();
+
+    if (hasBidi)
+    {
+        _mergeBidiFragments();
+        ReorderBidiUnits(std::span{ _api.pendingUnits });
+        ShapedRow& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
+        _emitBidiUnits(row);
+    }
+}
+
+void AtlasEngine::_mapLineSegments()
+{
+    const bool hasBidi = _api.bufferLineHasBidi;
+
+    const std::vector<wchar_t>& line = hasBidi ? _api.bufferLineShaped : _api.bufferLine;
+
     const auto builtinGlyphs = _p.s->font->builtinGlyphs;
-    const auto beg = _api.bufferLine.data();
-    const auto len = _api.bufferLine.size();
+    const auto beg = line.data();
+    const auto len = line.size();
     size_t segmentBeg = 0;
     size_t segmentEnd = 0;
     bool custom = false;
@@ -864,17 +978,445 @@ void AtlasEngine::_flushBufferLine()
         {
             if (custom)
             {
-                _mapBuiltinGlyphs(segmentBeg, segmentEnd);
+                if (hasBidi)
+                    _mapBuiltinGlyphsBidi(segmentBeg, segmentEnd);
+                else
+                    _mapBuiltinGlyphs(segmentBeg, segmentEnd);
             }
             else
             {
-                _mapRegularText(segmentBeg, segmentEnd);
+                if (hasBidi)
+                    _mapRegularTextBidi(segmentBeg, segmentEnd);
+                else
+                    _mapRegularText(segmentBeg, segmentEnd);
             }
         }
 
         segmentBeg = segmentEnd;
         custom = !custom;
     }
+}
+
+void AtlasEngine::_analyzeBidi()
+{
+    if (_api.bufferLine.empty())
+    {
+        return;
+    }
+
+    const auto textLength = gsl::narrow<UINT32>(_api.bufferLine.size());
+
+    if (_api.bidiLevels.size() < textLength)
+    {
+        _api.bidiLevels = Buffer<u8>{ textLength };
+    }
+
+    TextAnalysisSource analysisSource{ _p.userLocaleName.c_str(), _api.bufferLine.data(), textLength };
+    TextAnalysisBidiSink analysisBidiSink{ _api.bidiLevels };
+    THROW_IF_FAILED(_p.textAnalyzer->AnalyzeBidi(&analysisSource, 0, textLength, &analysisBidiSink));
+
+    _patchControlLevels();
+}
+
+void AtlasEngine::_patchControlLevels() noexcept
+{
+    const size_t textLength = _api.bufferLine.size();
+    for (size_t i = 1; i < textLength; ++i)
+        if (isBidiControl(_api.bufferLine[i]))
+            _api.bidiLevels[i] = _api.bidiLevels[i - 1];
+}
+
+void AtlasEngine::_buildBufferLineShaped()
+{
+    for (const wchar_t ch : _api.bufferLine)
+    {
+        _api.bufferLineShaped.emplace_back(isBidiControl(ch) ? L'\u200B' : ch);
+    }
+}
+
+void AtlasEngine::_emitBidiUnits(ShapedRow& row)
+{
+    const auto cellWidth = static_cast<f32>(_p.s->font->cellSize.x);
+    const auto& parts = _api.pendingParts;
+    const auto& scratchIndices = _api.scratchGlyphIndices;
+    const auto& scratchAdvances = _api.scratchGlyphAdvances;
+    const auto& scratchOffsets = _api.scratchGlyphOffsets;
+
+    for (const auto& u : _api.pendingUnits)
+    {
+        // Fragments merged forward; lone zero-span units dropped (see _mergeBidiFragments).
+        Expects(u.glyphCount > 0);
+        Expects(u.partCount >= 1);
+
+        const bool rtl = (u.level & 1) != 0;
+        const auto expected = static_cast<f32>((u.columnTo - u.columnFrom) * cellWidth);
+
+        // Absolute glyph range of part j (reading order), for j in [0, partCount).
+        const auto partGlyphBeg = [&](size_t j) {
+            size_t off = u.glyphFrom;
+            for (size_t k = 0; k < j; ++k)
+            {
+                off += parts[u.partFrom + k].glyphCount;
+            }
+            return off;
+        };
+
+        const auto lastVisualPart = rtl ? 0 : static_cast<size_t>(u.partCount - 1);
+        f32 natural = 0;
+        {
+            const auto p = partGlyphBeg(lastVisualPart);
+            const auto n = parts[u.partFrom + lastVisualPart].glyphCount;
+            for (size_t g = p; g < p + n; ++g)
+            {
+                natural += scratchAdvances[g];
+            }
+        }
+
+        size_t glyphsEmitted = 0;
+        for (size_t vi = 0; vi < u.partCount; ++vi)
+        {
+            const auto j = rtl ? (u.partCount - 1 - vi) : vi; // visual index -> reading index
+            const auto& part = parts[u.partFrom + j];
+            const bool lastPart = (vi == u.partCount - 1);
+
+            // A part is internally reversed only if it was SHAPED in an RTL run.
+            // Builtin parts (fontFace == nullptr) hold UTF-16 code units, never shaped
+            // glyphs: they must keep code-unit order (reversing a surrogate pair would
+            // emit an invalid sequence).
+            const bool partRtl = (part.level & 1) != 0;
+            const bool reverseGlyphs = part.fontFace != nullptr && partRtl;
+
+            // New mapping whenever the face changes, including inside a unit
+            // (a merged unit can span faces: ی Cascadia + ZWNJ Segoe UI).
+            if (row.mappings.empty() || row.mappings.back().fontFace.get() != part.fontFace.get())
+            {
+                row.mappings.emplace_back(part.fontFace, row.glyphIndices.size(), row.glyphIndices.size());
+            }
+
+            const auto p = partGlyphBeg(j);
+            const auto n = part.glyphCount;
+            for (size_t k = 0; k < n; ++k)
+            {
+                const auto g = reverseGlyphs ? (p + n - 1 - k) : (p + k);
+
+                auto off = scratchOffsets[g];
+                if (partRtl)
+                {
+                    off.advanceOffset = -off.advanceOffset;
+                }
+
+                f32 adv = 0;
+                if (lastPart)
+                {
+                    adv = scratchAdvances[g];
+                }
+
+                row.glyphIndices.emplace_back(scratchIndices[g]);
+                row.glyphAdvances.emplace_back(adv);
+                row.glyphOffsets.emplace_back(off);
+
+                ++glyphsEmitted;
+                if (glyphsEmitted == u.glyphCount)
+                {
+                    // Last glyph in visual order: absorb the slack so the unit's
+                    // advances sum to exactly its cell span.
+                    row.glyphAdvances.back() += expected - natural;
+                }
+
+                row.mappings.back().glyphsTo = row.glyphIndices.size();
+            }
+        }
+
+        row.colors.insert(row.colors.end(), u.glyphCount, u.color);
+    }
+}
+
+void AtlasEngine::_mapBuiltinGlyphsBidi(size_t offBeg, size_t offEnd)
+{
+    const auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
+    const auto shift = gsl::narrow_cast<u8>(row.lineRendition != LineRendition::SingleWidth);
+    const auto colors = _p.foregroundBitmap.begin() + _p.colorBitmapRowStride * _api.lastPaintBufferLineCoord.y;
+    const auto base = reinterpret_cast<const u16*>(_api.bufferLineShaped.data());
+
+    for (size_t i = offBeg; i < offEnd; ++i)
+    {
+        const auto col1 = _api.bufferLineColumn[i];
+        const auto col2 = _api.bufferLineColumn[i + 1];
+
+        _api.pendingParts.push_back(BidiUnitPart{ .glyphCount = 1, .level = _api.bidiLevels[i], .fontFace = nullptr });
+        _api.pendingUnits.push_back(BidiUnit{
+            .glyphFrom = _api.scratchGlyphIndices.size(),
+            .glyphCount = 1,
+            .partFrom = gsl::narrow_cast<u32>(_api.pendingParts.size() - 1),
+            .partCount = 1,
+            .columnFrom = col1,
+            .columnTo = col2,
+            .level = _api.bidiLevels[i],
+            .color = colors[static_cast<size_t>(col1) << shift],
+        });
+
+        _api.scratchGlyphIndices.push_back(base[i]);
+        _api.scratchGlyphAdvances.push_back(static_cast<f32>((col2 - col1) * _p.s->font->cellSize.x));
+        _api.scratchGlyphOffsets.emplace_back();
+    }
+}
+
+void AtlasEngine::_mapRegularTextBidi(size_t offBeg, size_t offEnd)
+{
+    auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
+
+    for (u32 idx = gsl::narrow_cast<u32>(offBeg), mappedEnd = 0; idx < offEnd; idx = mappedEnd)
+    {
+        u32 mappedLength = 0;
+        wil::com_ptr<IDWriteFontFace2> mappedFontFace;
+        _mapCharacters(_api.bufferLineShaped.data() + idx, gsl::narrow_cast<u32>(offEnd - idx), &mappedLength, mappedFontFace.addressof());
+        mappedEnd = idx + mappedLength;
+
+        if (!mappedFontFace)
+        {
+            _mapReplacementCharacter(idx, mappedEnd, row);
+        }
+        else
+        {
+            _mapComplex(mappedFontFace, idx, mappedLength, row, _api.bufferLineShaped);
+        }
+    }
+}
+
+void AtlasEngine::_shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength, const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine)
+{
+    auto& row = *_p.rows[_api.lastPaintBufferLineCoord.y];
+
+    u32 actualGlyphCount = 0;
+
+#pragma warning(push)
+#pragma warning(disable : 26494) // Variable '...' is uninitialized. Always initialize an object (type.5).
+    // None of these variables need to be initialized.
+    // features/featureRangeLengths are marked _In_reads_opt_(featureRanges).
+    // featureRanges is only > 0 when we also initialize all these variables.
+    DWRITE_TYPOGRAPHIC_FEATURES feature;
+    const DWRITE_TYPOGRAPHIC_FEATURES* features;
+    u32 featureRangeLengths;
+#pragma warning(pop)
+    u32 featureRanges = 0;
+
+    if (!_p.s->font->fontFeatures.empty())
+    {
+        // Direct2D, why is this mutable?         Why?
+#pragma warning(suppress : 26492) // Don't use const_cast to cast away const or volatile (type.3).
+        feature.features = const_cast<DWRITE_FONT_FEATURE*>(_p.s->font->fontFeatures.data());
+        feature.featureCount = gsl::narrow_cast<u32>(_p.s->font->fontFeatures.size());
+        features = &feature;
+        featureRangeLengths = textLength;
+        featureRanges = 1;
+    }
+
+    if (_api.clusterMap.size() <= textLength)
+    {
+        _api.clusterMap = Buffer<u16>{ static_cast<size_t>(textLength) + 1 };
+        _api.textProps = Buffer<DWRITE_SHAPING_TEXT_PROPERTIES>{ textLength };
+    }
+
+    for (auto retry = 0;;)
+    {
+        const auto hr = _p.textAnalyzer->GetGlyphs(
+            /* textString          */ bufferLine.data() + textPosition,
+            /* textLength          */ textLength,
+            /* fontFace            */ mappedFontFace.get(),
+            /* isSideways          */ false,
+            /* isRightToLeft       */ gsl::narrow_cast<BOOL>(level & 1),
+            /* scriptAnalysis      */ &analysis,
+            /* localeName          */ _p.userLocaleName.c_str(),
+            /* numberSubstitution  */ nullptr,
+            /* features            */ &features,
+            /* featureRangeLengths */ &featureRangeLengths,
+            /* featureRanges       */ featureRanges,
+            /* maxGlyphCount       */ gsl::narrow_cast<u32>(_api.glyphIndices.size()),
+            /* clusterMap          */ _api.clusterMap.data(),
+            /* textProps           */ _api.textProps.data(),
+            /* glyphIndices        */ _api.glyphIndices.data(),
+            /* glyphProps          */ _api.glyphProps.data(),
+            /* actualGlyphCount    */ &actualGlyphCount);
+
+        if (hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) && ++retry < 8)
+        {
+            // Grow factor 1.5x.
+            auto size = _api.glyphIndices.size();
+            size = size + (size >> 1);
+            // Overflow check.
+            Expects(size > _api.glyphIndices.size());
+            _api.glyphIndices = Buffer<u16>{ size };
+            _api.glyphProps = Buffer<DWRITE_SHAPING_GLYPH_PROPERTIES>{ size };
+            continue;
+        }
+
+        THROW_IF_FAILED(hr);
+        break;
+    }
+
+    if (_api.glyphAdvances.size() < actualGlyphCount)
+    {
+        // Grow the buffer by at least 1.5x and at least of `actualGlyphCount` items.
+        // The 1.5x growth ensures we don't reallocate every time we need 1 more slot.
+        auto size = _api.glyphAdvances.size();
+        size = size + (size >> 1);
+        size = std::max<size_t>(size, actualGlyphCount);
+        _api.glyphAdvances = Buffer<f32>{ size };
+        _api.glyphOffsets = Buffer<DWRITE_GLYPH_OFFSET>{ size };
+    }
+
+    THROW_IF_FAILED(_p.textAnalyzer->GetGlyphPlacements(
+        /* textString          */ bufferLine.data() + textPosition,
+        /* clusterMap          */ _api.clusterMap.data(),
+        /* textProps           */ _api.textProps.data(),
+        /* textLength          */ textLength,
+        /* glyphIndices        */ _api.glyphIndices.data(),
+        /* glyphProps          */ _api.glyphProps.data(),
+        /* glyphCount          */ actualGlyphCount,
+        /* fontFace            */ mappedFontFace.get(),
+        /* fontEmSize          */ _p.s->font->fontSize,
+        /* isSideways          */ false,
+        /* isRightToLeft       */ gsl::narrow_cast<BOOL>(level & 1),
+        /* scriptAnalysis      */ &analysis,
+        /* localeName          */ _p.userLocaleName.c_str(),
+        /* features            */ &features,
+        /* featureRangeLengths */ &featureRangeLengths,
+        /* featureRanges       */ featureRanges,
+        /* glyphAdvances       */ _api.glyphAdvances.data(),
+        /* glyphOffsets        */ _api.glyphOffsets.data()));
+
+    _api.clusterMap[textLength] = gsl::narrow_cast<u16>(actualGlyphCount);
+
+    const auto shift = gsl::narrow_cast<u8>(row.lineRendition != LineRendition::SingleWidth);
+    const auto colors = _p.foregroundBitmap.begin() + _p.colorBitmapRowStride * _api.lastPaintBufferLineCoord.y;
+
+    if (_api.bufferLineHasBidi)
+    {
+        const auto runGlyphFrom = _api.scratchGlyphIndices.size();
+        _api.scratchGlyphIndices.insert(_api.scratchGlyphIndices.end(), _api.glyphIndices.data(), _api.glyphIndices.data() + actualGlyphCount);
+        _api.scratchGlyphAdvances.insert(_api.scratchGlyphAdvances.end(), _api.glyphAdvances.data(), _api.glyphAdvances.data() + actualGlyphCount);
+        _api.scratchGlyphOffsets.insert(_api.scratchGlyphOffsets.end(), _api.glyphOffsets.data(), _api.glyphOffsets.data() + actualGlyphCount);
+
+        auto prevCluster = _api.clusterMap[0];
+        size_t beg = 0;
+        for (size_t i = 1; i <= textLength; ++i)
+        {
+            const auto nextCluster = _api.clusterMap[i];
+            if (prevCluster == nextCluster)
+            {
+                continue;
+            }
+
+            const size_t colFrom = _api.bufferLineColumn[textPosition + beg];
+            const size_t colTo = _api.bufferLineColumn[textPosition + i];
+            const auto glyphCount = static_cast<size_t>(nextCluster - prevCluster);
+
+            _api.pendingParts.push_back(BidiUnitPart{
+                .glyphCount = gsl::narrow_cast<u32>(glyphCount),
+                .level = level,
+                .fontFace = mappedFontFace,
+            });
+            _api.pendingUnits.push_back(BidiUnit{
+                .glyphFrom = runGlyphFrom + prevCluster,
+                .glyphCount = glyphCount,
+                .partFrom = gsl::narrow_cast<u32>(_api.pendingParts.size() - 1),
+                .partCount = 1,
+                .columnFrom = colFrom,
+                .columnTo = colTo,
+                .level = level,
+                .color = colors[colFrom << shift],
+            });
+
+            prevCluster = nextCluster;
+            beg = i;
+        }
+    }
+    else
+    {
+        auto prevCluster = _api.clusterMap[0];
+        size_t beg = 0;
+
+        for (size_t i = 1; i <= textLength; ++i)
+        {
+            const auto nextCluster = _api.clusterMap[i];
+            if (prevCluster == nextCluster)
+            {
+                continue;
+            }
+
+            const size_t col1 = _api.bufferLineColumn[textPosition + beg];
+            const size_t col2 = _api.bufferLineColumn[textPosition + i];
+            const auto fg = colors[col1 << shift];
+
+            const auto expectedAdvance = (col2 - col1) * _p.s->font->cellSize.x;
+            f32 actualAdvance = 0;
+            for (auto j = prevCluster; j < nextCluster; ++j)
+            {
+                actualAdvance += _api.glyphAdvances[j];
+            }
+            _api.glyphAdvances[nextCluster - 1] += expectedAdvance - actualAdvance;
+
+            row.colors.insert(row.colors.end(), nextCluster - prevCluster, fg);
+
+            prevCluster = nextCluster;
+            beg = i;
+        }
+
+        row.glyphIndices.insert(row.glyphIndices.end(), _api.glyphIndices.begin(), _api.glyphIndices.begin() + actualGlyphCount);
+        row.glyphAdvances.insert(row.glyphAdvances.end(), _api.glyphAdvances.begin(), _api.glyphAdvances.begin() + actualGlyphCount);
+        row.glyphOffsets.insert(row.glyphOffsets.end(), _api.glyphOffsets.begin(), _api.glyphOffsets.begin() + actualGlyphCount);
+    }
+}
+
+void AtlasEngine::_mergeBidiFragments()
+{
+    auto& units = _api.pendingUnits;
+    size_t write = 0;
+
+    size_t fragGlyphFrom = 0;
+    size_t fragGlyphCount = 0;
+    u32 fragPartFrom = 0;
+    u32 fragParts = 0;
+
+    for (size_t read = 0; read < units.size(); ++read)
+    {
+        auto& u = units[read];
+        if (u.columnFrom == u.columnTo)
+        {
+            if (fragParts == 0)
+            {
+                fragGlyphFrom = u.glyphFrom;
+                fragPartFrom = u.partFrom;
+            }
+            fragGlyphCount += u.glyphCount;
+            fragParts += u.partCount;
+            continue;
+        }
+
+        if (fragParts > 0)
+        {
+            u.glyphFrom = fragGlyphFrom;
+            u.glyphCount += fragGlyphCount;
+            u.partFrom = fragPartFrom;
+            u.partCount += fragParts;
+        }
+        units[write++] = u;
+        fragGlyphFrom = fragGlyphCount = 0;
+        fragPartFrom = 0;
+        fragParts = 0;
+    }
+
+    if (fragParts > 0)
+    {
+        if (write == 0)
+        {
+            return; // row made entirely of zero-column clusters: emit nothing
+        }
+        units[write - 1].glyphCount += fragGlyphCount;
+        units[write - 1].partCount += fragParts;
+    }
+
+    units.resize(write);
 }
 
 void AtlasEngine::_mapRegularText(size_t offBeg, size_t offEnd)
@@ -936,13 +1478,13 @@ void AtlasEngine::_mapRegularText(size_t offBeg, size_t offEnd)
                 }
                 else
                 {
-                    _mapComplex(mappedFontFace.get(), idx, complexityLength, row);
+                    _mapComplex(mappedFontFace, idx, complexityLength, row, _api.bufferLine);
                 }
             }
         }
         else
         {
-            _mapComplex(mappedFontFace.get(), idx, mappedLength, row);
+            _mapComplex(mappedFontFace, idx, mappedLength, row, _api.bufferLine);
         }
 
         const auto indicesCount = row.glyphIndices.size();
@@ -1037,150 +1579,29 @@ void AtlasEngine::_mapCharacters(const wchar_t* text, const u32 textLength, u32*
     assert(scale == 1);
 }
 
-void AtlasEngine::_mapComplex(IDWriteFontFace2* mappedFontFace, u32 idx, u32 length, ShapedRow& row)
+void AtlasEngine::_mapComplex(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 idx, u32 length, ShapedRow& row, const std::vector<wchar_t>& bufferLine)
 {
     _api.analysisResults.clear();
 
-    TextAnalysisSource analysisSource{ _p.userLocaleName.c_str(), _api.bufferLine.data(), gsl::narrow<UINT32>(_api.bufferLine.size()) };
+    TextAnalysisSource analysisSource{ _p.userLocaleName.c_str(), bufferLine.data(), gsl::narrow<UINT32>(bufferLine.size()) };
     TextAnalysisSink analysisSink{ _api.analysisResults };
     THROW_IF_FAILED(_p.textAnalyzer->AnalyzeScript(&analysisSource, idx, length, &analysisSink));
 
     for (const auto& a : _api.analysisResults)
     {
-        u32 actualGlyphCount = 0;
-
-#pragma warning(push)
-#pragma warning(disable : 26494) // Variable '...' is uninitialized. Always initialize an object (type.5).
-        // None of these variables need to be initialized.
-        // features/featureRangeLengths are marked _In_reads_opt_(featureRanges).
-        // featureRanges is only > 0 when we also initialize all these variables.
-        DWRITE_TYPOGRAPHIC_FEATURES feature;
-        const DWRITE_TYPOGRAPHIC_FEATURES* features;
-        u32 featureRangeLengths;
-#pragma warning(pop)
-        u32 featureRanges = 0;
-
-        if (!_p.s->font->fontFeatures.empty())
+        auto p = a.textPosition;
+        const auto runEnd = a.textPosition + a.textLength;
+        while (p < runEnd)
         {
-            // Direct2D, why is this mutable?         Why?
-#pragma warning(suppress : 26492) // Don't use const_cast to cast away const or volatile (type.3).
-            feature.features = const_cast<DWRITE_FONT_FEATURE*>(_p.s->font->fontFeatures.data());
-            feature.featureCount = gsl::narrow_cast<u32>(_p.s->font->fontFeatures.size());
-            features = &feature;
-            featureRangeLengths = a.textLength;
-            featureRanges = 1;
-        }
-
-        if (_api.clusterMap.size() <= a.textLength)
-        {
-            _api.clusterMap = Buffer<u16>{ static_cast<size_t>(a.textLength) + 1 };
-            _api.textProps = Buffer<DWRITE_SHAPING_TEXT_PROPERTIES>{ a.textLength };
-        }
-
-        for (auto retry = 0;;)
-        {
-            const auto hr = _p.textAnalyzer->GetGlyphs(
-                /* textString          */ _api.bufferLine.data() + a.textPosition,
-                /* textLength          */ a.textLength,
-                /* fontFace            */ mappedFontFace,
-                /* isSideways          */ false,
-                /* isRightToLeft       */ 0,
-                /* scriptAnalysis      */ &a.analysis,
-                /* localeName          */ _p.userLocaleName.c_str(),
-                /* numberSubstitution  */ nullptr,
-                /* features            */ &features,
-                /* featureRangeLengths */ &featureRangeLengths,
-                /* featureRanges       */ featureRanges,
-                /* maxGlyphCount       */ gsl::narrow_cast<u32>(_api.glyphIndices.size()),
-                /* clusterMap          */ _api.clusterMap.data(),
-                /* textProps           */ _api.textProps.data(),
-                /* glyphIndices        */ _api.glyphIndices.data(),
-                /* glyphProps          */ _api.glyphProps.data(),
-                /* actualGlyphCount    */ &actualGlyphCount);
-
-            if (hr == HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER) && ++retry < 8)
+            const auto level = _api.bidiLevels[p];
+            auto q = p + 1;
+            while (q < runEnd && _api.bidiLevels[q] == level)
             {
-                // Grow factor 1.5x.
-                auto size = _api.glyphIndices.size();
-                size = size + (size >> 1);
-                // Overflow check.
-                Expects(size > _api.glyphIndices.size());
-                _api.glyphIndices = Buffer<u16>{ size };
-                _api.glyphProps = Buffer<DWRITE_SHAPING_GLYPH_PROPERTIES>{ size };
-                continue;
+                ++q;
             }
-
-            THROW_IF_FAILED(hr);
-            break;
+            _shapeRun(mappedFontFace, p, q - p, a.analysis, level, bufferLine);
+            p = q;
         }
-
-        if (_api.glyphAdvances.size() < actualGlyphCount)
-        {
-            // Grow the buffer by at least 1.5x and at least of `actualGlyphCount` items.
-            // The 1.5x growth ensures we don't reallocate every time we need 1 more slot.
-            auto size = _api.glyphAdvances.size();
-            size = size + (size >> 1);
-            size = std::max<size_t>(size, actualGlyphCount);
-            _api.glyphAdvances = Buffer<f32>{ size };
-            _api.glyphOffsets = Buffer<DWRITE_GLYPH_OFFSET>{ size };
-        }
-
-        THROW_IF_FAILED(_p.textAnalyzer->GetGlyphPlacements(
-            /* textString          */ _api.bufferLine.data() + a.textPosition,
-            /* clusterMap          */ _api.clusterMap.data(),
-            /* textProps           */ _api.textProps.data(),
-            /* textLength          */ a.textLength,
-            /* glyphIndices        */ _api.glyphIndices.data(),
-            /* glyphProps          */ _api.glyphProps.data(),
-            /* glyphCount          */ actualGlyphCount,
-            /* fontFace            */ mappedFontFace,
-            /* fontEmSize          */ _p.s->font->fontSize,
-            /* isSideways          */ false,
-            /* isRightToLeft       */ 0,
-            /* scriptAnalysis      */ &a.analysis,
-            /* localeName          */ _p.userLocaleName.c_str(),
-            /* features            */ &features,
-            /* featureRangeLengths */ &featureRangeLengths,
-            /* featureRanges       */ featureRanges,
-            /* glyphAdvances       */ _api.glyphAdvances.data(),
-            /* glyphOffsets        */ _api.glyphOffsets.data()));
-
-        _api.clusterMap[a.textLength] = gsl::narrow_cast<u16>(actualGlyphCount);
-
-        const auto shift = gsl::narrow_cast<u8>(row.lineRendition != LineRendition::SingleWidth);
-        const auto colors = _p.foregroundBitmap.begin() + _p.colorBitmapRowStride * _api.lastPaintBufferLineCoord.y;
-        auto prevCluster = _api.clusterMap[0];
-        size_t beg = 0;
-
-        for (size_t i = 1; i <= a.textLength; ++i)
-        {
-            const auto nextCluster = _api.clusterMap[i];
-            if (prevCluster == nextCluster)
-            {
-                continue;
-            }
-
-            const size_t col1 = _api.bufferLineColumn[a.textPosition + beg];
-            const size_t col2 = _api.bufferLineColumn[a.textPosition + i];
-            const auto fg = colors[col1 << shift];
-
-            const auto expectedAdvance = (col2 - col1) * _p.s->font->cellSize.x;
-            f32 actualAdvance = 0;
-            for (auto j = prevCluster; j < nextCluster; ++j)
-            {
-                actualAdvance += _api.glyphAdvances[j];
-            }
-            _api.glyphAdvances[nextCluster - 1] += expectedAdvance - actualAdvance;
-
-            row.colors.insert(row.colors.end(), nextCluster - prevCluster, fg);
-
-            prevCluster = nextCluster;
-            beg = i;
-        }
-
-        row.glyphIndices.insert(row.glyphIndices.end(), _api.glyphIndices.begin(), _api.glyphIndices.begin() + actualGlyphCount);
-        row.glyphAdvances.insert(row.glyphAdvances.end(), _api.glyphAdvances.begin(), _api.glyphAdvances.begin() + actualGlyphCount);
-        row.glyphOffsets.insert(row.glyphOffsets.end(), _api.glyphOffsets.begin(), _api.glyphOffsets.begin() + actualGlyphCount);
     }
 }
 
@@ -1227,11 +1648,39 @@ void AtlasEngine::_mapReplacementCharacter(u32 from, u32 to, ShapedRow& row)
             continue;
         }
 
-        row.glyphIndices.emplace_back(_api.replacementCharacterGlyphIndex);
-        row.glyphAdvances.emplace_back(static_cast<f32>((col2 - col1) * _p.s->font->cellSize.x));
-        row.glyphOffsets.emplace_back();
-        row.colors.emplace_back(colors[static_cast<size_t>(col1) << shift]);
+        if (_api.bufferLineHasBidi)
+        {
+            const auto level = _api.bidiLevels[pos - 1];
+            const auto fg = colors[static_cast<size_t>(col1) << shift];
+            const auto glyphFrom = _api.scratchGlyphIndices.size();
 
+            _api.pendingParts.push_back(BidiUnitPart{
+                .glyphCount = 1,
+                .level = level,
+                .fontFace = _api.replacementCharacterFontFace,
+            });
+            _api.pendingUnits.push_back(BidiUnit{
+                .glyphFrom = glyphFrom,
+                .glyphCount = 1,
+                .partFrom = gsl::narrow_cast<u32>(_api.pendingParts.size() - 1),
+                .partCount = 1,
+                .columnFrom = col1,
+                .columnTo = col2,
+                .level = level,
+                .color = fg,
+            });
+
+            _api.scratchGlyphIndices.push_back(_api.replacementCharacterGlyphIndex);
+            _api.scratchGlyphAdvances.push_back(static_cast<f32>((col2 - col1) * _p.s->font->cellSize.x));
+            _api.scratchGlyphOffsets.emplace_back();
+        }
+        else
+        {
+            row.glyphIndices.emplace_back(_api.replacementCharacterGlyphIndex);
+            row.glyphAdvances.emplace_back(static_cast<f32>((col2 - col1) * _p.s->font->cellSize.x));
+            row.glyphOffsets.emplace_back();
+            row.colors.emplace_back(colors[static_cast<size_t>(col1) << shift]);
+        }
         col1 = col2;
     }
 

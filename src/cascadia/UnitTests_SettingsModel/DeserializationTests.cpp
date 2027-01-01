@@ -1845,6 +1845,14 @@ namespace SettingsModelUnitTests
 
         // Verify HasXxx independence: setting a previously-inherited value on the clone
         // should make HasXxx true on the clone but remain false on the original.
+
+        // Bidi is not set in the JSON either: same independence as above.
+        VERIFY_IS_FALSE(settings->AllProfiles().GetAt(0).HasBidi());
+        VERIFY_IS_FALSE(copyImpl->AllProfiles().GetAt(0).HasBidi());
+        copyImpl->AllProfiles().GetAt(0).Bidi(false);
+        VERIFY_IS_FALSE(settings->AllProfiles().GetAt(0).HasBidi());
+        VERIFY_IS_TRUE(copyImpl->AllProfiles().GetAt(0).HasBidi());
+
         // SnapOnInput is not set in the JSON, so both should inherit the default.
         VERIFY_IS_FALSE(settings->AllProfiles().GetAt(0).HasSnapOnInput());
         VERIFY_IS_FALSE(copyImpl->AllProfiles().GetAt(0).HasSnapOnInput());

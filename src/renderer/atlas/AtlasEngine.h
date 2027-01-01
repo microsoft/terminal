@@ -77,6 +77,7 @@ namespace Microsoft::Console::Render::Atlas
         void SetWarningCallback(std::function<void(HRESULT, wil::zwstring_view)> pfn) noexcept;
         [[nodiscard]] HRESULT SetWindowSize(til::size pixels) noexcept;
         [[nodiscard]] HRESULT UpdateFont(const FontInfoDesired& pfiFontInfoDesired, FontInfo& fiFontInfo, const std::unordered_map<std::wstring_view, float>& features, const std::unordered_map<std::wstring_view, float>& axes) noexcept;
+        void SetBidi(bool enable) noexcept;
 
     private:
         // AtlasEngine.cpp
@@ -84,10 +85,22 @@ namespace Microsoft::Console::Render::Atlas
         void _recreateFontDependentResources();
         void _recreateCellCountDependentResources();
         void _flushBufferLine();
+
+        void _mapLineSegments();
+
+        void _analyzeBidi();
+        void _patchControlLevels() noexcept;
+        void _buildBufferLineShaped();
+        void _mapRegularTextBidi(size_t offBeg, size_t offEnd);
+        void _mapBuiltinGlyphsBidi(size_t offBeg, size_t offEnd);
+        void _shapeRun(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 textPosition, u32 textLength, const DWRITE_SCRIPT_ANALYSIS& analysis, u8 level, const std::vector<wchar_t>& bufferLine);
+        void _mergeBidiFragments();
+        void _emitBidiUnits(ShapedRow& row);
+
         void _mapRegularText(size_t offBeg, size_t offEnd);
         void _mapBuiltinGlyphs(size_t offBeg, size_t offEnd);
         void _mapCharacters(const wchar_t* text, u32 textLength, u32* mappedLength, IDWriteFontFace2** mappedFontFace) const;
-        void _mapComplex(IDWriteFontFace2* mappedFontFace, u32 idx, u32 length, ShapedRow& row);
+        void _mapComplex(const wil::com_ptr<IDWriteFontFace2>& mappedFontFace, u32 idx, u32 length, ShapedRow& row, const std::vector<wchar_t>& bufferLine);
         ATLAS_ATTR_COLD void _mapReplacementCharacter(u32 from, u32 to, ShapedRow& row);
         void _fillColorBitmap(const size_t y, const size_t x1, const size_t x2, const u32 fgColor, const u32 bgColor, const u32 ulColor) noexcept;
         [[nodiscard]] HRESULT _drawHighlighted(std::span<const til::point_span>& highlights, const u16 row, const u16 begX, const u16 endX, const u32 fgColor, const u32 bgColor) noexcept;
@@ -140,16 +153,26 @@ namespace Microsoft::Console::Render::Atlas
             AntialiasingMode antialiasingMode = DefaultAntialiasingMode;
 
             std::vector<wchar_t> bufferLine;
+            bool bufferLineHasBidi = false;
             std::vector<u16> bufferLineColumn;
 
             std::array<Buffer<DWRITE_FONT_AXIS_VALUE>, 4> textFormatAxes;
             std::vector<TextAnalysisSinkResult> analysisResults;
+            Buffer<u8> bidiLevels;
             Buffer<u16> clusterMap;
             Buffer<DWRITE_SHAPING_TEXT_PROPERTIES> textProps;
             Buffer<u16> glyphIndices;
             Buffer<DWRITE_SHAPING_GLYPH_PROPERTIES> glyphProps;
             Buffer<f32> glyphAdvances;
             Buffer<DWRITE_GLYPH_OFFSET> glyphOffsets;
+
+            // FIXME: maybe need better design
+            std::vector<BidiUnit> pendingUnits;
+            std::vector<BidiUnitPart> pendingParts;
+            std::vector<u16> scratchGlyphIndices;
+            std::vector<f32> scratchGlyphAdvances;
+            std::vector<DWRITE_GLYPH_OFFSET> scratchGlyphOffsets;
+            std::vector<wchar_t> bufferLineShaped;
 
             wil::com_ptr<IDWriteFontFallback> systemFontFallback;
             wil::com_ptr<IDWriteFontFace2> replacementCharacterFontFace;

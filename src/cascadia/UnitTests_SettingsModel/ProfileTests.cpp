@@ -554,6 +554,7 @@ namespace SettingsModelUnitTests
                     {
                         "name": "profile1",
                         "guid": "{6239a42c-1111-49a3-80bd-e8fdd045185c}",
+                        "bidi": true,
                         "snapOnInput": false
                     }
                 ]
@@ -569,11 +570,15 @@ namespace SettingsModelUnitTests
         VERIFY_ARE_EQUAL(5000, allProfiles.GetAt(0).HistorySize());
         // profile0: snapOnInput not set anywhere, falls back to default (true)
         VERIFY_ARE_EQUAL(true, allProfiles.GetAt(0).SnapOnInput());
+        // profile0: bidi not set anywhere, falls back to default (false)
+        VERIFY_ARE_EQUAL(false, allProfiles.GetAt(0).Bidi());
 
         // profile1: historySize inherited from defaults
         VERIFY_ARE_EQUAL(5000, allProfiles.GetAt(1).HistorySize());
         // profile1: snapOnInput explicitly set to false
         VERIFY_ARE_EQUAL(false, allProfiles.GetAt(1).SnapOnInput());
+        // profile1: bidi explicitly set to true
+        VERIFY_ARE_EQUAL(true, allProfiles.GetAt(1).Bidi());
     }
 
     void ProfileTests::ClearSettingRestoresInheritance()

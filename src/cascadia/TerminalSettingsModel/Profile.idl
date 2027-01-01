@@ -71,6 +71,7 @@ namespace Microsoft.Terminal.Settings.Model
 
         INHERITABLE_PROFILE_SETTING(Boolean, CursorBlinking);
         INHERITABLE_PROFILE_SETTING(Int32, HistorySize);
+        INHERITABLE_PROFILE_SETTING(Boolean, Bidi);
         INHERITABLE_PROFILE_SETTING(Boolean, SnapOnInput);
         INHERITABLE_PROFILE_SETTING(Boolean, AltGrAliasing);
         INHERITABLE_PROFILE_SETTING(String, AnswerbackMessage);

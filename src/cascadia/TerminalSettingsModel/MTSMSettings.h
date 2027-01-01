@@ -94,6 +94,7 @@ Author(s):
 #define MTSM_PROFILE_SETTINGS(X)                                                                                                                               \
     X(bool, CursorBlinking, "cursorBlinking", true)                                                                                                            \
     X(int32_t, HistorySize, "historySize", DEFAULT_HISTORY_SIZE)                                                                                               \
+    X(bool, Bidi, "bidi", false)                                                                                                                               \
     X(bool, SnapOnInput, "snapOnInput", true)                                                                                                                  \
     X(bool, AltGrAliasing, "altGrAliasing", true)                                                                                                              \
     X(hstring, AnswerbackMessage, "answerbackMessage")                                                                                                         \

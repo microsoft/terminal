@@ -175,3 +175,80 @@ HRESULT TextAnalysisSink::SetNumberSubstitution(UINT32 textPosition, UINT32 text
 {
     return E_NOTIMPL;
 }
+
+TextAnalysisBidiSink::TextAnalysisBidiSink(Buffer<u8>& levels) noexcept :
+    _levels{ levels }
+{
+}
+
+// TextAnalysisSource will be allocated on the stack and reference counting is pointless because of that.
+// The debug version will assert that we don't leak any references though.
+#ifdef NDEBUG
+ULONG __stdcall TextAnalysisBidiSink::AddRef() noexcept
+{
+    return 1;
+}
+
+ULONG __stdcall TextAnalysisBidiSink::Release() noexcept
+{
+    return 1;
+}
+#else
+TextAnalysisBidiSink::~TextAnalysisBidiSink()
+{
+    assert(_refCount == 1);
+}
+
+ULONG __stdcall TextAnalysisBidiSink::AddRef() noexcept
+{
+    return ++_refCount;
+}
+
+ULONG __stdcall TextAnalysisBidiSink::Release() noexcept
+{
+    return --_refCount;
+}
+#endif
+
+HRESULT TextAnalysisBidiSink::QueryInterface(const IID& riid, void** ppvObject) noexcept
+{
+    __assume(ppvObject != nullptr);
+
+    if (IsEqualGUID(riid, __uuidof(IDWriteTextAnalysisSink)))
+    {
+        *ppvObject = this;
+        return S_OK;
+    }
+
+    *ppvObject = nullptr;
+    return E_NOINTERFACE;
+}
+
+HRESULT __stdcall TextAnalysisBidiSink::SetScriptAnalysis(UINT32 textPosition, UINT32 textLength, const DWRITE_SCRIPT_ANALYSIS* scriptAnalysis) noexcept
+{
+    return E_NOTIMPL;
+}
+
+HRESULT TextAnalysisBidiSink::SetLineBreakpoints(UINT32 textPosition, UINT32 textLength, const DWRITE_LINE_BREAKPOINT* lineBreakpoints) noexcept
+{
+    return E_NOTIMPL;
+}
+
+#pragma warning(disable : 26446) // Prefer to use gsl::at() instead of unchecked subscript operator (bounds.4).
+
+HRESULT TextAnalysisBidiSink::SetBidiLevel(UINT32 textPosition, UINT32 textLength, UINT8 explicitLevel, UINT8 resolvedLevel) noexcept
+{
+    const auto pos = gsl::narrow_cast<size_t>(textPosition);
+
+    for (UINT32 i = 0; i < textLength && pos + i < _levels.size(); ++i)
+    {
+        _levels[pos + i] = resolvedLevel;
+    }
+
+    return S_OK;
+}
+
+HRESULT TextAnalysisBidiSink::SetNumberSubstitution(UINT32 textPosition, UINT32 textLength, IDWriteNumberSubstitution* numberSubstitution) noexcept
+{
+    return E_NOTIMPL;
+}

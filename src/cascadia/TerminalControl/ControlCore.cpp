@@ -465,6 +465,7 @@ namespace winrt::Microsoft::Terminal::Control::implementation
             _renderEngine->SetGraphicsAPI(parseGraphicsAPI(_settings.GraphicsAPI()));
             _renderEngine->SetDisablePartialInvalidation(_settings.DisablePartialInvalidation());
             _renderEngine->SetSoftwareRendering(_settings.SoftwareRendering());
+            _renderEngine->SetBidi(_settings.Bidi());
 
             _updateAntiAliasingMode();
 
@@ -1054,6 +1055,8 @@ namespace winrt::Microsoft::Terminal::Control::implementation
                 _renderEngine->SetSoftwareRendering(_settings.SoftwareRendering());
                 // Inform the renderer of our opacity
                 _renderEngine->EnableTransparentBackground(_isBackgroundTransparent());
+                _renderEngine->SetBidi(_settings.Bidi());
+
                 _renderFailures = 0; // We may have changed the engine; reset the failure counter.
 
                 // Trigger a redraw to repaint the window background and tab colors.
