@@ -3135,6 +3135,15 @@ namespace winrt::TerminalApp::implementation
     safe_void_coroutine TerminalPage::_PasteFromClipboardHandler(const IInspectable sender, const IInspectable /* args */)
     try
     {
+        // Let the rename box handle the paste without also sending it to the terminal.
+        for (const auto& tab : _tabs)
+        {
+            if (winrt::get_self<Tab>(tab)->InRename())
+            {
+                co_return;
+            }
+        }
+
         // The old Win32 clipboard API as used below is somewhere in the order of 300-1000x faster than
         // the WinRT one on average, depending on CPU load. Don't use the WinRT clipboard API if you can.
         const auto weakThis = get_weak();
