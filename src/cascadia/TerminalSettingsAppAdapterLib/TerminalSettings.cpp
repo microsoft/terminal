@@ -372,6 +372,7 @@ namespace winrt::Microsoft::Terminal::Settings
         _AllowVtCursorBlinking = profile.AllowVtCursorBlinking();
         _AllowVtClipboardWrite = profile.AllowVtClipboardWrite();
         _AllowOscNotifications = profile.AllowOscNotifications();
+        _AllowOscProgress = profile.AllowOscProgress();
         _PathTranslationStyle = profile.PathTranslationStyle();
         _DragDropDelimiter = profile.DragDropDelimiter();
     }

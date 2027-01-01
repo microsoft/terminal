@@ -115,6 +115,18 @@
                 </StackPanel>
             </local:SettingsCard>
 
+            <!--  Allow OSC 9;4 Progress  -->
+            <local:SettingsCard x:Name="AllowOscProgress"
+                                x:Uid="Profile_AllowOscProgress">
+                <StackPanel Style="{StaticResource SettingControlStackStyle}">
+                    <ToggleSwitch VerticalAlignment="Center"
+                                  IsOn="{x:Bind Profile.AllowOscProgress, Mode=TwoWay}"
+                                  Style="{StaticResource ToggleSwitchInExpanderStyle}" />
+                    <local:SettingResetButton SettingName="AllowOscProgress"
+                                              Target="{x:Bind Profile}" />
+                </StackPanel>
+            </local:SettingsCard>
+
             <!--  Answerback Message  -->
             <local:SettingsCard x:Name="AnswerbackMessage"
                                 x:Uid="Profile_AnswerbackMessage">

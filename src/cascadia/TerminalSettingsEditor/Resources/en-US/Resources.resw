@@ -566,6 +566,14 @@
     <value>When enabled, applications can send the OSC 777 escape sequence to trigger a desktop notification with a custom title and body.</value>
     <comment>{Locked="OSC 777"}Help text for the OSC 777 desktop notification toggle.</comment>
   </data>
+  <data name="Profile_AllowOscProgress.Header" xml:space="preserve">
+    <value>Allow OSC 9;4 to show progress in the tab and taskbar</value>
+    <comment>{Locked="OSC 9;4"}Header for a control to toggle progress indicators.</comment>
+  </data>
+  <data name="Profile_AllowOscProgress.Description" xml:space="preserve">
+    <value>When enabled, applications can use the OSC 9;4 escape sequence to show progress.</value>
+    <comment>{Locked="OSC 9;4"}Help text for the progress toggle.</comment>
+  </data>
   <data name="Globals_AllowHeadless.Header" xml:space="preserve">
     <value>Allow Windows Terminal to run in the background</value>
     <comment>Header for a control to toggle support for Windows Terminal to run in the background.</comment>

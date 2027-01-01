@@ -131,6 +131,7 @@ namespace Microsoft.Terminal.Core
         Boolean AllowVtCursorBlinking { get; };
         Boolean AllowVtClipboardWrite { get; };
         Boolean AllowOscNotifications { get; };
+        Boolean AllowOscProgress { get; };
         Boolean TrimBlockSelection { get; };
         Boolean DetectURLs { get; };
         Boolean CursorBlinking { get; };
