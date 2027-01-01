@@ -94,6 +94,9 @@ namespace ColorTool
         private const string AnsiDefaultFg = "39m";
         private const string AnsiDefaultBg = "49m";
 
+        // Keep the default eight-column spacing regardless of the console's tab stops.
+        private const int ForegroundColumnWidth = 8;
+
         public static void PrintTable(bool compact)
         {
             string TestText = compact ? "  gYw  " : " gYw ";
@@ -103,7 +106,7 @@ namespace ColorTool
             ConsoleColor currentForeground = Console.ForegroundColor;
 
             // first column
-            Console.Write("\t ");
+            Console.Write(new string(' ', ForegroundColumnWidth + 1));
             if (compact) Console.Write(" ");
             Console.Write(AnsiDefaultBg);
             if (compact) Console.Write(" ");
@@ -124,8 +127,8 @@ namespace ColorTool
                 Console.ForegroundColor = currentForeground;
                 Console.BackgroundColor = currentBackground;
 
-                Console.Write(fg == 0 ? AnsiDefaultFg : AnsiForegroundSequences[fg - 1]);
-                Console.Write("\t");
+                string foregroundLabel = fg == 0 ? AnsiDefaultFg : AnsiForegroundSequences[fg - 1];
+                Console.Write(foregroundLabel.PadRight(ForegroundColumnWidth));
 
                 if (fg == 0) Console.ForegroundColor = currentForeground;
                 else Console.ForegroundColor = colors[TableColors[fg - 1]];
@@ -152,7 +155,7 @@ namespace ColorTool
         {
             string TestText = compact ? "  gYw  " : " gYw ";
             // first column
-            Console.Write("\t ");
+            Console.Write(new string(' ', ForegroundColumnWidth + 1));
             if (compact) Console.Write(" ");
             Console.Write(AnsiDefaultBg);
             if (compact) Console.Write(" ");
@@ -172,8 +175,8 @@ namespace ColorTool
             {
                 Console.Write("\x1b[m");
 
-                Console.Write(fg == 0 ? AnsiDefaultFg : AnsiForegroundSequences[fg - 1]);
-                Console.Write("\t");
+                string foregroundLabel = fg == 0 ? AnsiDefaultFg : AnsiForegroundSequences[fg - 1];
+                Console.Write(foregroundLabel.PadRight(ForegroundColumnWidth));
 
                 if (fg == 0) Console.Write("\x1b[" + AnsiDefaultFg);
                 else Console.Write("\x1b[" + AnsiForegroundSequences[fg - 1]);
