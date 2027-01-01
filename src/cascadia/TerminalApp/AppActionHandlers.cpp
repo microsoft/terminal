@@ -1295,7 +1295,12 @@ namespace winrt::TerminalApp::implementation
                         keyChord = KeyChordSerialization::FromString(winrt::to_hstring(realArgs.KeyChord()));
                     }
                     _settings.GlobalSettings().ActionMap().AddSendInputAction(realArgs.Name(), commandLine, keyChord);
-                    _settings.WriteSettingsToDisk();
+                    if (!_settings.WriteSettingsToDisk())
+                    {
+                        ShowLoadWarningsDialog.raise(*this, _settings.Warnings());
+                        args.Handled(true);
+                        return;
+                    }
                     ActionSaved(commandLine, realArgs.Name(), realArgs.KeyChord());
                 }
                 catch (const winrt::hresult_error& ex)

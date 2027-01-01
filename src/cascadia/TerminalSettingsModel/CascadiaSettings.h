@@ -230,6 +230,8 @@ namespace winrt::Microsoft::Terminal::Settings::Model::implementation
 
         // user settings
         winrt::hstring _hash;
+        // True if these are the defaults we fall back to when settings.json couldn't be loaded. See WriteSettingsToDisk().
+        bool _isFallback = false;
         winrt::com_ptr<implementation::GlobalAppSettings> _globals = winrt::make_self<implementation::GlobalAppSettings>();
         winrt::com_ptr<implementation::WindowSettings> _windowSettings = winrt::make_self<implementation::WindowSettings>();
         winrt::com_ptr<implementation::Profile> _baseLayerProfile = winrt::make_self<implementation::Profile>();

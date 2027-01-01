@@ -121,6 +121,7 @@ Model::CascadiaSettings CascadiaSettings::Copy() const
         // extension packages don't need a deep clone
         // because they're fully immutable. We can just copy the reference over instead.
         settings->_extensionPackages = _extensionPackages;
+        settings->_isFallback = _isFallback;
     }
 
     // load errors
