@@ -304,6 +304,7 @@ namespace winrt::Microsoft::Terminal::Settings
     {
         // Fill in the Terminal Setting's CoreSettings from the profile
         _HistorySize = profile.HistorySize();
+        _Bidi = profile.Bidi();
         _SnapOnInput = profile.SnapOnInput();
         _AltGrAliasing = profile.AltGrAliasing();
         _AnswerbackMessage = profile.AnswerbackMessage();

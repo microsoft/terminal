@@ -500,6 +500,14 @@ void AtlasEngine::SetWarningCallback(std::function<void(HRESULT, wil::zwstring_v
     return hr;
 }
 
+void AtlasEngine::SetBidi(bool enable) noexcept
+{
+    if (_api.s->misc->bidi != enable)
+    {
+        _api.s.write()->misc.write()->bidi = enable;
+    }
+}
+
 void AtlasEngine::UpdateHyperlinkHoveredId(const uint16_t hoveredId) noexcept
 {
     _api.hyperlinkHoveredId = hoveredId;

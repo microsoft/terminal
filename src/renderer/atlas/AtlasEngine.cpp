@@ -581,11 +581,19 @@ try
     // Due to the current IRenderEngine interface (that wasn't refactored yet) we need to assemble
     // the current buffer line first as the remaining function operates on whole lines of text.
     {
+        const bool bidiEnabled = _api.s->misc->bidi;
         for (const auto& cluster : clusters)
         {
             for (auto ch : cluster.GetText())
             {
-                _api.bufferLineHasBidi |= isBidiRelevant(ch);
+                if (bidiEnabled && isBidiRelevant(ch))
+                {
+                    _api.bufferLineHasBidi = true;
+                }
+                else if (!bidiEnabled && ch >= L'\u2066' && ch <= L'\u2069')
+                {
+                    ch = L'\u200B';
+                }
 
                 _api.bufferLine.emplace_back(ch);
                 _api.bufferLineColumn.emplace_back(columnEnd);

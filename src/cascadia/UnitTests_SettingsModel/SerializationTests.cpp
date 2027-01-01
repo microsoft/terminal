@@ -195,6 +195,7 @@ namespace SettingsModelUnitTests
                 "backgroundImageOpacity": 1,
 
                 "scrollbarState": "visible",
+                "bidi": true,
                 "snapOnInput": true,
                 "historySize": 9001,
 

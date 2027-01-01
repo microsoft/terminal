@@ -3265,6 +3265,11 @@
           ],
           "description": "Sets the background color of selected text. Overrides selectionBackground set in the color scheme. Uses hex color format: \"#rrggbb\"."
         },
+        "bidi": {
+          "default": false,
+          "description": "When set to true, enables bidirectional (bidi) text support: text containing right-to-left scripts such as Arabic or Persian is reordered and displayed correctly according to the Unicode bidi algorithm. When set to false, all text is rendered strictly left-to-right.",
+          "type": "boolean"
+        },
         "snapOnInput": {
           "default": true,
           "description": "When set to true, the window will scroll to the command input line when typing. When set to false, the window will not scroll when you start typing.",
