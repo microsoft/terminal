@@ -4940,10 +4940,19 @@ namespace winrt::TerminalApp::implementation
         std::filesystem::path exePath = wil::GetModuleFileNameW<std::wstring>(nullptr);
         exePath.replace_filename(L"elevate-shim.exe");
 
-        // Build the commandline to pass to wt for this set of NewTerminalArgs
-        auto cmdline{
-            fmt::format(FMT_COMPILE(L"new-tab {}"), newTerminalArgs.ToCommandline())
-        };
+        // Build the commandline to pass to wt for this set of NewTerminalArgs.
+        // If newTerminalArgs is null, pass only the quoted shim path as argv[0]
+        // so elevate-shim's wWinMain receives an empty cmdline and launches an
+        // elevated Terminal without arguments (allowing persisted session restore).
+        std::wstring cmdline;
+        if (newTerminalArgs)
+        {
+            cmdline = fmt::format(FMT_COMPILE(L"new-tab {}"), newTerminalArgs.ToCommandline());
+        }
+        else
+        {
+            cmdline = fmt::format(FMT_COMPILE(L"\"{}\""), exePath.c_str());
+        }
 
         wil::unique_process_information pi;
         STARTUPINFOW si{};
@@ -4994,6 +5003,21 @@ namespace winrt::TerminalApp::implementation
         if (!defaultSettings->Elevate() || IsRunningElevated())
         {
             return false;
+        }
+
+        // GH#14932: During an argument-less default startup with session
+        // persistence enabled, launch the elevated Terminal with no arguments
+        // so it restores its previous elevated session (or opens a single
+        // default tab if none was saved) rather than spawning an extra tab or
+        // window on top of the restored session.
+        if (_isImplicitDefaultStartup &&
+            _startupState == StartupState::InStartup &&
+            _tabs.Size() == 0 &&
+            _settings.GlobalSettings().ShouldUsePersistedLayout())
+        {
+            _isImplicitDefaultStartup = false;
+            _OpenElevatedWT(nullptr);
+            return true;
         }
 
         // Manually set the Profile of the NewTerminalArgs to the guid we've
