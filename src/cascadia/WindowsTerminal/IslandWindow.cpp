@@ -263,6 +263,11 @@ LRESULT IslandWindow::_OnSizing(const WPARAM wParam, const LPARAM lParam)
         return true;
     }
 
+    if (IsQuakeWindow())
+    {
+        _quakeHeightCustomized = true;
+    }
+
     // Find nearest monitor.
     auto hmon = MonitorFromRect(winRect, MONITOR_DEFAULTTONEAREST);
 
@@ -639,6 +644,16 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
     case WM_THEMECHANGED:
         UpdateWindowIconForActiveMetrics(_window.get());
         return 0;
+    case WM_SETTINGCHANGE:
+    {
+        // GH#16067 - The taskbar was moved or resized.
+        if (wparam == SPI_SETWORKAREA)
+        {
+            _quakeSizeOutdated = true;
+            _refreshQuakeSize();
+        }
+        break;
+    }
     case WM_WINDOWPOSCHANGING:
     {
         // GH#10274 - if the quake window gets moved to another monitor via aero
@@ -689,6 +704,7 @@ void IslandWindow::_OnGetMinMaxInfo(const WPARAM /*wParam*/, const LPARAM lParam
                 lpwpos->y = newWindowRect.top;
                 lpwpos->cx = newWindowRect.width();
                 lpwpos->cy = newWindowRect.height();
+                _quakeHeightCustomized = false;
 
                 return 0;
             }
@@ -1560,6 +1576,9 @@ void IslandWindow::_moveToMonitor(HWND oldForegroundWindow, winrt::TerminalApp::
     {
         _moveToMonitorOfMouse();
     }
+
+    // The work area might have changed while we were hidden.
+    _refreshQuakeSize();
 }
 
 // Method Description:
@@ -1673,6 +1692,46 @@ void IslandWindow::_enterQuakeMode()
                  newRect.width(),
                  newRect.height(),
                  SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+    _quakeHeightCustomized = false;
+}
+
+// Method Description:
+// - Fit the quake window to its monitor again, if the work area has changed
+//   since we last did so. If the user picked their own height, we'll keep it.
+// - This does nothing while we're hidden or fullscreen. The size stays marked
+//   as outdated, so that we can try again the next time we're summoned.
+// Arguments:
+// - <none>
+// Return Value:
+// - <none>
+void IslandWindow::_refreshQuakeSize()
+{
+    if (!_quakeSizeOutdated || !IsQuakeWindow())
+    {
+        return;
+    }
+
+    if (_fullscreen || !IsWindowVisible(GetHandle()))
+    {
+        return;
+    }
+
+    const til::rect windowRect{ GetWindowRect() };
+    auto newRect{ _getQuakeModeSize(MonitorFromWindow(GetHandle(), MONITOR_DEFAULTTONEAREST)) };
+
+    if (_quakeHeightCustomized)
+    {
+        newRect.bottom = newRect.top + windowRect.height();
+    }
+
+    SetWindowPos(GetHandle(),
+                 nullptr,
+                 newRect.left,
+                 newRect.top,
+                 newRect.width(),
+                 newRect.height(),
+                 SWP_NOZORDER | SWP_NOACTIVATE);
+    _quakeSizeOutdated = false;
 }
 
 // Method Description:
@@ -1700,8 +1759,9 @@ til::rect IslandWindow::_getQuakeModeSize(HMONITOR hmon)
                                        (nearestMonitorInfo.rcWork.bottom - nearestMonitorInfo.rcWork.top) };
 
     // If we just use rcWork by itself, we'll fail to account for the invisible
-    // space reserved for the resize handles. So retrieve that size here.
-    const til::size ncSize{ GetTotalNonClientExclusiveSize(dpix) };
+    // space reserved for the resize handles. So retrieve that size here. Don't
+    // use GetTotalNonClientExclusiveSize, because that includes our hidden titlebar.
+    const auto ncSize = GetNonClientFrame(dpix).size();
     const auto availableSpace = desktopDimensions + ncSize;
 
     // GH#10201 - The borders are still visible in quake mode, so make us 1px
