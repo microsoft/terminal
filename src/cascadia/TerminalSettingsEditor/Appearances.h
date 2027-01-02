@@ -130,6 +130,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         void ClearFontFeatures();
         Model::FontConfig FontFeaturesOverrideSource() const;
 
+        Editor::FontKeyValuePair AddedFontSetting{ nullptr };
         void AddFontKeyValuePair(const IInspectable& sender, const Editor::FontKeyValuePair& kv);
         void DeleteFontKeyValuePair(const Editor::FontKeyValuePair& kv);
         void UpdateFontSetting(const FontKeyValuePair* kv);
@@ -270,6 +271,7 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
     private:
         winrt::weak_ref<Editor::IHostedInWindow> _WeakWindowRoot{ nullptr };
         Windows::UI::Xaml::Data::INotifyPropertyChanged::PropertyChanged_revoker _ViewModelChangedRevoker;
+        Windows::UI::Xaml::Controls::Primitives::FlyoutBase::Closed_revoker _fontFlyoutClosedRevoker;
         std::array<Windows::UI::Xaml::Controls::Primitives::ToggleButton, 9> _BIAlignmentButtons;
         Windows::Foundation::Collections::IMap<uint16_t, Microsoft::Terminal::Settings::Editor::EnumEntry> _FontWeightMap;
         Editor::EnumEntry _CustomFontWeight{ nullptr };
