@@ -137,7 +137,7 @@ void AppHost::_HandleCommandlineArgs(const winrt::TerminalApp::WindowRequestedAr
 
     if (const auto layout = windowArgs.PersistedLayout())
     {
-        _windowLogic.SetPersistedLayout(layout);
+        _windowLogic.SetPersistedLayout(layout, windowArgs.Command());
         _launchShowWindowCommand = SW_NORMAL;
     }
     else if (const auto content = windowArgs.Content(); !content.empty())

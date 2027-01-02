@@ -57,7 +57,7 @@ namespace TerminalApp
         Int32 SetStartupCommandline(CommandlineArgs args);
         void SetStartupContent(String json, Windows.Foundation.IReference<Windows.Foundation.Rect> bounds);
         void SetStartupActions(Windows.Foundation.Collections.IVector<Microsoft.Terminal.Settings.Model.ActionAndArgs> actions);
-        void SetPersistedLayout(Microsoft.Terminal.Settings.Model.WindowLayout layout);
+        void SetPersistedLayout(Microsoft.Terminal.Settings.Model.WindowLayout layout, CommandlineArgs args);
         Int32 ExecuteCommandline(CommandlineArgs args);
 
         Boolean ShouldImmediatelyHandoffToElevated();

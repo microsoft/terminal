@@ -170,7 +170,7 @@ namespace winrt::TerminalApp::implementation
         {
             // layout will only ever be non-null if there were >0 tabs persisted in
             // .TabLayout(). We can re-evaluate that as a part of TODO: GH#12633
-            _root->SetStartupActions(wil::to_vector(layout.TabLayout()));
+            _root->SetStartupActions(wil::to_vector(layout.TabLayout()), std::move(_workspaceCommandline));
         }
         else if (_appArgs)
         {
@@ -1068,9 +1068,17 @@ namespace winrt::TerminalApp::implementation
         _initialContentArgs = wil::to_vector(actions);
     }
 
-    void TerminalWindow::SetPersistedLayout(const winrt::Microsoft::Terminal::Settings::Model::WindowLayout& layout)
+    void TerminalWindow::SetPersistedLayout(const winrt::Microsoft::Terminal::Settings::Model::WindowLayout& layout, const TerminalApp::CommandlineArgs& args)
     {
         _cachedLayout = layout;
+
+        // The commandline that opened this window (e.g. `wt -w name new-tab ...`)
+        // may contain actions, which should run after the workspace was restored.
+        if (args && winrt::get_self<CommandlineArgs>(args)->ParsedArgs().HasExplicitActions())
+        {
+            _workspaceCommandline = args;
+            _hasCommandLineArguments = true;
+        }
     }
 
     // Method Description:
