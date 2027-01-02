@@ -52,7 +52,8 @@
                     <TextBlock Grid.Column="0"
                                VerticalAlignment="Center"
                                Text="{x:Bind KeyDisplayString}" />
-                    <muxc:NumberBox Grid.Column="1"
+                    <muxc:NumberBox x:Name="FontSettingValue"
+                                    Grid.Column="1"
                                     AutomationProperties.Name="{x:Bind KeyDisplayString}"
                                     Value="{x:Bind Value, Mode=TwoWay}" />
                     <Button x:Uid="Profile_DeleteFontKeyValuePairButton"
@@ -487,7 +488,8 @@
                 <local:SettingsExpander.ItemsHeader>
                     <ContentPresenter Padding="16,12,16,16">
                         <StackPanel Spacing="16">
-                            <ListView IsItemClickEnabled="False"
+                            <ListView x:Name="FontAxesList"
+                                      IsItemClickEnabled="False"
                                       ItemTemplate="{StaticResource FontKeyValuePairTemplate}"
                                       ItemsSource="{x:Bind Appearance.FontAxes, Mode=OneWay}"
                                       SelectionMode="None" />
@@ -520,7 +522,8 @@
                 <local:SettingsExpander.ItemsHeader>
                     <ContentPresenter Padding="16,12,16,16">
                         <StackPanel Spacing="16">
-                            <ListView IsItemClickEnabled="False"
+                            <ListView x:Name="FontFeaturesList"
+                                      IsItemClickEnabled="False"
                                       ItemTemplate="{StaticResource FontKeyValuePairTemplate}"
                                       ItemsSource="{x:Bind Appearance.FontFeatures, Mode=OneWay}"
                                       SelectionMode="None" />

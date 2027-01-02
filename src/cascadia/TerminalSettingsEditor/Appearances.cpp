@@ -4,6 +4,8 @@
 #include "pch.h"
 #include "Appearances.h"
 
+#include <wil/resource.h>
+
 #include "../../renderer/inc/CSSLengthPercentage.h"
 #include "../WinRTUtils/inc/Utils.h"
 
@@ -948,6 +950,9 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
 
         unused.erase(it);
 
+        // Only expose the clicked item during the synchronous change notification.
+        AddedFontSetting = kv;
+        const auto reset = wil::scope_exit([this]() noexcept { AddedFontSetting = nullptr; });
         _notifyChangesForFontSettingsReactive(fontSettingsIndex);
     }
 
@@ -1588,6 +1593,25 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
         get_self<Appearances>(obj)->_UpdateWithNewViewModel();
     }
 
+    static void _focusFontSetting(const ListView& list, const Editor::FontKeyValuePair& kv)
+    {
+        list.ScrollIntoView(kv);
+        list.UpdateLayout();
+        const auto row = list.ContainerFromItem(kv).try_as<ListViewItem>();
+        if (!row)
+        {
+            return;
+        }
+
+        if (const auto root = row.ContentTemplateRoot().try_as<FrameworkElement>())
+        {
+            if (const auto box = root.FindName(L"FontSettingValue").try_as<Microsoft::UI::Xaml::Controls::NumberBox>())
+            {
+                box.Focus(FocusState::Keyboard);
+            }
+        }
+    }
+
     void Appearances::_UpdateWithNewViewModel()
     {
         if (const auto appearance = Appearance())
@@ -1644,6 +1668,19 @@ namespace winrt::Microsoft::Terminal::Settings::Editor::implementation
                 else if (settingName == L"FontFaceDependents")
                 {
                     const auto& d = appearanceImpl->FontFaceDependents();
+                    if (const auto kv = appearanceImpl->AddedFontSetting)
+                    {
+                        const auto feature = winrt::get_self<FontKeyValuePair>(kv)->IsFontFeature();
+                        const auto button = feature ? AddFontFeatureButton() : AddFontAxisButton();
+                        // Let the flyout finish restoring focus before moving it to the new row.
+                        _fontFlyoutClosedRevoker = button.Flyout().Closed(winrt::auto_revoke, [weakThis = get_weak(), kv, feature](auto&&, auto&&) {
+                            if (const auto self = weakThis.get())
+                            {
+                                self->_fontFlyoutClosedRevoker.revoke();
+                                _focusFontSetting(feature ? self->FontFeaturesList() : self->FontAxesList(), kv);
+                            }
+                        });
+                    }
 
                     const std::array buttons{
                         AddFontAxisButton(),
