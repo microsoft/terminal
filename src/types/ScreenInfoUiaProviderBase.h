@@ -39,7 +39,7 @@ namespace Microsoft::Console::Types
         public IUiaTraceable
     {
     public:
-        virtual HRESULT RuntimeClassInitialize(_In_ Render::IRenderData* pData, _In_ std::wstring_view wordDelimiters = UiaTextRangeBase::DefaultWordDelimiter) noexcept;
+        virtual HRESULT RuntimeClassInitialize(_In_ Render::IRenderData* pData) noexcept;
 
         ScreenInfoUiaProviderBase(const ScreenInfoUiaProviderBase&) = delete;
         ScreenInfoUiaProviderBase(ScreenInfoUiaProviderBase&&) = delete;
@@ -104,8 +104,6 @@ namespace Microsoft::Console::Types
 
         // weak reference to IRenderData
         Render::IRenderData* _pData{ nullptr };
-
-        std::wstring _wordDelimiters{};
 
     private:
         til::size _getScreenBufferCoords() const noexcept;

@@ -41,6 +41,7 @@ public:
     til::point GetSelectionAnchor() const noexcept override;
     til::point GetSelectionEnd() const noexcept override;
     bool IsUiaDataInitialized() const noexcept override;
+    std::wstring_view GetWordDelimiters() const noexcept override;
 
     //
     // END IRenderData
